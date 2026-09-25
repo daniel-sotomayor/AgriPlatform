@@ -90,10 +90,10 @@ services:
         value: disabled
 
   # ---------- Frontend (estático → https://agriplatform-web.onrender.com) ----------
+  # Nota: los static sites no aceptan campo "plan" (son gratis por defecto)
   - type: web
     name: agriplatform-web
     runtime: static
-    plan: free
     branch: main
     buildCommand: cd apps/web && npm install && npm run build
     staticPublishPath: ./apps/web/dist
