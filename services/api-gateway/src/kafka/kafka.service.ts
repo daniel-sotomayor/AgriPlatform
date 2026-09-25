@@ -14,9 +14,14 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit() {
     try {
+      const brokers = this.config.get<string>('KAFKA_BROKERS', 'localhost:9092');
+      if (!brokers || brokers === 'disabled' || brokers === 'none') {
+        this.logger.warn('[Kafka] Disabled via KAFKA_BROKERS, skipping connection');
+        return;
+      }
       this.kafka = new Kafka({
         clientId: 'api-gateway',
-        brokers: this.config.get<string>('KAFKA_BROKERS', 'localhost:9092').split(','),
+        brokers: brokers.split(','),
         retry: {
           initialRetryTime: 100,
           retries: 8,

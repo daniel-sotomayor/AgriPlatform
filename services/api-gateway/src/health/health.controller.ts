@@ -22,10 +22,23 @@ export class HealthController {
   @HealthCheck()
   @ApiOperation({ summary: 'Check API Gateway health' })
   async check(): Promise<HealthCheckResult> {
-    return this.health.check([
-      () => this.checkKafka(),
-      () => this.checkRedis(),
-    ]);
+    try {
+      return await this.health.check([
+        () => this.checkKafka(),
+        () => this.checkRedis(),
+      ]);
+    } catch {
+      // Siempre HTTP 200: la app funciona aunque Kafka/Redis estén caídos
+      return {
+        status: 'error',
+        info: {
+          kafka: { status: this.kafka.isConnected() ? 'up' : 'down' },
+          redis: { status: this.redis.isConnected() ? 'up' : 'down' },
+        },
+        error: {},
+        details: {},
+      } as HealthCheckResult;
+    }
   }
 
   @Get('ready')

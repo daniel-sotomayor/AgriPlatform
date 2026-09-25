@@ -22,7 +22,8 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, document);
 
-  await app.listen(3012);
-  console.log('[BUSL-001] Farmer Advisory Service running on port 3012');
+  const port = process.env.PORT || 3012;
+  await app.listen(port, '0.0.0.0');
+  console.log(`[BUSL-001] Farmer Advisory Service running on port ${port}`);
 }
 bootstrap();

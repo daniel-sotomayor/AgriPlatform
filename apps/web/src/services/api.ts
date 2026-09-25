@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_BASE = '/api/v1';
+// En desarrollo usa el proxy de Vite ('/api/v1').
+// En producción (Render) se define VITE_API_URL=https://<gateway>/api/v1 en build time.
+const API_BASE = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '');
 
 const api = axios.create({
   baseURL: API_BASE,
