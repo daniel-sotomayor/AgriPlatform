@@ -1,0 +1,65 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
+import { useAuthStore } from '@/stores/authStore';
+import Layout from '@/components/layout/Layout';
+import LoginPage from '@/pages/LoginPage';
+import RegisterPage from '@/pages/RegisterPage';
+import DashboardPage from '@/pages/DashboardPage';
+import ParcelsPage from '@/pages/ParcelsPage';
+import ParcelDetailPage from '@/pages/ParcelDetailPage';
+import IrrigationPage from '@/pages/IrrigationPage';
+import WeatherPage from '@/pages/WeatherPage';
+import AlertsPage from '@/pages/AlertsPage';
+import SettingsPage from '@/pages/SettingsPage';
+import ProfilePage from '@/pages/ProfilePage';
+import CropHealthPage from '@/pages/CropHealthPage';
+import AnalyticsPage from '@/pages/AnalyticsPage';
+import NewsPage from '@/pages/NewsPage';
+import HelpPage from '@/pages/HelpPage';
+import TerritorialPlanningPage from '@/pages/TerritorialPlanningPage';
+import { useEffect } from 'react';
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated } = useAuthStore();
+  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />;
+}
+
+export default function App() {
+  const { loadUser } = useAuthStore();
+
+  useEffect(() => {
+    loadUser();
+  }, [loadUser]);
+
+  return (
+    <BrowserRouter>
+      <Toaster position="top-right" />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <Layout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<DashboardPage />} />
+          <Route path="parcels" element={<ParcelsPage />} />
+          <Route path="parcels/:id" element={<ParcelDetailPage />} />
+          <Route path="irrigation" element={<IrrigationPage />} />
+          <Route path="weather" element={<WeatherPage />} />
+          <Route path="alerts" element={<AlertsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="crop-health" element={<CropHealthPage />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="news" element={<NewsPage />} />
+          <Route path="help" element={<HelpPage />} />
+          <Route path="territorial" element={<TerritorialPlanningPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}

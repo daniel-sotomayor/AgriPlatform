@@ -1,0 +1,34 @@
+@echo off
+title AGRICULTURAL PLATFORM - START ALL
+color 0A
+set ROOT=C:\Users\Administrador\Desktop\desarrollo\Proyecto
+
+echo Starting all services...
+
+start "Climate:8001" cmd /k "cd /d %ROOT%\services\ms-climate && .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8001"
+timeout /t 2 /nobreak >nul
+
+start "ET:8011" cmd /k "cd /d %ROOT%\services\ms-evapotranspiration && .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8011"
+timeout /t 2 /nobreak >nul
+
+start "Hydro:8004" cmd /k "cd /d %ROOT%\services\ms-hydrology && .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8004"
+timeout /t 2 /nobreak >nul
+
+start "Gateway:3000" cmd /k "cd /d %ROOT%\services\api-gateway && npm run start:dev"
+timeout /t 5 /nobreak >nul
+
+start "Advisory:3012" cmd /k "cd /d %ROOT%\services\ms-advisory && npm run start:dev"
+timeout /t 3 /nobreak >nul
+
+start "Frontend:5173" cmd /k "cd /d %ROOT%\apps\web && npm run dev"
+
+echo.
+echo All services launched.
+echo Frontend:  http://localhost:5173
+echo Gateway:   http://localhost:3000
+echo Climate:   http://localhost:8001
+echo ET:        http://localhost:8011
+echo Hydrology: http://localhost:8004
+echo Advisory:  http://localhost:3012
+echo.
+echo Login: daniel@agriplatform.com / Daniel.123

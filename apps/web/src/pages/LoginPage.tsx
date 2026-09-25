@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { Droplets, Eye, EyeOff } from 'lucide-react';
+import { useAuthStore } from '@/stores/authStore';
+import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
+import toast from 'react-hot-toast';
+
+export default function LoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const { login, loginWithGoogle, isLoading } = useAuthStore();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await login(email, password);
+      toast.success('¡Bienvenido!');
+      navigate('/');
+    } catch (error) {
+      toast.error('Credenciales inválidas');
+    }
+  };
+
+  const handleGoogleLogin = async (credential: string) => {
+    try {
+      await loginWithGoogle(credential);
+      toast.success('¡Bienvenido con Google!');
+      navigate('/');
+    } catch (error) {
+      toast.error('No se pudo iniciar sesión con Google');
+    }
+  };
+
+  const demoLogin = async (role: string) => {
+    const credentials: Record<string, { email: string; password: string }> = {
+      daniel: { email: 'daniel@agriplatform.com', password: 'Daniel.123' },
+      farmer: { email: 'farmer@example.com', password: 'farmer123' },
+      admin: { email: 'admin@agricultural-platform.com', password: 'admin123' },
+      government: { email: 'gov@example.com', password: 'gov123' },
+    };
+    const cred = credentials[role];
+    setEmail(cred.email);
+    setPassword(cred.password);
+    try {
+      await login(cred.email, cred.password);
+      toast.success('¡Bienvenido!');
+      navigate('/');
+    } catch (error) {
+      toast.error('Error al iniciar sesión');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-water-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-primary-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <Droplets className="w-10 h-10 text-white" />
+          </div>
+          <h1 className="text-3xl font-bold text-gray-900">AgriPlatform</h1>
+          <p className="text-gray-600 mt-2">Servicios Agrícolas Inteligentes</p>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-xl p-8">
+          <h2 className="text-xl font-semibold text-gray-900 mb-6">Iniciar Sesión</h2>
+          
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="label">Correo Electrónico</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input-field"
+                placeholder="tu@correo.com"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="label">Contraseña</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="input-field pr-10"
+                  placeholder="••••••••"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full btn-primary py-3 disabled:opacity-50"
+            >
+              {isLoading ? 'Ingresando...' : 'Iniciar Sesión'}
+            </button>
+          </form>
+
+          <GoogleLoginButton onSuccess={handleGoogleLogin} mode="continue" />
+
+          <div className="mt-6">
+            <p className="text-sm text-gray-500 text-center mb-3">Acceso rápido de demostración</p>
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              <button
+                onClick={() => demoLogin('daniel')}
+                className="px-3 py-2 bg-primary-500 text-white rounded-lg text-sm font-medium hover:bg-primary-600"
+              >
+                Daniel (Agricultor)
+              </button>
+              <button
+                onClick={() => demoLogin('farmer')}
+                className="px-3 py-2 bg-primary-50 text-primary-700 rounded-lg text-sm font-medium hover:bg-primary-100"
+              >
+                Juan (Agricultor)
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => demoLogin('government')}
+                className="px-3 py-2 bg-water-50 text-water-700 rounded-lg text-sm font-medium hover:bg-water-100"
+              >
+                Gobierno
+              </button>
+              <button
+                onClick={() => demoLogin('admin')}
+                className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200"
+              >
+                Admin
+              </button>
+            </div>
+          </div>
+
+          <p className="mt-6 text-center text-sm text-gray-500">
+            ¿No tienes cuenta?{' '}
+            <Link to="/register" className="text-primary-600 hover:text-primary-700 font-medium">
+              Regístrate
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

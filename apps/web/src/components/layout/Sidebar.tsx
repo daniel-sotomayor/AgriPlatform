@@ -1,0 +1,117 @@
+import { NavLink } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Map,
+  Droplets,
+  Cloud,
+  Bell,
+  Settings,
+  Sprout,
+  BarChart3,
+  BookOpen,
+  HelpCircle,
+  Globe,
+} from 'lucide-react';
+import { useAlertStore } from '@/stores/alertStore';
+
+const navigation = [
+  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'Mis Parcelas', href: '/parcels', icon: Map },
+  { name: 'Agua y Riego', href: '/irrigation', icon: Droplets },
+  { name: 'Pronósticos', href: '/weather', icon: Cloud },
+  { name: 'Salud Cultivos', href: '/crop-health', icon: Sprout },
+  { name: 'Análisis', href: '/analytics', icon: BarChart3 },
+  { name: 'Plan Territorial', href: '/territorial', icon: Globe },
+  { name: 'Alertas', href: '/alerts', icon: Bell },
+  { name: 'Noticias', href: '/news', icon: BookOpen },
+];
+
+const secondaryNav = [
+  { name: 'Configuración', href: '/settings', icon: Settings },
+  { name: 'Ayuda', href: '/help', icon: HelpCircle },
+];
+
+interface SidebarProps {
+  open?: boolean;
+  onClose?: () => void;
+}
+
+export default function Sidebar({ open = false, onClose }: SidebarProps) {
+  const unreadCount = useAlertStore((s) => s.unreadCount);
+  return (
+    <>
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed left-0 top-0 z-40 w-64 h-screen bg-white border-r border-gray-200 transition-transform duration-200 ease-out md:translate-x-0 ${
+          open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
+      >
+      <div className="flex items-center gap-2 px-6 py-5 border-b border-gray-200">
+        <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
+          <Droplets className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <h1 className="text-lg font-bold text-gray-900">AgriPlatform</h1>
+          <p className="text-xs text-gray-500">Servicios Agrícolas</p>
+        </div>
+      </div>
+
+      <nav className="flex flex-col h-[calc(100vh-73px)] px-3 py-4 overflow-y-auto">
+        <div className="flex-1 space-y-1">
+          {navigation.map((item) => (
+            <NavLink
+              key={item.name}
+              to={item.href}
+              className={({ isActive }) =>
+                isActive ? 'sidebar-link-active' : 'sidebar-link'
+              }
+              end={item.href === '/'}
+              onClick={onClose}
+            >
+              <item.icon className="w-5 h-5" />
+              <span>{item.name}</span>
+              {item.name === 'Alertas' && unreadCount > 0 && (
+                <span className="ml-auto bg-red-100 text-red-600 text-xs font-medium px-2 py-0.5 rounded-full">
+                  {unreadCount}
+                </span>
+              )}
+            </NavLink>
+          ))}
+        </div>
+
+        <div className="border-t border-gray-200 pt-4 mt-4 space-y-1">
+          {secondaryNav.map((item) => (
+            <NavLink
+              key={item.name}
+              to={item.href}
+              className={({ isActive }) =>
+                isActive ? 'sidebar-link-active' : 'sidebar-link'
+              }
+              onClick={onClose}
+            >
+              <item.icon className="w-5 h-5" />
+              <span>{item.name}</span>
+            </NavLink>
+          ))}
+        </div>
+
+        <div className="mt-4 p-4 bg-primary-50 rounded-xl">
+          <p className="text-sm font-medium text-primary-800">Plan Gratuito</p>
+          <p className="text-xs text-primary-600 mt-1">
+            3 parcelas, datos básicos
+          </p>
+          <button className="mt-2 w-full bg-primary-600 text-white text-sm py-2 rounded-lg hover:bg-primary-700">
+            Actualizar Plan
+          </button>
+        </div>
+      </nav>
+      </aside>
+    </>
+  );
+}

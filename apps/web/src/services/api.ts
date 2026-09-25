@@ -1,0 +1,107 @@
+import axios from 'axios';
+
+const API_BASE = '/api/v1';
+
+const api = axios.create({
+  baseURL: API_BASE,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      const onLoginPage = window.location.pathname.startsWith('/login');
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      if (!onLoginPage) window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Auth API
+export const authAPI = {
+  login: (email: string, password: string) => api.post('/auth/login', { email, password }),
+  register: (data: any) => api.post('/auth/register', data),
+  googleLogin: (credential: string) => api.post('/auth/google', { credential }),
+  getProfile: () => api.get('/auth/profile'),
+};
+
+// Parcels API
+export const parcelsAPI = {
+  getAll: () => api.get('/parcels'),
+  getById: (id: string) => api.get(`/parcels/${id}`),
+  create: (data: any) => api.post('/parcels', data),
+  update: (id: string, data: any) => api.put(`/parcels/${id}`, data),
+  delete: (id: string) => api.delete(`/parcels/${id}`),
+};
+
+// Orchestrator API
+export const orchestratorAPI = {
+  process: (query: string) => api.post('/orchestrator/process', { query }),
+  getStatus: (id: string) => api.get(`/orchestrator/status/${id}`),
+  getAgents: () => api.get('/orchestrator/agents'),
+};
+
+// Direct service calls (for when services run locally)
+const climateService = axios.create({ baseURL: 'http://localhost:8001' });
+const etService = axios.create({ baseURL: 'http://localhost:8011' });
+const hydrologyService = axios.create({ baseURL: 'http://localhost:8004' });
+const advisoryService = axios.create({ baseURL: 'http://localhost:3012' });
+
+// Climate API
+export const climateAPI = {
+  getCurrent: (lat: number, lon: number) =>
+    climateService.get(`/api/v1/weather/current?lat=${lat}&lon=${lon}`),
+  getForecast: (lat: number, lon: number, days = 7) =>
+    climateService.get(`/api/v1/weather/forecast?lat=${lat}&lon=${lon}&days=${days}`),
+  getHistorical: (lat: number, lon: number, start: string, end: string) =>
+    climateService.get(`/api/v1/weather/historical?lat=${lat}&lon=${lon}&start_date=${start}&end_date=${end}`),
+  getET0: (lat: number, lon: number) =>
+    climateService.get(`/api/v1/weather/et0?lat=${lat}&lon=${lon}`),
+};
+
+// Evapotranspiration API
+export const etAPI = {
+  calculateET0: (data: any) => etService.post('/api/v1/et0', data),
+  calculateETc: (data: any) => etService.post('/api/v1/etc', data),
+  getCrops: () => etService.get('/api/v1/crops'),
+  getCropKc: (cropId: string, dayOfCycle?: number) =>
+    etService.get(`/api/v1/crops/${cropId}/kc${dayOfCycle ? `?day_of_cycle=${dayOfCycle}` : ''}`),
+  getSchedule: (data: any) => etService.post('/api/v1/irrigation/schedule', data),
+  getWaterBalance: (data: any) => etService.post('/api/v1/irrigation/water-balance', data),
+  getEfficiency: () => etService.get('/api/v1/irrigation/efficiency'),
+  getVolume: (girMm: number) => etService.get(`/api/v1/irrigation/volume?gir_mm=${girMm}`),
+};
+
+// Hydrology API
+export const hydrologyAPI = {
+  getSites: (stateCode: string) => hydrologyService.get(`/api/v1/sites/${stateCode}`),
+  getSiteInfo: (siteId: string) => hydrologyService.get(`/api/v1/sites/${siteId}/info`),
+  getRealtimeFlow: (siteId: string) => hydrologyService.get(`/api/v1/sites/${siteId}/realtime`),
+  getDailyFlow: (siteId: string, start: string, end: string) =>
+    hydrologyService.get(`/api/v1/sites/${siteId}/daily?start_date=${start}&end_date=${end}`),
+  getStatistics: (siteId: string) => hydrologyService.get(`/api/v1/sites/${siteId}/statistics`),
+  getDuration: (siteId: string) => hydrologyService.get(`/api/v1/sites/${siteId}/duration`),
+  getProjections: (siteId: string, data: any) =>
+    hydrologyService.post(`/api/v1/sites/${siteId}/projections`, data),
+  getIrrigationClassification: (siteId: string) =>
+    hydrologyService.get(`/api/v1/sites/${siteId}/irrigation-classification`),
+};
+
+// Advisory API
+export const advisoryAPI = {
+  getRecommendation: (data: any) => advisoryService.post('/api/v1/irrigation/recommendation', data),
+  checkAlerts: (data: any) => advisoryService.post('/api/v1/alerts/check', data),
+  getParcelAlerts: (parcelId: string) => advisoryService.get(`/api/v1/alerts/parcel/${parcelId}`),
+  getUserAlerts: (userId: string) => advisoryService.get(`/api/v1/alerts/user/${userId}`),
+};
+
+export default api;

@@ -61,7 +61,24 @@ pip install -r requirements.txt
 
 ## Iniciar el Sistema
 
-### Opción 1: Usar script automático (Recomendado)
+### Opción 1: Scripts por servicio (Recomendado)
+
+Infraestructura (PostgreSQL, Redis, Kafka) con Docker:
+```bash
+docker-compose up -d
+```
+
+Luego doble clic en cada launcher (o `arrancar_todo.bat`):
+```bash
+start_gateway.bat      # API Gateway (3000)
+start_frontend.bat     # Frontend (5173)
+start_climate.bat      # Clima (8001)
+start_et.bat           # Evapotranspiración (8011)
+start_hydro.bat        # Hidrología (8004)
+start_advisory.bat     # Asesoría (3012)
+```
+
+### Opción 2: Usar script automático
 ```bash
 # Desde la carpeta raíz del proyecto (Proyecto)
 doble-clic-en: iniciar.bat
@@ -107,8 +124,9 @@ npm run dev
 
 | Servicio | URL | Descripción |
 |----------|-----|-------------|
-| Frontend | http://localhost:5173 | Aplicación web principal |
+| Frontend | http://localhost:5173 | Aplicación web principal (responsive: móvil y desktop) |
 | API Gateway | http://localhost:3000 | API principal (auth, parcels) |
+| Advisory | http://localhost:3012 | Motor de recomendaciones |
 | Climate API | http://localhost:8001 | Datos climáticos |
 | ET API | http://localhost:8011 | Evapotranspiración FAO-56 |
 | Hydrology API | http://localhost:8004 | Datos de ríos USGS |
@@ -122,6 +140,21 @@ npm run dev
 | Email | daniel@agriplatform.com |
 | Contraseña | Daniel.123 |
 | Rol | Agricultor |
+
+También hay botones de acceso rápido de demo en la pantalla de login (Agricultor, Gobierno, Admin).
+
+## Login con Google (opcional)
+
+El sistema soporta **"Continuar con Google"** (Google Identity Services). Si no se configura, el botón simplemente no se muestra y el login con correo/contraseña sigue funcionando.
+
+1. En [Google Cloud Console](https://console.cloud.google.com/apis/credentials) crea credenciales → **ID de cliente OAuth** → tipo **Aplicación Web**
+2. En **Orígenes de JavaScript autorizados** añade exactamente: `http://localhost:5173`
+3. Copia el Client ID (termina en `.apps.googleusercontent.com`) en **dos** lugares:
+   - `services/api-gateway/.env` → `GOOGLE_CLIENT_ID=...`
+   - `apps/web/.env` → `VITE_GOOGLE_CLIENT_ID=...` (crea el archivo desde `apps/web/.env.example`)
+4. Reinicia gateway y frontend
+
+Flujo: el frontend recibe el ID token de Google → `POST /api/v1/auth/google` → el backend verifica el token con Google → crea/vincula el usuario → devuelve el JWT propio.
 
 ## Módulo de Agua y Riego
 
@@ -158,22 +191,25 @@ npm run dev
 ```
 Proyecto/
 ├── apps/
-│   └── web/                    # Frontend React
+│   └── web/                    # Frontend React (responsive móvil/desktop)
 │       └── src/
 │           ├── pages/          # Páginas de la aplicación
 │           ├── components/     # Componentes reutilizables
 │           ├── services/       # Clientes API
 │           └── stores/         # Estado (Zustand)
 ├── services/
-│   ├── api-gateway/            # API Gateway (NestJS)
+│   ├── api-gateway/            # API Gateway (NestJS) - auth email/contraseña + Google
 │   ├── ms-climate/             # Servicio Climático (Python)
 │   ├── ms-evapotranspiration/  # ET FAO-56 (Python)
 │   ├── ms-hydrology/           # Hidrología USGS (Python)
 │   └── ms-advisory/            # Servicio de Asesoría (NestJS)
 ├── infra/
 │   └── init-scripts/           # Scripts de base de datos
-├── iniciar.bat                 # Script de inicio Windows
-└── docker-compose.yml          # Infraestructura (opcional)
+├── tests/
+│   └── e2e/                    # Suites E2E de navegador (6 archivos)
+├── start_*.bat                 # Launchers por servicio (Windows)
+├── arrancar_todo.bat           # Lanza todo junto
+└── docker-compose.yml          # Infraestructura: PostgreSQL, Redis, Kafka
 ```
 
 ## Solución de Problemas
@@ -249,20 +285,24 @@ npm run dev
 ## Comandos Útiles
 
 ```bash
-# Ver logs del API Gateway
-cd services\api-gateway && npm run start:dev
+# Tests unitarios del backend (auth + Google OAuth)
+cd services\api-gateway && npx jest --runInBand
 
-# Ejecutar tests de ET
-cd services\ms-evapotranspiration && python -m pytest tests/ -v
+# Tests de Python (41 tests: clima, FAO-56, hidrología)
+cd services\ms-climate && venv\Scripts\python -m pytest tests/ -v
+cd services\ms-evapotranspiration && venv\Scripts\python -m pytest tests/ -v
+cd services\ms-hydrology && venv\Scripts\python -m pytest tests/ -v
 
-# Ejecutar tests de Hidrología
-cd services\ms-hydrology && python -m pytest tests/ -v
+# E2E con navegador real (requiere servicios arriba)
+# Suites: login/parcelas/riego, páginas, móvil 390px, overflow, desktop, Google auth
+node <ruta-a-browser.mjs> --session qa1 --script tests/e2e/01-login-parcels-irrigation.mjs
 
-# Verificar compilación del frontend
+# Typechecks
 cd apps\web && npx tsc --noEmit
+cd services\api-gateway && npx tsc --noEmit
 
-# Limpiar caché de npm
-cd services\api-gateway && rmdir /s /q node_modules && npm install
+# Lint
+cd services\api-gateway && npx eslint "src/**/*.ts"
 ```
 
 ## Notas Importantes

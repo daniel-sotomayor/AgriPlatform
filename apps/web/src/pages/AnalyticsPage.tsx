@@ -1,0 +1,361 @@
+import { useState, useEffect } from 'react';
+import {
+  BarChart3,
+  TrendingUp,
+  PieChart,
+  Droplets,
+  Map,
+  Sprout,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart as RechartsPie,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
+} from 'recharts';
+import { useParcelStore } from '@/stores/parcelStore';
+import { weatherAPI, DailyForecast } from '@/services/weather';
+
+const CROP_COLORS: Record<string, string> = {
+  maiz: '#22c55e',
+  arroz: '#3b82f6',
+  papa: '#f59e0b',
+  tomate: '#ef4444',
+  frijol: '#8b5cf6',
+  cafe: '#78350f',
+  cacao: '#92400e',
+  yuca: '#10b981',
+  platano: '#eab308',
+  sorgo: '#06b6d4',
+};
+
+const CROP_NAMES: Record<string, string> = {
+  maiz: 'Maíz',
+  arroz: 'Arroz',
+  papa: 'Papa',
+  tomate: 'Tomate',
+  frijol: 'Frijol',
+  cafe: 'Café',
+  cacao: 'Cacao',
+  yuca: 'Yuca',
+  platano: 'Plátano',
+  sorgo: 'Sorgo',
+};
+
+const SOIL_NAMES: Record<string, string> = {
+  sandy: 'Arenoso',
+  sandy_loam: 'Franco arenoso',
+  loam: 'Franco',
+  clay_loam: 'Franco arcilloso',
+  clay: 'Arcilloso',
+};
+
+const METHOD_NAMES: Record<string, string> = {
+  drip: 'Goteo',
+  sprinkler: 'Aspersión',
+  surface: 'Superficie',
+  flood: 'Inundación',
+  center_pivot: 'Pivote Central',
+};
+
+const METHOD_EFFICIENCY: Record<string, number> = {
+  drip: 90,
+  sprinkler: 75,
+  surface: 60,
+  flood: 50,
+  center_pivot: 80,
+};
+
+export default function AnalyticsPage() {
+  const { parcels, fetchParcels } = useParcelStore();
+  const [forecast, setForecast] = useState<DailyForecast[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchParcels();
+    loadWeather();
+  }, [fetchParcels]);
+
+  const loadWeather = async () => {
+    setLoading(true);
+    try {
+      const fc = await weatherAPI.getForecast(4.71, -74.07, 7);
+      setForecast(fc);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const totalArea = parcels.reduce((sum, p) => sum + (p.area_ha || 0), 0);
+
+  const cropDistribution = Object.entries(
+    parcels.reduce((acc, p) => {
+      acc[p.crop_id] = (acc[p.crop_id] || 0) + (p.area_ha || 0);
+      return acc;
+    }, {} as Record<string, number>)
+  ).map(([id, area]) => ({
+    name: CROP_NAMES[id] || id,
+    value: Math.round(area * 100) / 100,
+    color: CROP_COLORS[id] || '#8b5cf6',
+  }));
+
+  const soilDistribution = Object.entries(
+    parcels.reduce((acc, p) => {
+      const soil = p.soil_type || 'unknown';
+      acc[soil] = (acc[soil] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>)
+  ).map(([id, count]) => ({
+    name: SOIL_NAMES[id] || id,
+    value: count,
+    color: id === 'loam' ? '#22c55e' : id === 'clay' ? '#ef4444' : id === 'sandy' ? '#f59e0b' : '#3b82f6',
+  }));
+
+  const methodDistribution = Object.entries(
+    parcels.reduce((acc, p) => {
+      const method = p.irrigation_method || 'unknown';
+      acc[method] = (acc[method] || 0) + (p.area_ha || 0);
+      return acc;
+    }, {} as Record<string, number>)
+  ).map(([id, area]) => ({
+    name: METHOD_NAMES[id] || id,
+    value: Math.round(area * 100) / 100,
+    efficiency: METHOD_EFFICIENCY[id] || 70,
+  }));
+
+  const avgEfficiency = methodDistribution.length > 0
+    ? methodDistribution.reduce((s, m) => s + m.efficiency, 0) / methodDistribution.length
+    : 0;
+
+  const totalRainWeek = forecast.reduce((s, d) => s + d.precipitation, 0);
+  const avgTempWeek = forecast.length > 0
+    ? forecast.reduce((s, d) => s + d.tempMax, 0) / forecast.length
+    : 0;
+
+  const estimatedWaterNeed = parcels.reduce((sum, p) => {
+    const eff = METHOD_EFFICIENCY[p.irrigation_method || 'drip'] || 70;
+    return sum + (p.area_ha || 0) * 5 * (100 / eff);
+  }, 0);
+
+  const estimatedCost = estimatedWaterNeed * 0.5;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Análisis</h1>
+          <p className="text-gray-600">Estadísticas y tendencias de tu actividad</p>
+        </div>
+        <button onClick={loadWeather} className="btn-secondary flex items-center gap-2 text-sm">
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          Actualizar
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="stat-card">
+          <p className="text-sm text-gray-500">Parcelas totales</p>
+          <p className="text-2xl font-bold">{parcels.length}</p>
+          <p className="text-xs text-gray-400">{totalArea.toFixed(1)} ha</p>
+        </div>
+        <div className="stat-card">
+          <p className="text-sm text-gray-500">Agua necesaria/semana</p>
+          <p className="text-2xl font-bold text-blue-600">{Math.round(estimatedWaterNeed)} m³</p>
+          <p className="text-xs text-gray-400">Estimado FAO-56</p>
+        </div>
+        <div className="stat-card">
+          <p className="text-sm text-gray-500">Eficiencia promedio</p>
+          <p className="text-2xl font-bold text-green-600">{Math.round(avgEfficiency)}%</p>
+          <p className="text-xs text-gray-400">Método de riego</p>
+        </div>
+        <div className="stat-card">
+          <p className="text-sm text-gray-500">Costo estimado/semana</p>
+          <p className="text-2xl font-bold text-orange-600">${Math.round(estimatedCost)}</p>
+          <p className="text-xs text-gray-400">USD</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="card">
+          <h3 className="font-semibold mb-4 flex items-center gap-2">
+            <Droplets className="w-5 h-5 text-blue-500" />
+            Clima 7 días
+          </h3>
+          <div className="space-y-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-500">Lluvia total</span>
+              <span className="font-semibold text-blue-600">{totalRainWeek.toFixed(1)} mm</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Temp. promedio</span>
+              <span className="font-semibold text-orange-500">{Math.round(avgTempWeek)}°C</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Días con lluvia</span>
+              <span className="font-semibold">
+                {forecast.filter((d) => d.precipitation > 0).length} de {forecast.length}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">UV máximo</span>
+              <span className="font-semibold">
+                {Math.max(...forecast.map((d) => d.uvIndex), 0).toFixed(0)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <h3 className="font-semibold mb-4 flex items-center gap-2">
+            <Sprout className="w-5 h-5 text-green-500" />
+            Cultivos
+          </h3>
+          <div className="space-y-3 text-sm">
+            {cropDistribution.slice(0, 5).map((crop) => (
+              <div key={crop.name} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: crop.color }} />
+                  <span>{crop.name}</span>
+                </div>
+                <span className="font-semibold">{crop.value} ha</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card">
+          <h3 className="font-semibold mb-4 flex items-center gap-2">
+            <Map className="w-5 h-5 text-primary-500" />
+            Suelos
+          </h3>
+          <div className="space-y-3 text-sm">
+            {soilDistribution.map((soil) => (
+              <div key={soil.name} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: soil.color }} />
+                  <span>{soil.name}</span>
+                </div>
+                <span className="font-semibold">{soil.value} parcela(s)</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="card">
+          <h3 className="font-semibold mb-4 flex items-center gap-2">
+            <PieChart className="w-5 h-5" />
+            Distribución de Cultivos (ha)
+          </h3>
+          {cropDistribution.length > 0 ? (
+            <>
+              <div className="h-64 flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RechartsPie>
+                    <Pie
+                      data={cropDistribution}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={100}
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {cropDistribution.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </RechartsPie>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex flex-wrap justify-center gap-3 mt-4">
+                {cropDistribution.map((item) => (
+                  <div key={item.name} className="flex items-center gap-1 text-sm">
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: item.color }} />
+                    <span>{item.name}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="text-center text-gray-400 py-8">Sin datos de parcelas</p>
+          )}
+        </div>
+
+        <div className="card">
+          <h3 className="font-semibold mb-4 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5" />
+            Métodos de Riego (ha)
+          </h3>
+          {methodDistribution.length > 0 ? (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={methodDistribution}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="value" fill="#3b82f6" name="Área (ha)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="text-center text-gray-400 py-8">Sin datos de parcelas</p>
+          )}
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 className="font-semibold mb-4 flex items-center gap-2">
+          <TrendingUp className="w-5 h-5 text-green-500" />
+          Temperatura y Precipitación (7 días)
+        </h3>
+        <div className="h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={forecast}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis
+                dataKey="date"
+                tickFormatter={(d) => new Date(d).toLocaleDateString('es', { weekday: 'short' })}
+              />
+              <YAxis yAxisId="temp" domain={[0, 40]} />
+              <YAxis yAxisId="rain" orientation="right" domain={[0, 50]} />
+              <Tooltip
+                labelFormatter={(d) => new Date(d).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}
+              />
+              <Line
+                yAxisId="temp"
+                type="monotone"
+                dataKey="tempMax"
+                stroke="#ef4444"
+                strokeWidth={2}
+                name="Temp. Máx (°C)"
+              />
+              <Line
+                yAxisId="rain"
+                type="monotone"
+                dataKey="precipitation"
+                stroke="#3b82f6"
+                strokeWidth={2}
+                name="Lluvia (mm)"
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  );
+}

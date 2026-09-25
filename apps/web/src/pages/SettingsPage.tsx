@@ -1,0 +1,364 @@
+import { useState, useEffect } from 'react';
+import { useAuthStore } from '@/stores/authStore';
+import {
+  User,
+  Bell,
+  Globe,
+  Shield,
+  CreditCard,
+  Save,
+  Key,
+  Eye,
+  EyeOff,
+  CheckCircle,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+
+interface Settings {
+  fullName: string;
+  email: string;
+  phone: string;
+  language: string;
+  units: 'metric' | 'imperial';
+  notifications: {
+    irrigation: boolean;
+    forecast: boolean;
+    frost: boolean;
+    news: boolean;
+  };
+}
+
+const DEFAULT_SETTINGS: Settings = {
+  fullName: '',
+  email: '',
+  phone: '',
+  language: 'es',
+  units: 'metric',
+  notifications: {
+    irrigation: true,
+    forecast: true,
+    frost: true,
+    news: false,
+  },
+};
+
+function loadSettings(user: any): Settings {
+  try {
+    const stored = localStorage.getItem('userSettings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return {
+        ...DEFAULT_SETTINGS,
+        ...parsed,
+        fullName: user?.full_name || parsed.fullName || '',
+        email: user?.email || parsed.email || '',
+        notifications: { ...DEFAULT_SETTINGS.notifications, ...parsed.notifications },
+      };
+    }
+  } catch {}
+  return {
+    ...DEFAULT_SETTINGS,
+    fullName: user?.full_name || '',
+    email: user?.email || '',
+  };
+}
+
+export default function SettingsPage() {
+  const { user } = useAuthStore();
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [saved, setSaved] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    current: '',
+    new: '',
+    confirm: '',
+  });
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [passwordSaved, setPasswordSaved] = useState(false);
+
+  useEffect(() => {
+    setSettings(loadSettings(user));
+  }, [user]);
+
+  const saveSettings = () => {
+    try {
+      localStorage.setItem('userSettings', JSON.stringify(settings));
+      if (user) {
+        const updatedUser = { ...user, full_name: settings.fullName };
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+      }
+      setSaved(true);
+      toast.success('Configuración guardada');
+      setTimeout(() => setSaved(false), 2000);
+    } catch (e) {
+      toast.error('Error al guardar');
+    }
+  };
+
+  const changePassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordForm.new !== passwordForm.confirm) {
+      toast.error('Las contraseñas no coinciden');
+      return;
+    }
+    if (passwordForm.new.length < 6) {
+      toast.error('La contraseña debe tener al menos 6 caracteres');
+      return;
+    }
+    const passwords = JSON.parse(localStorage.getItem('passwords') || '{}');
+    const email = settings.email || user?.email || '';
+    if (passwords[email] && passwords[email] !== passwordForm.current) {
+      toast.error('Contraseña actual incorrecta');
+      return;
+    }
+    passwords[email] = passwordForm.new;
+    localStorage.setItem('passwords', JSON.stringify(passwords));
+    setPasswordForm({ current: '', new: '', confirm: '' });
+    setPasswordSaved(true);
+    toast.success('Contraseña actualizada');
+    setTimeout(() => setPasswordSaved(false), 2000);
+  };
+
+  const updateSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => {
+    setSettings((prev) => ({ ...prev, [key]: value }));
+    setSaved(false);
+  };
+
+  const updateNotification = (key: keyof Settings['notifications'], value: boolean) => {
+    setSettings((prev) => ({
+      ...prev,
+      notifications: { ...prev.notifications, [key]: value },
+    }));
+    setSaved(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Configuración</h1>
+          <p className="text-gray-600">Administra tu cuenta y preferencias</p>
+        </div>
+        <button onClick={saveSettings} className="btn-primary flex items-center gap-2">
+          {saved ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+          {saved ? 'Guardado' : 'Guardar Cambios'}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-4">
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <User className="w-5 h-5" />
+              Información Personal
+            </h2>
+            <div className="space-y-4">
+              <div>
+                <label className="label">Nombre Completo</label>
+                <input
+                  type="text"
+                  value={settings.fullName}
+                  onChange={(e) => updateSetting('fullName', e.target.value)}
+                  className="input-field"
+                  placeholder="Tu nombre completo"
+                />
+              </div>
+              <div>
+                <label className="label">Correo Electrónico</label>
+                <input
+                  type="email"
+                  value={settings.email}
+                  onChange={(e) => updateSetting('email', e.target.value)}
+                  className="input-field"
+                  placeholder="tu@email.com"
+                />
+              </div>
+              <div>
+                <label className="label">Teléfono</label>
+                <input
+                  type="tel"
+                  value={settings.phone}
+                  onChange={(e) => updateSetting('phone', e.target.value)}
+                  className="input-field"
+                  placeholder="+58 412 1234567"
+                />
+              </div>
+              <div>
+                <label className="label">Rol</label>
+                <input
+                  type="text"
+                  value={user?.role === 'farmer' ? 'Agricultor' : user?.role === 'government' ? 'Gobierno' : 'Administrador'}
+                  className="input-field bg-gray-50"
+                  disabled
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Key className="w-5 h-5" />
+              Cambiar Contraseña
+            </h2>
+            <form onSubmit={changePassword} className="space-y-4">
+              <div>
+                <label className="label">Contraseña Actual</label>
+                <div className="relative">
+                  <input
+                    type={showPasswords ? 'text' : 'password'}
+                    value={passwordForm.current}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
+                    className="input-field pr-10"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswords(!showPasswords)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  >
+                    {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Nueva Contraseña</label>
+                  <input
+                    type={showPasswords ? 'text' : 'password'}
+                    value={passwordForm.new}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, new: e.target.value })}
+                    className="input-field"
+                    required
+                    minLength={6}
+                  />
+                </div>
+                <div>
+                  <label className="label">Confirmar Contraseña</label>
+                  <input
+                    type={showPasswords ? 'text' : 'password'}
+                    value={passwordForm.confirm}
+                    onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
+                    className="input-field"
+                    required
+                    minLength={6}
+                  />
+                </div>
+              </div>
+              <button type="submit" className="btn-primary flex items-center gap-2">
+                {passwordSaved ? <CheckCircle className="w-4 h-4" /> : <Key className="w-4 h-4" />}
+                {passwordSaved ? 'Actualizada' : 'Cambiar Contraseña'}
+              </button>
+            </form>
+          </div>
+
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Bell className="w-5 h-5" />
+              Notificaciones
+            </h2>
+            <div className="space-y-3">
+              {[
+                { key: 'irrigation' as const, label: 'Alertas de riego', description: 'Recibe avisos cuando tus cultivos necesiten agua' },
+                { key: 'forecast' as const, label: 'Pronósticos', description: 'Actualizaciones diarias del clima' },
+                { key: 'frost' as const, label: 'Alertas de helada', description: 'Aviso antes de temperaturas críticas' },
+                { key: 'news' as const, label: 'Noticias del campo', description: 'Nuevos artículos y guías' },
+              ].map((item) => (
+                <label
+                  key={item.key}
+                  className="flex items-start gap-3 p-3 hover:bg-gray-50 rounded-lg cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={settings.notifications[item.key]}
+                    onChange={(e) => updateNotification(item.key, e.target.checked)}
+                    className="mt-1"
+                  />
+                  <div>
+                    <p className="font-medium">{item.label}</p>
+                    <p className="text-sm text-gray-500">{item.description}</p>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <CreditCard className="w-5 h-5" />
+              Plan Actual
+            </h2>
+            <div className="bg-primary-50 rounded-xl p-4">
+              <p className="text-primary-800 font-semibold">Plan Gratuito</p>
+              <p className="text-primary-600 text-sm mt-1">3 parcelas · Datos básicos</p>
+              <ul className="text-sm text-primary-700 mt-3 space-y-1">
+                <li>✓ Hasta 3 parcelas</li>
+                <li>✓ Pronóstico a 7 días</li>
+                <li>✓ Cálculo de riego FAO-56</li>
+                <li>✓ Alertas básicas</li>
+                <li className="text-primary-400">✗ Exportación de reportes</li>
+                <li className="text-primary-400">✗ Análisis avanzado</li>
+              </ul>
+              <button className="btn-primary w-full mt-4" onClick={() => toast.success('Próximamente')}>
+                Actualizar a Pro
+              </button>
+            </div>
+          </div>
+
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Globe className="w-5 h-5" />
+              Idioma y Unidades
+            </h2>
+            <div className="space-y-3">
+              <div>
+                <label className="label">Idioma</label>
+                <select
+                  value={settings.language}
+                  onChange={(e) => updateSetting('language', e.target.value)}
+                  className="input-field"
+                >
+                  <option value="es">Español</option>
+                  <option value="en">English</option>
+                  <option value="pt">Português</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">Unidades</label>
+                <select
+                  value={settings.units}
+                  onChange={(e) => updateSetting('units', e.target.value as 'metric' | 'imperial')}
+                  className="input-field"
+                >
+                  <option value="metric">Métrico (mm, °C, m/s)</option>
+                  <option value="imperial">Imperial (in, °F, mph)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Shield className="w-5 h-5" />
+              Seguridad
+            </h2>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                <span className="text-gray-600">Autenticación</span>
+                <span className="font-medium text-green-600">JWT Activa</span>
+              </div>
+              <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                <span className="text-gray-600">Último acceso</span>
+                <span className="font-medium">{new Date().toLocaleDateString('es')}</span>
+              </div>
+              <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                <span className="text-gray-600">Sesión</span>
+                <span className="font-medium text-green-600">Activa</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

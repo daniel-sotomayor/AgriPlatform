@@ -1,0 +1,403 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import {
+  ArrowLeft,
+  MapPin,
+  Droplets,
+  Leaf,
+  Edit,
+  Trash2,
+  Save,
+  X,
+  Thermometer,
+  Cloud,
+  TrendingUp,
+} from 'lucide-react';
+import { useParcelStore } from '@/stores/parcelStore';
+import MapView from '@/components/maps/MapView';
+import { weatherAPI, getWeatherIcon, CurrentWeather } from '@/services/weather';
+
+const CROPS = [
+  { id: 'maiz', name: 'Maíz', emoji: '🌽', cycle: 120, kc: 1.15 },
+  { id: 'arroz', name: 'Arroz', emoji: '🌾', cycle: 150, kc: 1.20 },
+  { id: 'papa', name: 'Papa', emoji: '🥔', cycle: 120, kc: 1.15 },
+  { id: 'tomate', name: 'Tomate', emoji: '🍅', cycle: 135, kc: 1.15 },
+  { id: 'frijol', name: 'Frijol', emoji: '🫘', cycle: 90, kc: 1.10 },
+  { id: 'cafe', name: 'Café', emoji: '☕', cycle: 365, kc: 1.05 },
+  { id: 'cacao', name: 'Cacao', emoji: '🍫', cycle: 365, kc: 1.00 },
+  { id: 'yuca', name: 'Yuca', emoji: '🌱', cycle: 365, kc: 1.05 },
+  { id: 'platano', name: 'Plátano', emoji: '🍌', cycle: 365, kc: 1.20 },
+  { id: 'sorgo', name: 'Sorgo', emoji: '🌿', cycle: 120, kc: 1.10 },
+];
+
+const SOIL_TYPES = [
+  { id: 'sandy', name: 'Arenoso', fc: 20, wp: 8 },
+  { id: 'sandy_loam', name: 'Franco arenoso', fc: 25, wp: 10 },
+  { id: 'loam', name: 'Franco', fc: 30, wp: 15 },
+  { id: 'clay_loam', name: 'Franco arcilloso', fc: 35, wp: 18 },
+  { id: 'clay', name: 'Arcilloso', fc: 40, wp: 22 },
+];
+
+const METHODS = [
+  { id: 'drip', name: 'Goteo', efficiency: 90 },
+  { id: 'sprinkler', name: 'Aspersión', efficiency: 75 },
+  { id: 'surface', name: 'Superficie', efficiency: 60 },
+  { id: 'flood', name: 'Inundación', efficiency: 50 },
+  { id: 'center_pivot', name: 'Pivote Central', efficiency: 80 },
+];
+
+export default function ParcelDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { parcels, fetchParcels, updateParcel, deleteParcel, isLoading } = useParcelStore();
+  const [editing, setEditing] = useState(false);
+  const [weather, setWeather] = useState<CurrentWeather | null>(null);
+  const [form, setForm] = useState({
+    name: '',
+    crop_id: 'maiz',
+    soil_type: 'loam',
+    irrigation_method: 'drip',
+    area_ha: 0,
+    planting_date: '',
+  });
+
+  useEffect(() => {
+    fetchParcels();
+  }, [fetchParcels]);
+
+  const parcel = parcels.find((p) => p.id === id);
+
+  useEffect(() => {
+    if (parcel) {
+      setForm({
+        name: parcel.name,
+        crop_id: parcel.crop_id,
+        soil_type: parcel.soil_type || 'loam',
+        irrigation_method: parcel.irrigation_method || 'drip',
+        area_ha: parcel.area_ha || 0,
+        planting_date: parcel.planting_date || '',
+      });
+
+      if (parcel.geometry) {
+        const coords = parcel.geometry.coordinates[0];
+        const lon = (coords[0][0] + coords[2][0]) / 2;
+        const lat = (coords[0][1] + coords[2][1]) / 2;
+        weatherAPI.getCurrent(lat, lon).then(setWeather).catch(console.error);
+      }
+    }
+  }, [parcel]);
+
+  if (isLoading) {
+    return (
+      <div className="card text-center py-16">
+        <div className="animate-spin w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full mx-auto" />
+        <p className="text-gray-500 mt-4">Cargando parcela...</p>
+      </div>
+    );
+  }
+
+  if (!parcel) {
+    return (
+      <div className="card text-center py-16">
+        <MapPin className="w-16 h-16 text-gray-300 mx-auto" />
+        <h3 className="text-lg font-medium text-gray-700 mt-4">Parcela no encontrada</h3>
+        <Link to="/parcels" className="btn-primary mt-4 inline-block">
+          Volver a Parcelas
+        </Link>
+      </div>
+    );
+  }
+
+  const crop = CROPS.find((c) => c.id === parcel.crop_id);
+  const soil = SOIL_TYPES.find((s) => s.id === form.soil_type);
+  const method = METHODS.find((m) => m.id === form.irrigation_method);
+
+  const getDaysSincePlanting = () => {
+    if (!form.planting_date) return null;
+    const planted = new Date(form.planting_date);
+    const now = new Date();
+    const days = Math.floor((now.getTime() - planted.getTime()) / (1000 * 60 * 60 * 24));
+    return days >= 0 ? days : null;
+  };
+
+  const daysSincePlanting = getDaysSincePlanting();
+  const growthStage = daysSincePlanting !== null && crop
+    ? daysSincePlanting < crop.cycle * 0.1 ? 'Inicial'
+    : daysSincePlanting < crop.cycle * 0.8 ? 'Desarrollo/Medio'
+    : 'Final'
+    : '—';
+
+  const handleSave = async () => {
+    try {
+      await updateParcel(parcel.id, form);
+      setEditing(false);
+      toast.success('Parcela actualizada');
+    } catch {
+      toast.error('No se pudo guardar los cambios');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (window.confirm('¿Estás seguro de eliminar esta parcela?')) {
+      try {
+        await deleteParcel(parcel.id);
+        navigate('/parcels');
+      } catch {
+        // el store ya hizo rollback y mostró toast de error
+      }
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <button onClick={() => navigate('/parcels')} className="p-2 hover:bg-gray-100 rounded-lg">
+            <ArrowLeft className="w-5 h-5 text-gray-500" />
+          </button>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">
+              {crop?.emoji} {parcel.name}
+            </h1>
+            <p className="text-gray-600">{crop?.name} • {parcel.area_ha?.toFixed(2) || '—'} ha</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          {editing ? (
+            <>
+              <button onClick={() => setEditing(false)} className="btn-secondary flex items-center gap-2">
+                <X className="w-4 h-4" /> Cancelar
+              </button>
+              <button onClick={handleSave} className="btn-primary flex items-center gap-2">
+                <Save className="w-4 h-4" /> Guardar
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => setEditing(true)} className="btn-secondary flex items-center gap-2">
+                <Edit className="w-4 h-4" /> Editar
+              </button>
+              <button onClick={handleDelete} className="btn-secondary text-red-600 flex items-center gap-2">
+                <Trash2 className="w-4 h-4" /> Eliminar
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <MapPin className="w-5 h-5 text-primary-500" /> Ubicación
+            </h2>
+            <MapView
+              center={parcel.geometry ? [
+                (parcel.geometry.coordinates[0][0][0] + parcel.geometry.coordinates[0][2][0]) / 2,
+                (parcel.geometry.coordinates[0][0][1] + parcel.geometry.coordinates[0][2][1]) / 2,
+              ] : [-66.9, 10.5]}
+              zoom={12}
+              height="350px"
+              parcels={[parcel]}
+            />
+          </div>
+
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Leaf className="w-5 h-5 text-green-500" /> Información de la Parcela
+            </h2>
+            {editing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Nombre</label>
+                  <input
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="input-field"
+                  />
+                </div>
+                <div>
+                  <label className="label">Área (ha)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={form.area_ha}
+                    onChange={(e) => setForm({ ...form, area_ha: parseFloat(e.target.value) })}
+                    className="input-field"
+                  />
+                </div>
+                <div>
+                  <label className="label">Cultivo</label>
+                  <select
+                    value={form.crop_id}
+                    onChange={(e) => setForm({ ...form, crop_id: e.target.value })}
+                    className="input-field"
+                  >
+                    {CROPS.map((c) => (
+                      <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Tipo de Suelo</label>
+                  <select
+                    value={form.soil_type}
+                    onChange={(e) => setForm({ ...form, soil_type: e.target.value })}
+                    className="input-field"
+                  >
+                    {SOIL_TYPES.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Método de Riego</label>
+                  <select
+                    value={form.irrigation_method}
+                    onChange={(e) => setForm({ ...form, irrigation_method: e.target.value })}
+                    className="input-field"
+                  >
+                    {METHODS.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Fecha de Siembra</label>
+                  <input
+                    type="date"
+                    value={form.planting_date}
+                    onChange={(e) => setForm({ ...form, planting_date: e.target.value })}
+                    className="input-field"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500">Cultivo</p>
+                  <p className="font-semibold text-lg">{crop?.emoji} {crop?.name || parcel.crop_id}</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500">Área</p>
+                  <p className="font-semibold text-lg">{parcel.area_ha?.toFixed(2) || '—'} ha</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500">Tipo de Suelo</p>
+                  <p className="font-semibold">{soil?.name || parcel.soil_type || '—'}</p>
+                  {soil && <p className="text-xs text-gray-400">PC: {soil.fc}% • PMP: {soil.wp}%</p>}
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500">Método de Riego</p>
+                  <p className="font-semibold">{method?.name || parcel.irrigation_method || '—'}</p>
+                  {method && <p className="text-xs text-gray-400">Eficiencia: {method.efficiency}%</p>}
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500">Fecha de Siembra</p>
+                  <p className="font-semibold">{form.planting_date || '—'}</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500">Días desde siembra</p>
+                  <p className="font-semibold">{daysSincePlanting !== null ? `${daysSincePlanting} días` : '—'}</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500">Etapa de crecimiento</p>
+                  <p className="font-semibold">{growthStage}</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500">Coeficiente Kc (medio)</p>
+                  <p className="font-semibold">{crop?.kc || '—'}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          {weather && (
+            <div className="card">
+              <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Cloud className="w-5 h-5 text-blue-500" /> Clima en la Parcela
+              </h2>
+              <div className="text-center mb-4">
+                <span className="text-6xl">{getWeatherIcon(weather.weatherCode, weather.isDay)}</span>
+                <p className="text-3xl font-bold mt-2">{Math.round(weather.temperature)}°C</p>
+                <p className="text-gray-500">{weather.weatherDescription}</p>
+              </div>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Sensación</span>
+                  <span className="font-semibold">{Math.round(weather.apparentTemperature)}°C</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Humedad</span>
+                  <span className="font-semibold">{weather.humidity}%</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Viento</span>
+                  <span className="font-semibold">{Math.round(weather.windSpeed)} km/h</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Lluvia</span>
+                  <span className="font-semibold">{weather.precipitation} mm</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Droplets className="w-5 h-5 text-water-500" /> Acciones Rápidas
+            </h2>
+            <div className="space-y-2">
+              <Link
+                to={`/irrigation?parcel=${parcel.id}`}
+                className="block w-full btn-water text-center py-2"
+              >
+                💧 Calculadora de Riego
+              </Link>
+              <Link
+                to={`/crop-health?parcel=${parcel.id}`}
+                className="block w-full btn-secondary text-center py-2"
+              >
+                🌿 Salud del Cultivo
+              </Link>
+              <Link
+                to={`/alerts?parcel=${parcel.id}`}
+                className="block w-full btn-secondary text-center py-2"
+              >
+                🔔 Ver Alertas
+              </Link>
+            </div>
+          </div>
+
+          <div className="card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-green-500" /> Resumen Hídrico
+            </h2>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Capacidad de campo</span>
+                <span className="font-semibold">{soil?.fc || '—'}%</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Punto de marchitez</span>
+                <span className="font-semibold">{soil?.wp || '—'}%</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Agua utilizable</span>
+                <span className="font-semibold">{soil ? soil.fc - soil.wp : '—'}%</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Eficiencia riego</span>
+                <span className="font-semibold">{method?.efficiency || '—'}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

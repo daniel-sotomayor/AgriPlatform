@@ -1,0 +1,233 @@
+version: '3.8'
+
+services:
+  # =============================================
+  # INFRASTRUCTURE SERVICES
+  # =============================================
+  
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: agri-postgres
+    environment:
+      POSTGRES_DB: agricultural_platform
+      POSTGRES_USER: agri_user
+      POSTGRES_PASSWORD: agri_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/init-scripts:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agri_user -d agricultural_platform"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: agri-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: agri-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: agri-kafka
+    depends_on:
+      zookeeper:
+        condition: service_started
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: agri-kafka-ui
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:22.0
+    container_name: agri-keycloak
+    command: start-dev
+    ports:
+      - "8180:8080"
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+
+  # =============================================
+  # APPLICATION SERVICES
+  # =============================================
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: agri-api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=development
+      - KAFKA_BROKERS=kafka:29092
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=agricultural-platform-secret-2026
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/api-gateway/src:/app/src
+    networks:
+      - agri-network
+
+  ms-climate:
+    build:
+      context: ./services/ms-climate
+      dockerfile: Dockerfile
+    container_name: agri-ms-climate
+    ports:
+      - "8001:8001"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/ms-climate/app:/app/app
+    networks:
+      - agri-network
+
+  ms-evapotranspiration:
+    build:
+      context: ./services/ms-evapotranspiration
+      dockerfile: Dockerfile
+    container_name: agri-ms-evapotranspiration
+    ports:
+      - "8011:8011"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/ms-evapotranspiration/app:/app/app
+    networks:
+      - agri-network
+
+  ms-hydrology:
+    build:
+      context: ./services/ms-hydrology
+      dockerfile: Dockerfile
+    container_name: agri-ms-hydrology
+    ports:
+      - "8004:8004"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/ms-hydrology/app:/app/app
+    networks:
+      - agri-network
+
+  ms-advisory:
+    build:
+      context: ./services/ms-advisory
+      dockerfile: Dockerfile
+    container_name: agri-ms-advisory
+    ports:
+      - "3012:3012"
+    environment:
+      - NODE_ENV=development
+      - CLIMATE_SERVICE_URL=http://ms-climate:8001
+      - ET_SERVICE_URL=http://ms-evapotranspiration:8011
+      - HYDROLOGY_SERVICE_URL=http://ms-hydrology:8004
+    depends_on:
+      - ms-climate
+      - ms-evapotranspiration
+      - ms-hydrology
+    networks:
+      - agri-network
+
+  # =============================================
+  # MONITORING
+  # =============================================
+
+  grafana:
+    image: grafana/grafana:10.2.2
+    container_name: agri-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - agri-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: agri-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - agri-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  keycloak_data:
+  grafana_data:
+
+networks:
+  agri-network:
+    driver: bridge
