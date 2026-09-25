@@ -36,6 +36,16 @@ class GoogleLoginDto {
   credential: string;
 }
 
+class ChangePasswordDto {
+  @IsString()
+  @MinLength(1)
+  current_password: string;
+
+  @IsString()
+  @MinLength(6)
+  new_password: string;
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -79,5 +89,19 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getProfile(@Request() req: any) {
     return req.user;
+  }
+
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Change current user password' })
+  @ApiResponse({ status: 200, description: 'Password changed' })
+  @ApiResponse({ status: 401, description: 'Current password incorrect' })
+  async changePassword(@Request() req: any, @Body() dto: ChangePasswordDto) {
+    return this.authService.changePassword(
+      req.user.id,
+      dto.current_password,
+      dto.new_password,
+    );
   }
 }

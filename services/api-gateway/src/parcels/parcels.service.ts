@@ -1,20 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { v4 as uuidv4 } from 'uuid';
-
-export interface Parcel {
-  id: string;
-  user_id: string;
-  name: string;
-  geometry: any;
-  area_ha: number;
-  crop_id?: string;
-  soil_type?: string;
-  irrigation_method?: string;
-  elevation_m?: number;
-  slope_percent?: number;
-  created_at: Date;
-  updated_at: Date;
-}
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Parcel } from '../database/parcel.entity';
 
 export interface CreateParcelDto {
   name: string;
@@ -28,35 +15,35 @@ export interface CreateParcelDto {
 
 @Injectable()
 export class ParcelsService {
-  private parcels: Map<string, Parcel> = new Map();
+  constructor(
+    @InjectRepository(Parcel) private parcelsRepo: Repository<Parcel>,
+  ) {}
 
   async create(userId: string, dto: CreateParcelDto): Promise<Parcel> {
-    const parcel: Parcel = {
-      id: uuidv4(),
+    const parcel = this.parcelsRepo.create({
       user_id: userId,
       name: dto.name,
       geometry: dto.geometry,
       area_ha: this.calculateAreaHa(dto.geometry),
-      crop_id: dto.crop_id,
-      soil_type: dto.soil_type,
-      irrigation_method: dto.irrigation_method,
-      elevation_m: dto.elevation_m,
-      slope_percent: dto.slope_percent,
-      created_at: new Date(),
-      updated_at: new Date(),
-    };
-
-    this.parcels.set(parcel.id, parcel);
-    return parcel;
+      crop_id: dto.crop_id ?? null,
+      soil_type: dto.soil_type ?? null,
+      irrigation_method: dto.irrigation_method ?? null,
+      elevation_m: dto.elevation_m ?? null,
+      slope_percent: dto.slope_percent ?? null,
+    });
+    return this.parcelsRepo.save(parcel);
   }
 
   async findAllByUser(userId: string): Promise<Parcel[]> {
-    return Array.from(this.parcels.values()).filter((p) => p.user_id === userId);
+    return this.parcelsRepo.find({
+      where: { user_id: userId },
+      order: { created_at: 'DESC' },
+    });
   }
 
   async findOne(id: string, userId: string): Promise<Parcel> {
-    const parcel = this.parcels.get(id);
-    if (!parcel || parcel.user_id !== userId) {
+    const parcel = await this.parcelsRepo.findOne({ where: { id, user_id: userId } });
+    if (!parcel) {
       throw new NotFoundException('Parcel not found');
     }
     return parcel;
@@ -69,20 +56,23 @@ export class ParcelsService {
   ): Promise<Parcel> {
     const parcel = await this.findOne(id, userId);
 
-    const updated: Parcel = {
-      ...parcel,
-      ...dto,
-      area_ha: dto.geometry ? this.calculateAreaHa(dto.geometry) : parcel.area_ha,
-      updated_at: new Date(),
-    };
+    if (dto.name !== undefined) parcel.name = dto.name;
+    if (dto.geometry !== undefined) {
+      parcel.geometry = dto.geometry;
+      parcel.area_ha = this.calculateAreaHa(dto.geometry);
+    }
+    if (dto.crop_id !== undefined) parcel.crop_id = dto.crop_id;
+    if (dto.soil_type !== undefined) parcel.soil_type = dto.soil_type;
+    if (dto.irrigation_method !== undefined) parcel.irrigation_method = dto.irrigation_method;
+    if (dto.elevation_m !== undefined) parcel.elevation_m = dto.elevation_m;
+    if (dto.slope_percent !== undefined) parcel.slope_percent = dto.slope_percent;
 
-    this.parcels.set(id, updated);
-    return updated;
+    return this.parcelsRepo.save(parcel);
   }
 
   async delete(id: string, userId: string): Promise<void> {
     const parcel = await this.findOne(id, userId);
-    this.parcels.delete(id);
+    await this.parcelsRepo.remove(parcel);
   }
 
   private calculateAreaHa(geometry: any): number {

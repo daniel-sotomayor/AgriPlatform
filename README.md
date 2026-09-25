@@ -73,6 +73,30 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+### Paso 5: Base de datos PostgreSQL (persistencia)
+
+API Gateway y ms-advisory persisten en PostgreSQL vía `DATABASE_URL`
+(usuarios con hash bcrypt, parcelas, alertas).
+
+**Opción A — PostgreSQL local (sin Docker):**
+```sql
+-- Conéctate a tu servidor local (psql o pgAdmin) y crea:
+CREATE USER agri_user WITH PASSWORD 'agri_password';
+CREATE DATABASE agricultural_platform OWNER agri_user;
+```
+
+**Opción B — Con Docker:** `docker-compose up -d` (levanta `agri-postgres`
+con esas mismas credenciales en el puerto 5432).
+
+Luego crea el archivo `.env` en `services/api-gateway/` y en
+`services/ms-advisory/` (hay `.env.example` como plantilla):
+```
+DATABASE_URL=postgres://agri_user:agri_password@localhost:5432/agricultural_platform
+```
+En la nube, Render inyecta `DATABASE_URL` automáticamente desde su Postgres
+gratis (definido en `render.yaml`); las tablas se crean solas al arrancar
+(`synchronize: true`).
+
 ## Iniciar el Sistema
 
 ### Opción 1: Scripts por servicio (Recomendado)
@@ -250,6 +274,52 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 - **Importante**: si Render asigna un nombre con sufijo (ej. `agriplatform-web-xxxx`), actualizar `CORS_ORIGINS` del servicio `agriplatform-api` y `VITE_API_URL` del servicio `agriplatform-web` en el dashboard de Render y hacer redeploy.
 - Los servicios *free* duermen tras ~15 min sin tráfico: la primera petición tarda ~30 s en despertar.
 - Para activar Google login en la nube: añadir `https://agriplatform-web.onrender.com` a *Authorized JavaScript origins* en Google Cloud Console (APIs & Services → Credentials).
+- **Postgres gratis en Render** (`agriplatform-db`, definido en `render.yaml`):
+  **expira a los 30 días**. Al expirar, crear una BD gratis en
+  [Neon](https://neon.tech) o un Postgres nuevo en Render y actualizar la
+  variable `DATABASE_URL` de `agriplatform-api` y `agriplatform-advisory` en el
+  dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
+
+## Registro de cambios
+
+### 2026-09-25 — Fase de persistencia, seguridad y despliegue (rama `dev`)
+
+**Backend (api-gateway):**
+- Persistencia real en PostgreSQL con TypeORM: entidades `User` y `Parcel`
+  (antes todo en `Map` de memoria — se perdía al reiniciar).
+- Contraseñas con **bcrypt** (10 rondas; antes SHA-256 sin sal).
+- Nuevo endpoint `POST /api/v1/auth/change-password` (antes simulado en el
+  navegador con `localStorage`).
+- Seed de usuarios demo asíncrono con hash bcrypt al arrancar.
+- `DATABASE_URL` con reintentos y fail-fast si falta (ver `.env.example`).
+
+**Servicio de asesoría (ms-advisory):**
+- Entidad `Alert` persistida en PostgreSQL (antes solo caché en memoria).
+- Nuevas reglas: `heat_warning` (>30 °C), `low_humidity` (<30 %),
+  `heavy_rain` (>20 mm); títulos en español.
+- Dedupe: no duplica alertas del mismo tipo/parcela en ventana de 6 h.
+- `POST /alerts/dismiss/:id` persistente (`is_dismissed` en BD).
+
+**Frontend:**
+- `alertStore` híbrido: alertas del servidor + generación local como respaldo
+  (si advisory cae, sigue funcionando).
+- Settings → Cambiar contraseña llama a la API real.
+- Fix `PolygonDrawMap`: la atribución de MapLibre tapaba el botón
+  «Terminar» en móvil (bloqueaba los clics); atribución ahora en el panel de info.
+
+**Despliegue (Render):**
+- `render.yaml` con **Postgres gratis** (`databases:`) + `DATABASE_URL`
+  inyectado a `agriplatform-api` y `agriplatform-advisory`.
+- Build con `npm install --include=dev` (con `NODE_ENV=production` npm omite
+  devDependencies y `nest` no se encontraba).
+
+**Pruebas:**
+- Runner E2E incluido en el repo: `npm run test:e2e`
+  (Playwright, 6 suites, **92 aserciones — todas en verde**).
+- Suites 01/02/06 ajustadas: login propio por suite, reintentos de dibujo en
+  mapa frío y aserciones de Google adaptables a la configuración.
+- Verificado en runtime: login bcrypt, parcelas y alertas **persisten tras
+  reinicio**, cambio de contraseña real, dedupe y dismiss permanentes.
 
 ## Solución de Problemas
 
@@ -332,9 +402,11 @@ cd services\ms-climate && venv\Scripts\python -m pytest tests/ -v
 cd services\ms-evapotranspiration && venv\Scripts\python -m pytest tests/ -v
 cd services\ms-hydrology && venv\Scripts\python -m pytest tests/ -v
 
-# E2E con navegador real (requiere servicios arriba)
+# E2E con navegador real (Playwright) — requiere servicios arriba
 # Suites: login/parcelas/riego, páginas, móvil 390px, overflow, desktop, Google auth
-node <ruta-a-browser.mjs> --session qa1 --script tests/e2e/01-login-parcels-irrigation.mjs
+npm run test:e2e          # todas las suites (92 aserciones)
+npm run test:e2e -- 01    # solo la suite 01 (filtros por número)
+npx playwright install chromium   # una sola vez, descarga el navegador
 
 # Typechecks
 cd apps\web && npx tsc --noEmit

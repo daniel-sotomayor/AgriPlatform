@@ -1,0 +1,48 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  Index,
+} from 'typeorm';
+
+@Entity('parcels')
+export class Parcel {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Index()
+  @Column({ name: 'user_id', type: 'varchar', length: 64 })
+  user_id: string;
+
+  @Column({ type: 'varchar', length: 255 })
+  name: string;
+
+  @Column({ type: 'jsonb' })
+  geometry: any;
+
+  @Column({ name: 'area_ha', type: 'double precision', default: 0 })
+  area_ha: number;
+
+  @Column({ name: 'crop_id', type: 'varchar', length: 64, nullable: true })
+  crop_id: string | null;
+
+  @Column({ name: 'soil_type', type: 'varchar', length: 100, nullable: true })
+  soil_type: string | null;
+
+  @Column({ name: 'irrigation_method', type: 'varchar', length: 100, nullable: true })
+  irrigation_method: string | null;
+
+  @Column({ name: 'elevation_m', type: 'double precision', nullable: true })
+  elevation_m: number | null;
+
+  @Column({ name: 'slope_percent', type: 'double precision', nullable: true })
+  slope_percent: number | null;
+
+  @CreateDateColumn({ name: 'created_at' })
+  created_at: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updated_at: Date;
+}

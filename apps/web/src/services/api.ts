@@ -34,6 +34,8 @@ export const authAPI = {
   register: (data: any) => api.post('/auth/register', data),
   googleLogin: (credential: string) => api.post('/auth/google', { credential }),
   getProfile: () => api.get('/auth/profile'),
+  changePassword: (data: { current_password: string; new_password: string }) =>
+    api.post('/auth/change-password', data),
 };
 
 // Parcels API
@@ -105,6 +107,7 @@ export const advisoryAPI = {
   checkAlerts: (data: any) => advisoryService.post('/api/v1/alerts/check', data),
   getParcelAlerts: (parcelId: string) => advisoryService.get(`/api/v1/alerts/parcel/${parcelId}`),
   getUserAlerts: (userId: string) => advisoryService.get(`/api/v1/alerts/user/${userId}`),
+  dismissAlert: (alertId: string) => advisoryService.post(`/api/v1/alerts/dismiss/${alertId}`),
 };
 
 export default api;

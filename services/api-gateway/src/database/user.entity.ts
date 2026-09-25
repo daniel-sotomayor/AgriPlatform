@@ -1,0 +1,46 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  Index,
+} from 'typeorm';
+
+@Entity('users')
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Index({ unique: true })
+  @Column({ type: 'varchar', length: 255, unique: true })
+  email: string;
+
+  @Column({ name: 'password_hash', type: 'varchar', length: 255, nullable: true })
+  password_hash: string | null;
+
+  @Column({ name: 'full_name', type: 'varchar', length: 255 })
+  full_name: string;
+
+  @Column({ type: 'varchar', length: 50, default: 'farmer' })
+  role: string;
+
+  @Index({ unique: true })
+  @Column({ name: 'google_id', type: 'varchar', length: 64, nullable: true, unique: true })
+  google_id: string | null;
+
+  @Column({ type: 'varchar', length: 512, nullable: true })
+  avatar: string | null;
+
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  is_active: boolean;
+
+  @Column({ name: 'email_verified', type: 'boolean', default: false })
+  email_verified: boolean;
+
+  @CreateDateColumn({ name: 'created_at' })
+  created_at: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updated_at: Date;
+}

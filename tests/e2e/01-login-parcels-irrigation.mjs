@@ -31,22 +31,30 @@ export default async function run(page, ui) {
     const box = await page.locator('canvas').first().boundingBox();
     t('PARCELA: modal con mapa', !!box);
     if (box) {
-      for (const [fx, fy] of [
-        [0.35, 0.35],
-        [0.62, 0.35],
-        [0.62, 0.62],
-        [0.35, 0.62],
-      ]) {
-        await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
-        await sleep(400);
+      const fin = page.getByRole('button', { name: 'Terminar' });
+      // el estilo del mapa puede tardar en cargar (navegador frío): reintentar puntos hasta habilitar
+      for (let round = 0; round < 4; round++) {
+        for (const [fx, fy] of [
+          [0.35, 0.35],
+          [0.62, 0.35],
+          [0.62, 0.62],
+          [0.35, 0.62],
+        ]) {
+          await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+          await sleep(400);
+        }
+        if (!(await fin.isDisabled().catch(() => true))) break;
+        await sleep(2000);
       }
-      const hasFinish = (await page.getByRole('button', { name: 'Terminar' }).count()) > 0;
-      t('PARCELA: botón Terminar tras 4 clics', hasFinish);
-      await page.getByRole('button', { name: 'Terminar' }).click();
-      await sleep(600);
-      await page.getByPlaceholder('Mi parcela').fill('Parcela E2E');
-      await page.getByRole('button', { name: 'Crear', exact: true }).click();
-      await sleep(3000);
+      const enabled = (await fin.count()) > 0 && !(await fin.isDisabled().catch(() => true));
+      t('PARCELA: botón Terminar habilitado (≥3 puntos)', enabled, `enabled=${enabled}`);
+      if (enabled) {
+        await fin.click({ timeout: 8000 });
+        await sleep(600);
+        await page.getByPlaceholder('Mi parcela').fill('Parcela E2E');
+        await page.getByRole('button', { name: 'Crear', exact: true }).click();
+        await sleep(3000);
+      }
       t('PARCELA: creada y en grid', (await page.locator('h3:has-text("Parcela E2E")').count()) > 0);
     }
 

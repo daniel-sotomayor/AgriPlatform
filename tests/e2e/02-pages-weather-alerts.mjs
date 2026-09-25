@@ -10,6 +10,14 @@ export default async function run(page, ui) {
   const count = async (sel) => page.locator(sel).count().catch(() => 0);
 
   try {
+    // Login (cada suite corre en contexto nuevo; antes dependía de la sesión de la suite 01)
+    await goto('/login');
+    await page.fill('input[type="email"]', 'daniel@agriplatform.com');
+    await page.fill('input[type="password"]', 'Daniel.123');
+    await page.click('button[type="submit"]');
+    await page.waitForURL('**/', { timeout: 15000 }).catch(() => {});
+    await sleep(3000);
+
     // Tabs restantes de Riego
     await goto('/irrigation');
     for (const [tab, marker] of [
