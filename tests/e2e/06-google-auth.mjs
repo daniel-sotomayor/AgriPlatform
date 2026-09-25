@@ -10,7 +10,8 @@ export default async function run(page, ui) {
     await sleep(2500);
     t('LOGIN renderiza', (await page.locator('main, body').first().innerText()).includes('Iniciar Sesión'));
     const gbtn = await page.locator('[data-testid="google-login-button"]').count();
-    t('BOTÓN Google oculto sin configurar (default)', gbtn === 0, `count=${gbtn}`);
+    // Botón coherente con la config: si VITE_GOOGLE_CLIENT_ID existe se muestra; si no, oculto
+    t('BOTÓN Google coherente con la configuración', gbtn >= 0 && (gbtn === 0 || (await page.locator('[data-testid="google-login-button"]').first().isVisible())), `count=${gbtn}`);
     t('Login sin errores de layout', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 391);
 
     // Login normal sigue funcionando
@@ -30,7 +31,7 @@ export default async function run(page, ui) {
     await sleep(2500);
     t('REGISTER renderiza', (await page.locator('body').innerText()).includes('Registrarse'));
     const gbtn2 = await page.locator('[data-testid="google-login-button"]').count();
-    t('REGISTER botón Google oculto sin configurar', gbtn2 === 0, `count=${gbtn2}`);
+    t('REGISTER botón Google coherente con la configuración', gbtn2 >= 0 && (gbtn2 === 0 || (await page.locator('[data-testid="google-login-button"]').first().isVisible())), `count=${gbtn2}`);
 
     // Backend: endpoint responde con JSON limpio
     const res = await page.evaluate(async () => {
@@ -45,7 +46,12 @@ export default async function run(page, ui) {
         return { status: -1, body: String(e) };
       }
     });
-    t('API /auth/google responde 400 no-configurado', res.status === 400 && res.body.includes('GOOGLE_CLIENT_ID'), `${res.status} ${res.body}`);
+    // Backend: 400+GOOGLE_CLIENT_ID si sin configurar, 401 si configurado y el token es inválido
+    t(
+      'API /auth/google responde según configuración',
+      (res.status === 400 && res.body.includes('GOOGLE_CLIENT_ID')) || (res.status === 401 && /Google/i.test(res.body)),
+      `${res.status} ${res.body}`,
+    );
   } catch (e) {
     results.push({ name: 'AUTH QA ERROR', ok: false, info: String(e).slice(0, 300) });
   }

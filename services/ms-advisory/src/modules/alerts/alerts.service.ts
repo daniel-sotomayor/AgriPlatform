@@ -1,4 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, MoreThan } from 'typeorm';
+import { Alert } from '../../database/alert.entity';
 import { HttpService } from '../../common/services/http.service';
 import { CacheService } from '../../common/services/cache.service';
 import { AlertCheckDto, AlertResponseDto } from './dto/alert.dto';
@@ -12,15 +15,19 @@ export class AlertsService {
     soilMoistureCritical: 0.2,   // 20% available water
     soilMoistureWarning: 0.35,   // 35% available water
     heatStressTemperature: 35,   // °C
+    heatWarningTemperature: 30,  // °C
     frostTemperature: 2,         // °C
     windSpeedHigh: 10,           // m/s
     lowFlowRatio: 0.5,          // 50% of normal flow
     highFlowRatio: 1.5,         // 150% of normal flow
+    humidityLow: 30,            // %
+    precipitationHeavy: 20,     // mm/24h
   };
 
   constructor(
     private httpService: HttpService,
     private cacheService: CacheService,
+    @InjectRepository(Alert) private alertsRepo: Repository<Alert>,
   ) {}
 
   async checkAlerts(dto: AlertCheckDto): Promise<AlertResponseDto[]> {
@@ -65,13 +72,25 @@ export class AlertsService {
         alerts.push({
           id: `alert-${dto.parcelId}-${Date.now()}-heat`,
           type: 'heat_stress',
-          severity: 'warning',
-          title: 'Heat Stress Risk',
-          message: `Temperature ${dto.temperature}°C exceeds threshold. Crop stress likely.`,
+          severity: 'critical',
+          title: 'Estrés por Calor Extremo',
+          message: `Temperatura de ${dto.temperature}°C supera el umbral. Riesgo alto de estrés en el cultivo.`,
           parcelId: dto.parcelId,
           timestamp: new Date().toISOString(),
           actionRequired: true,
-          recommendation: 'Consider increasing irrigation frequency or applying afternoon shade.',
+          recommendation: 'Aumente la frecuencia de riego y evite labores al mediodía.',
+        });
+      } else if (dto.temperature > this.thresholds.heatWarningTemperature) {
+        alerts.push({
+          id: `alert-${dto.parcelId}-${Date.now()}-heat-warning`,
+          type: 'heat_warning',
+          severity: 'warning',
+          title: 'Temperatura Elevada',
+          message: `Temperatura de ${dto.temperature}°C. Estrés por calor probable.`,
+          parcelId: dto.parcelId,
+          timestamp: new Date().toISOString(),
+          actionRequired: true,
+          recommendation: 'Considere aumentar el riego y aplicar sombra en las horas de mayor calor.',
         });
       }
 
@@ -80,12 +99,12 @@ export class AlertsService {
           id: `alert-${dto.parcelId}-${Date.now()}-frost`,
           type: 'frost_risk',
           severity: 'critical',
-          title: 'Frost Risk',
-          message: `Temperature ${dto.temperature}°C below frost threshold. Crops at risk.`,
+          title: 'Riesgo de Helada',
+          message: `Temperatura de ${dto.temperature}°C bajo el umbral de helada. Cultivos en riesgo.`,
           parcelId: dto.parcelId,
           timestamp: new Date().toISOString(),
           actionRequired: true,
-          recommendation: 'Activate frost protection systems (sprinklers, wind machines, covers).',
+          recommendation: 'Active sistemas de protección contra heladas (aspersores, cubiertas).',
         });
       }
     }
@@ -96,12 +115,12 @@ export class AlertsService {
         id: `alert-${dto.parcelId}-${Date.now()}-wind`,
         type: 'wind_risk',
         severity: 'info',
-        title: 'High Wind Speed',
-        message: `Wind speed ${dto.windSpeed} m/s. Avoid overhead irrigation.`,
+        title: 'Viento Fuerte',
+        message: `Velocidad del viento de ${dto.windSpeed} m/s. Evite el riego por aspersión.`,
         parcelId: dto.parcelId,
         timestamp: new Date().toISOString(),
         actionRequired: false,
-        recommendation: 'Postpone sprinkler irrigation until wind subsides.',
+        recommendation: 'Posponga el riego por aspersión hasta que baje el viento.',
       });
     }
 
@@ -130,32 +149,128 @@ export class AlertsService {
         id: `alert-${dto.parcelId}-${Date.now()}-rain`,
         type: 'rain_expected',
         severity: 'info',
-        title: 'Rain Expected',
-        message: `${dto.rainfallForecast} mm rainfall forecasted. Consider postponing irrigation.`,
+        title: 'Lluvia Esperada',
+        message: `Se pronostican ${dto.rainfallForecast} mm de lluvia. Considere posponer el riego.`,
         parcelId: dto.parcelId,
         timestamp: new Date().toISOString(),
         actionRequired: false,
-        recommendation: 'Delay irrigation to save water if rainfall is imminent.',
+        recommendation: 'Retrasue el riego para ahorrar agua si la lluvia es inminente.',
       });
     }
 
-    return alerts;
+    // 6. Humidity
+    if (dto.humidity !== undefined && dto.humidity < this.thresholds.humidityLow) {
+      alerts.push({
+        id: `alert-${dto.parcelId}-${Date.now()}-humidity`,
+        type: 'low_humidity',
+        severity: 'warning',
+        title: 'Humedad Baja',
+        message: `Humedad relativa de ${dto.humidity}%. Riesgo de estrés hídrico.`,
+        parcelId: dto.parcelId,
+        timestamp: new Date().toISOString(),
+        actionRequired: true,
+        recommendation: 'Revise la humedad del suelo y programe riego si es necesario.',
+      });
+    }
+
+    // 7. Heavy rain in last 24h (do not irrigate)
+    if (dto.precipitation !== undefined && dto.precipitation > this.thresholds.precipitationHeavy) {
+      alerts.push({
+        id: `alert-${dto.parcelId}-${Date.now()}-heavy-rain`,
+        type: 'heavy_rain',
+        severity: 'warning',
+        title: 'Lluvia Intensa',
+        message: `${dto.precipitation} mm de lluvia en las últimas 24 horas. No riegue.`,
+        parcelId: dto.parcelId,
+        timestamp: new Date().toISOString(),
+        actionRequired: true,
+        recommendation: 'No irrigue hasta que el suelo drene el exceso de agua.',
+      });
+    }
+
+    return this.persistAlerts(dto.userId || null, alerts);
+  }
+
+  /** Guarda alertas en PostgreSQL evitando duplicados recientes (6 h). */
+  private async persistAlerts(
+    userId: string | null,
+    alerts: AlertResponseDto[],
+  ): Promise<AlertResponseDto[]> {
+    const saved: AlertResponseDto[] = [];
+    const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000);
+
+    for (const dto of alerts) {
+      const existing = await this.alertsRepo.findOne({
+        where: [
+          { parcel_id: dto.parcelId, type: dto.type, created_at: MoreThan(sixHoursAgo) },
+          { parcel_id: dto.parcelId, type: dto.type, is_dismissed: false, user_id: userId },
+        ],
+      });
+
+      if (existing) {
+        saved.push(this.toResponse(existing));
+        continue;
+      }
+
+      const entity = this.alertsRepo.create({
+        user_id: userId,
+        parcel_id: dto.parcelId,
+        type: dto.type,
+        severity: dto.severity,
+        title: dto.title,
+        message: dto.message,
+        recommendation: dto.recommendation ?? null,
+        action_required: dto.actionRequired,
+        is_read: false,
+        is_dismissed: false,
+      });
+      const persisted = await this.alertsRepo.save(entity);
+      saved.push(this.toResponse(persisted));
+    }
+
+    return saved;
+  }
+
+  private toResponse(alert: Alert): AlertResponseDto {
+    return {
+      id: alert.id,
+      type: alert.type,
+      severity: alert.severity as 'info' | 'warning' | 'critical',
+      title: alert.title,
+      message: alert.message,
+      parcelId: alert.parcel_id || '',
+      timestamp: alert.created_at.toISOString(),
+      actionRequired: alert.action_required,
+      recommendation: alert.recommendation || '',
+    };
   }
 
   async getParcelAlerts(parcelId: string): Promise<AlertResponseDto[]> {
-    // In production, fetch from database
-    // For now, return cached alerts
-    const cacheKey = `alerts:parcel:${parcelId}`;
-    return (await this.cacheService.get<AlertResponseDto[]>(cacheKey)) || [];
+    const rows = await this.alertsRepo.find({
+      where: { parcel_id: parcelId, is_dismissed: false },
+      order: { created_at: 'DESC' },
+      take: 100,
+    });
+    return rows.map((r) => this.toResponse(r));
   }
 
   async getUserAlerts(userId: string): Promise<AlertResponseDto[]> {
-    const cacheKey = `alerts:user:${userId}`;
-    return (await this.cacheService.get<AlertResponseDto[]>(cacheKey)) || [];
+    const rows = await this.alertsRepo.find({
+      where: { user_id: userId, is_dismissed: false },
+      order: { created_at: 'DESC' },
+      take: 100,
+    });
+    return rows.map((r) => this.toResponse(r));
   }
 
   async dismissAlert(alertId: string): Promise<{ success: boolean }> {
-    // In production, update database
+    const alert = await this.alertsRepo.findOne({ where: { id: alertId } });
+    if (!alert) {
+      this.logger.warn(`Alert ${alertId} not found for dismiss`);
+      return { success: false };
+    }
+    alert.is_dismissed = true;
+    await this.alertsRepo.save(alert);
     this.logger.log(`Alert ${alertId} dismissed`);
     return { success: true };
   }

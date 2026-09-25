@@ -51,6 +51,16 @@ export class AlertCheckDto {
   @IsOptional()
   @IsNumber()
   rainfallForecast?: number;
+
+  @ApiPropertyOptional({ description: 'Relative humidity (%)' })
+  @IsOptional()
+  @IsNumber()
+  humidity?: number;
+
+  @ApiPropertyOptional({ description: 'Current precipitation in last 24h (mm)' })
+  @IsOptional()
+  @IsNumber()
+  precipitation?: number;
 }
 
 export class AlertResponseDto {

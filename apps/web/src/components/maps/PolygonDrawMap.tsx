@@ -142,6 +142,9 @@ export default function PolygonDrawMap({
       style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
       center: [-66.9, 10.5],
       zoom: 9,
+      // La atribución por defecto se superpone a los botones de dibujo en pantallas
+      // pequeñas (bloqueaba los clics de «Terminar»); se muestra en el panel de info.
+      attributionControl: false,
     });
     mapRef.current = map;
     map.doubleClickZoom.disable();
@@ -292,6 +295,7 @@ export default function PolygonDrawMap({
             Clic: agregar punto · Clic derecho: deshacer · Doble clic: terminar
           </>
         )}
+        <span className="block text-[9px] text-gray-400 mt-1">© OpenStreetMap · © CARTO</span>
       </div>
 
       <div className="absolute bottom-2 left-2 flex gap-2">

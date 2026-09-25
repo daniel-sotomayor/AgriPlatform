@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
+import { authAPI } from '@/services/api';
 import {
   User,
   Bell,
@@ -94,7 +95,7 @@ export default function SettingsPage() {
     }
   };
 
-  const changePassword = (e: React.FormEvent) => {
+  const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (passwordForm.new !== passwordForm.confirm) {
       toast.error('Las contraseñas no coinciden');
@@ -104,18 +105,19 @@ export default function SettingsPage() {
       toast.error('La contraseña debe tener al menos 6 caracteres');
       return;
     }
-    const passwords = JSON.parse(localStorage.getItem('passwords') || '{}');
-    const email = settings.email || user?.email || '';
-    if (passwords[email] && passwords[email] !== passwordForm.current) {
-      toast.error('Contraseña actual incorrecta');
-      return;
+    try {
+      await authAPI.changePassword({
+        current_password: passwordForm.current,
+        new_password: passwordForm.new,
+      });
+      setPasswordForm({ current: '', new: '', confirm: '' });
+      setPasswordSaved(true);
+      toast.success('Contraseña actualizada');
+      setTimeout(() => setPasswordSaved(false), 2000);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'No se pudo cambiar la contraseña';
+      toast.error(Array.isArray(msg) ? msg.join(', ') : String(msg));
     }
-    passwords[email] = passwordForm.new;
-    localStorage.setItem('passwords', JSON.stringify(passwords));
-    setPasswordForm({ current: '', new: '', confirm: '' });
-    setPasswordSaved(true);
-    toast.success('Contraseña actualizada');
-    setTimeout(() => setPasswordSaved(false), 2000);
   };
 
   const updateSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => {

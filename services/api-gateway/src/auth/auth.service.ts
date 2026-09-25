@@ -1,7 +1,16 @@
-import { Injectable, UnauthorizedException, ConflictException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleInit,
+  UnauthorizedException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import * as crypto from 'crypto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import * as bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
+import { User } from '../database/user.entity';
 
 export interface UserPayload {
   sub: string;
@@ -9,73 +18,57 @@ export interface UserPayload {
   role: string;
 }
 
-export interface User {
-  id: string;
-  email: string;
-  password_hash: string | null;
-  full_name: string;
-  role: string;
-  google_id?: string | null;
-  avatar?: string | null;
-}
+export type { User };
 
 @Injectable()
-export class AuthService {
-  private users: Map<string, User> = new Map();
+export class AuthService implements OnModuleInit {
   private googleClient: OAuth2Client | null = null;
 
-  constructor(private jwtService: JwtService) {
-    this.seedDemoUsers();
+  constructor(
+    private jwtService: JwtService,
+    @InjectRepository(User) private usersRepo: Repository<User>,
+  ) {}
+
+  async onModuleInit() {
+    await this.seedDemoUsers();
   }
 
-  private seedDemoUsers() {
-    const demoUsers: User[] = [
-      {
-        id: '1',
-        email: 'admin@agricultural-platform.com',
-        password_hash: this.hashPassword('admin123'),
-        full_name: 'System Admin',
-        role: 'admin',
-      },
-      {
-        id: '2',
-        email: 'farmer@example.com',
-        password_hash: this.hashPassword('farmer123'),
-        full_name: 'Juan Perez',
-        role: 'farmer',
-      },
-      {
-        id: '3',
-        email: 'gov@example.com',
-        password_hash: this.hashPassword('gov123'),
-        full_name: 'Ministerio de Agricultura',
-        role: 'government',
-      },
-      {
-        id: '4',
-        email: 'daniel@agriplatform.com',
-        password_hash: this.hashPassword('Daniel.123'),
-        full_name: 'Daniel',
-        role: 'farmer',
-      },
+  private async seedDemoUsers() {
+    const demoUsers = [
+      { email: 'admin@agricultural-platform.com', password: 'admin123', full_name: 'System Admin', role: 'admin' },
+      { email: 'farmer@example.com', password: 'farmer123', full_name: 'Juan Perez', role: 'farmer' },
+      { email: 'gov@example.com', password: 'gov123', full_name: 'Ministerio de Agricultura', role: 'government' },
+      { email: 'daniel@agriplatform.com', password: 'Daniel.123', full_name: 'Daniel', role: 'farmer' },
     ];
 
-    demoUsers.forEach((user) => this.users.set(user.email, user));
-  }
-
-  private hashPassword(password: string): string {
-    return crypto.createHash('sha256').update(password).digest('hex');
+    for (const demo of demoUsers) {
+      const exists = await this.usersRepo.findOne({ where: { email: demo.email } });
+      if (!exists) {
+        await this.usersRepo.save(
+          this.usersRepo.create({
+            email: demo.email,
+            password_hash: await bcrypt.hash(demo.password, 10),
+            full_name: demo.full_name,
+            role: demo.role,
+            google_id: null,
+            avatar: null,
+            is_active: true,
+            email_verified: true,
+          }),
+        );
+      }
+    }
   }
 
   async login(email: string, password: string) {
-    const user = this.users.get(email);
+    const user = await this.usersRepo.findOne({ where: { email } });
 
-    if (!user) {
+    if (!user || !user.password_hash) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const passwordHash = this.hashPassword(password);
-    if (!user.password_hash || user.password_hash !== passwordHash) {
+    const ok = await bcrypt.compare(password, user.password_hash);
+    if (!ok) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -83,21 +76,46 @@ export class AuthService {
   }
 
   async register(email: string, password: string, fullName: string, role: string = 'farmer') {
-    if (this.users.has(email)) {
+    const existing = await this.usersRepo.findOne({ where: { email } });
+    if (existing) {
       throw new ConflictException('Email already registered');
     }
 
-    const newUser: User = {
-      id: (this.users.size + 1).toString(),
+    const newUser = this.usersRepo.create({
       email,
-      password_hash: this.hashPassword(password),
+      password_hash: await bcrypt.hash(password, 10),
       full_name: fullName,
       role,
-    };
-
-    this.users.set(email, newUser);
+      google_id: null,
+      avatar: null,
+      is_active: true,
+      email_verified: false,
+    });
+    await this.usersRepo.save(newUser);
 
     return this.buildAuthResponse(newUser);
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await this.usersRepo.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('Usuario no encontrado');
+    }
+    if (!user.password_hash) {
+      throw new BadRequestException(
+        'Esta cuenta usa Google sin contraseña local. Inicia sesión con Google.',
+      );
+    }
+
+    const ok = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!ok) {
+      throw new UnauthorizedException('La contraseña actual es incorrecta');
+    }
+
+    user.password_hash = await bcrypt.hash(newPassword, 10);
+    await this.usersRepo.save(user);
+
+    return { success: true, message: 'Contraseña actualizada' };
   }
 
   async loginWithGoogle(credential: string) {
@@ -141,34 +159,36 @@ export class AuthService {
       throw new UnauthorizedException('El correo de Google no está verificado');
     }
 
-    let user = this.findByGoogleId(googleUser.sub) || this.users.get(googleUser.email);
+    let user = await this.usersRepo.findOne({
+      where: [{ google_id: googleUser.sub }, { email: googleUser.email.toLowerCase() }],
+    });
 
     if (user) {
-      user.google_id = googleUser.sub;
-      if (!user.avatar && googleUser.picture) user.avatar = googleUser.picture;
+      let dirty = false;
+      if (user.google_id !== googleUser.sub) {
+        user.google_id = googleUser.sub;
+        dirty = true;
+      }
+      if (!user.avatar && googleUser.picture) {
+        user.avatar = googleUser.picture;
+        dirty = true;
+      }
+      if (dirty) await this.usersRepo.save(user);
     } else {
-      const email = googleUser.email.toLowerCase();
-      const newUser: User = {
-        id: (this.users.size + 1).toString(),
-        email,
+      user = this.usersRepo.create({
+        email: googleUser.email.toLowerCase(),
         password_hash: null,
-        full_name: googleUser.name || email.split('@')[0],
+        full_name: googleUser.name || googleUser.email.split('@')[0],
         role: 'farmer',
         google_id: googleUser.sub,
         avatar: googleUser.picture || null,
-      };
-      this.users.set(email, newUser);
-      user = newUser;
+        is_active: true,
+        email_verified: true,
+      });
+      await this.usersRepo.save(user);
     }
 
     return this.buildAuthResponse(user);
-  }
-
-  private findByGoogleId(googleId: string): User | undefined {
-    for (const user of this.users.values()) {
-      if (user.google_id === googleId) return user;
-    }
-    return undefined;
   }
 
   private buildAuthResponse(user: User) {
@@ -189,12 +209,9 @@ export class AuthService {
     };
   }
 
-  async validateUser(userId: string): Promise<any> {
-    for (const user of this.users.values()) {
-      if (user.id === userId) {
-        return { id: user.id, email: user.email, role: user.role };
-      }
-    }
-    return null;
+  async validateUser(userId: string): Promise<{ id: string; email: string; role: string } | null> {
+    const user = await this.usersRepo.findOne({ where: { id: userId } });
+    if (!user) return null;
+    return { id: user.id, email: user.email, role: user.role };
   }
 }
