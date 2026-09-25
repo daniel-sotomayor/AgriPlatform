@@ -10,7 +10,7 @@ services:
     plan: free
     branch: main
     rootDir: ./services/api-gateway
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: node dist/main.js
     healthCheckPath: /api/v1/health
     envVars:
@@ -34,7 +34,7 @@ services:
     plan: free
     branch: main
     rootDir: ./services/ms-advisory
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: node dist/main.js
     healthCheckPath: /api
     envVars:
