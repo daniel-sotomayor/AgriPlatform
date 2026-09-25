@@ -1,16 +1,17 @@
-# Render Blueprint: crea todos los servicios con un clic desde
-# Render → New + Blueprint → seleccionar este repo (requiere plan Free)
+# Render Blueprint (runtimes NATIVOS: el plan free no permite Docker)
+# New + → Blueprint → seleccionar este repo → Apply.
 # Auto-deploy: cada push a main redespliega los servicios modificados.
 
 services:
   # ---------- API Gateway (NestJS) ----------
   - type: web
     name: agriplatform-api
-    runtime: docker
-    dockerfilePath: ./services/api-gateway/Dockerfile
-    dockerContext: ./services/api-gateway
+    runtime: node
     plan: free
     branch: main
+    rootDir: ./services/api-gateway
+    buildCommand: npm install && npm run build
+    startCommand: node dist/main.js
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
@@ -29,11 +30,12 @@ services:
   # ---------- Servicio de Asesoría (NestJS) ----------
   - type: web
     name: agriplatform-advisory
-    runtime: docker
-    dockerfilePath: ./services/ms-advisory/Dockerfile
-    dockerContext: ./services/ms-advisory
+    runtime: node
     plan: free
     branch: main
+    rootDir: ./services/ms-advisory
+    buildCommand: npm install && npm run build
+    startCommand: node dist/main.js
     healthCheckPath: /api
     envVars:
       - key: NODE_ENV
@@ -42,52 +44,73 @@ services:
   # ---------- Clima (FastAPI) ----------
   - type: web
     name: agriplatform-climate
-    runtime: docker
-    dockerfilePath: ./services/ms-climate/Dockerfile
-    dockerContext: ./services/ms-climate
+    runtime: python
     plan: free
     branch: main
+    rootDir: ./services/ms-climate
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
       - key: REDIS_HOST
         value: disabled
 
   # ---------- Evapotranspiración FAO-56 (FastAPI) ----------
   - type: web
     name: agriplatform-et
-    runtime: docker
-    dockerfilePath: ./services/ms-evapotranspiration/Dockerfile
-    dockerContext: ./services/ms-evapotranspiration
+    runtime: python
     plan: free
     branch: main
+    rootDir: ./services/ms-evapotranspiration
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
       - key: REDIS_HOST
         value: disabled
 
   # ---------- Hidrología USGS (FastAPI) ----------
   - type: web
     name: agriplatform-hydro
-    runtime: docker
-    dockerfilePath: ./services/ms-hydrology/Dockerfile
-    dockerContext: ./services/ms-hydrology
+    runtime: python
     plan: free
     branch: main
+    rootDir: ./services/ms-hydrology
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
       - key: REDIS_HOST
         value: disabled
 
-  # ---------- Frontend (estático, se sirve en agriplatform-web.onrender.com) ----------
+  # ---------- Frontend (estático → https://agriplatform-web.onrender.com) ----------
   - type: web
     name: agriplatform-web
     runtime: static
     plan: free
     branch: main
     buildCommand: cd apps/web && npm install && npm run build
-    staticPublishPath: apps/web/dist
+    staticPublishPath: ./apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
     envVars:
       - key: VITE_API_URL
         value: https://agriplatform-api.onrender.com/api/v1
+      - key: VITE_CLIMATE_URL
+        value: https://agriplatform-climate.onrender.com
+      - key: VITE_ET_URL
+        value: https://agriplatform-et.onrender.com
+      - key: VITE_HYDRO_URL
+        value: https://agriplatform-hydro.onrender.com
+      - key: VITE_ADVISORY_URL
+        value: https://agriplatform-advisory.onrender.com
       - key: VITE_GOOGLE_CLIENT_ID
         value: 112201600019-em0rkr73lbo0mrdsiegqb38n0df7fmrp.apps.googleusercontent.com

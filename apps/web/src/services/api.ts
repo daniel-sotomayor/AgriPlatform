@@ -52,11 +52,12 @@ export const orchestratorAPI = {
   getAgents: () => api.get('/orchestrator/agents'),
 };
 
-// Direct service calls (for when services run locally)
-const climateService = axios.create({ baseURL: 'http://localhost:8001' });
-const etService = axios.create({ baseURL: 'http://localhost:8011' });
-const hydrologyService = axios.create({ baseURL: 'http://localhost:8004' });
-const advisoryService = axios.create({ baseURL: 'http://localhost:3012' });
+// Direct service calls.
+// En local usan localhost; en la nube (Render) se definen en build time vía VITE_*_URL.
+const climateService = axios.create({ baseURL: import.meta.env.VITE_CLIMATE_URL || 'http://localhost:8001' });
+const etService = axios.create({ baseURL: import.meta.env.VITE_ET_URL || 'http://localhost:8011' });
+const hydrologyService = axios.create({ baseURL: import.meta.env.VITE_HYDRO_URL || 'http://localhost:8004' });
+const advisoryService = axios.create({ baseURL: import.meta.env.VITE_ADVISORY_URL || 'http://localhost:3012' });
 
 // Climate API
 export const climateAPI = {

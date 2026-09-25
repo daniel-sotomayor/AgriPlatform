@@ -9,11 +9,11 @@ export interface ServiceStatus {
 }
 
 const SERVICES: (Omit<ServiceStatus, 'status' | 'lastChecked'> & { healthPath: string })[] = [
-  { name: 'API Gateway', url: 'http://localhost:3000', port: 3000, healthPath: '/api/v1/health' },
-  { name: 'Climate Service', url: 'http://localhost:8001', port: 8001, healthPath: '/health' },
-  { name: 'ET Service (FAO-56)', url: 'http://localhost:8011', port: 8011, healthPath: '/health' },
-  { name: 'Hydrology Service', url: 'http://localhost:8004', port: 8004, healthPath: '/health' },
-  { name: 'Advisory Service', url: 'http://localhost:3012', port: 3012, healthPath: '/api' },
+  { name: 'API Gateway', url: (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace(/\/api\/v1\/?$/, ''), port: 3000, healthPath: '/api/v1/health' },
+  { name: 'Climate Service', url: import.meta.env.VITE_CLIMATE_URL || 'http://localhost:8001', port: 8001, healthPath: '/health' },
+  { name: 'ET Service (FAO-56)', url: import.meta.env.VITE_ET_URL || 'http://localhost:8011', port: 8011, healthPath: '/health' },
+  { name: 'Hydrology Service', url: import.meta.env.VITE_HYDRO_URL || 'http://localhost:8004', port: 8004, healthPath: '/health' },
+  { name: 'Advisory Service', url: import.meta.env.VITE_ADVISORY_URL || 'http://localhost:3012', port: 3012, healthPath: '/api' },
 ];
 
 let cachedStatuses: ServiceStatus[] = SERVICES.map((s) => ({
