@@ -212,6 +212,31 @@ Proyecto/
 └── docker-compose.yml          # Infraestructura: PostgreSQL, Redis, Kafka
 ```
 
+## Despliegue en la Nube (Render) — gratis, con auto-deploy
+
+El repo incluye **`render.yaml`** (Blueprint) que crea los 6 servicios de una vez.
+Cada `git push` a `main` redespliega automáticamente los servicios modificados.
+
+### Pasos (solo la primera vez, ~15 min)
+
+1. Entrar a <https://dashboard.render.com> y registrarse gratis con tu cuenta de GitHub.
+2. **New → Blueprint** → conectar tu cuenta de GitHub → seleccionar el repo `daniel-sotomayor/AgriPlatform`.
+3. Render detecta `render.yaml` automáticamente → **Apply**.
+4. Esperar a que los 6 servicios pasen a *Live* (~10-15 min el primer build).
+
+### Resultado
+
+| Servicio | URL |
+|---|---|
+| Frontend | `https://agriplatform-web.onrender.com` |
+| API Gateway | `https://agriplatform-api.onrender.com` |
+
+- Login de prueba: `daniel@agriplatform.com` / `Daniel.123`
+- Kafka y Redis se desactivan automáticamente en la nube (`KAFKA_BROKERS=disabled`, `REDIS_HOST=disabled`); la app funciona sin ellos.
+- **Importante**: si Render asigna un nombre con sufijo (ej. `agriplatform-web-xxxx`), actualizar `CORS_ORIGINS` del servicio `agriplatform-api` y `VITE_API_URL` del servicio `agriplatform-web` en el dashboard de Render y hacer redeploy.
+- Los servicios *free* duermen tras ~15 min sin tráfico: la primera petición tarda ~30 s en despertar.
+- Para activar Google login en la nube: añadir `https://agriplatform-web.onrender.com` a *Authorized JavaScript origins* en Google Cloud Console (APIs & Services → Credentials).
+
 ## Solución de Problemas
 
 ### Error: "Node.js no está instalado"
