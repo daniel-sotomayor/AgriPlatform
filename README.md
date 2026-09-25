@@ -2,6 +2,20 @@
 
 Sistema completo de gestión agrícola con módulo de agua y riego.
 
+## Flujo de ramas
+
+| Rama | Uso |
+|---|---|
+| `dev` | **Desarrollo**: todas las funcionalidades nuevas, pruebas y **toda la documentación** (este README y `doscs/`) |
+| `main` | **Producción**: solo recibe código probado desde `dev`. No lleva documentación. Render solo despliega `main`. |
+
+Flujo de trabajo:
+1. Todo cambio se hace en `dev` → se prueba localmente (unit, E2E, responsive)
+2. Cuando está probado: `git checkout main && git merge dev && git push`
+3. Render redespliega `main` automáticamente (~3-5 min)
+
+⚠️ Si al hacer merge `dev → main` Git marca conflictos por archivos `.md` (uno modificó y el otro los borró), resolver **manteniendo el borrado** en `main`: `git rm <archivo>`.
+
 ## Requisitos Previos - Windows 10
 
 ### 1. Node.js (v18 o superior)
