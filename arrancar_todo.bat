@@ -23,6 +23,9 @@ timeout /t 5 /nobreak >nul
 start "Advisory:3012" cmd /k "cd /d %ROOT%\services\ms-advisory && npm run start:dev"
 timeout /t 3 /nobreak >nul
 
+start "Knowledge:3014" cmd /k "cd /d %ROOT%\services\ms-knowledge && npm run start:dev"
+timeout /t 3 /nobreak >nul
+
 start "Frontend:5173" cmd /k "cd /d %ROOT%\apps\web && npm run dev"
 
 echo.
@@ -34,5 +37,6 @@ echo ET:        http://localhost:8011
 echo Hydrology: http://localhost:8004
 echo Soil:      http://localhost:8003
 echo Advisory:  http://localhost:3012
+echo Knowledge: http://localhost:3014
 echo.
 echo Login: daniel@agriplatform.com / Daniel.123

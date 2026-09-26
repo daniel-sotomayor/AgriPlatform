@@ -61,6 +61,7 @@ const etService = axios.create({ baseURL: import.meta.env.VITE_ET_URL || 'http:/
 const hydrologyService = axios.create({ baseURL: import.meta.env.VITE_HYDRO_URL || 'http://localhost:8004' });
 const advisoryService = axios.create({ baseURL: import.meta.env.VITE_ADVISORY_URL || 'http://localhost:3012' });
 const soilService = axios.create({ baseURL: import.meta.env.VITE_SOIL_URL || 'http://localhost:8003' });
+const knowledgeService = axios.create({ baseURL: import.meta.env.VITE_KNOWLEDGE_URL || 'http://localhost:3014' });
 
 // Climate API
 export const climateAPI = {
@@ -115,6 +116,13 @@ export const soilAPI = {
     }),
   getCropRequirements: (cropId: string) =>
     soilService.get(`/api/v1/soil/crops/${cropId}/requirements`),
+};
+
+// Knowledge API (DINT-006): base de conocimiento (artículos y guías)
+export const knowledgeAPI = {
+  getArticles: (params?: { category?: string; q?: string }) =>
+    knowledgeService.get('/api/v1/knowledge/articles', { params }),
+  getCategories: () => knowledgeService.get('/api/v1/knowledge/categories'),
 };
 
 // Advisory API
