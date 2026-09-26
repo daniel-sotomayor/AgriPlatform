@@ -1,6 +1,17 @@
+import { useEffect, useState } from 'react';
 import { BookOpen, Clock, Tag } from 'lucide-react';
+import { knowledgeAPI } from '../services/api';
 
-const MOCK_ARTICLES = [
+interface Article {
+  id: number;
+  title: string;
+  excerpt: string;
+  category: string;
+  date: string;
+  readTime: string;
+}
+
+const OFFLINE_ARTICLES: Article[] = [
   {
     id: 1,
     title: 'Mejores Prácticas para el Cultivo de Maíz',
@@ -52,41 +63,82 @@ const MOCK_ARTICLES = [
 ];
 
 export default function NewsPage() {
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    knowledgeAPI
+      .getArticles()
+      .then((res) => {
+        if (!mounted) return;
+        setArticles(res.data?.data || []);
+        setOffline(false);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setArticles(OFFLINE_ARTICLES);
+        setOffline(true);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Noticias y Capacitación</h1>
+        <div className="flex items-center gap-3 flex-wrap">
+          <h1 className="text-2xl font-bold text-gray-900">Noticias y Capacitación</h1>
+          {offline && (
+            <span className="badge-success text-xs" data-testid="news-offline">
+              Fuente local (servicio no disponible)
+            </span>
+          )}
+        </div>
         <p className="text-gray-600">Artículos y guías para mejorar tu producción</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {MOCK_ARTICLES.map((article) => (
-          <div key={article.id} className="card hover:shadow-md transition-shadow cursor-pointer">
-            <div className="flex items-start gap-4">
-              <div className="w-16 h-16 bg-primary-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                <BookOpen className="w-8 h-8 text-primary-600" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="badge-success text-xs">{article.category}</span>
+      {loading && (
+        <div className="card text-gray-500" data-testid="news-loading">
+          Cargando artículos...
+        </div>
+      )}
+
+      {!loading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {articles.map((article) => (
+            <div key={article.id} className="card hover:shadow-md transition-shadow cursor-pointer">
+              <div className="flex items-start gap-4">
+                <div className="w-16 h-16 bg-primary-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <BookOpen className="w-8 h-8 text-primary-600" />
                 </div>
-                <h3 className="font-semibold text-gray-900">{article.title}</h3>
-                <p className="text-sm text-gray-600 mt-1">{article.excerpt}</p>
-                <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
-                  <div className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    {article.readTime}
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="badge-success text-xs">{article.category}</span>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Tag className="w-3 h-3" />
-                    {article.date}
+                  <h3 className="font-semibold text-gray-900">{article.title}</h3>
+                  <p className="text-sm text-gray-600 mt-1">{article.excerpt}</p>
+                  <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
+                    <div className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {article.readTime}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Tag className="w-3 h-3" />
+                      {article.date}
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

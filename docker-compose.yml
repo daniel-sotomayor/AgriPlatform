@@ -213,6 +213,18 @@ services:
     networks:
       - agri-network
 
+  ms-knowledge:
+    build:
+      context: ./services/ms-knowledge
+      dockerfile: Dockerfile
+    container_name: agri-ms-knowledge
+    ports:
+      - "3014:3014"
+    environment:
+      - NODE_ENV=development
+    networks:
+      - agri-network
+
   # =============================================
   # MONITORING
   # =============================================

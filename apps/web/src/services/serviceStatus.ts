@@ -14,6 +14,7 @@ const SERVICES: (Omit<ServiceStatus, 'status' | 'lastChecked'> & { healthPath: s
   { name: 'ET Service (FAO-56)', url: import.meta.env.VITE_ET_URL || 'http://localhost:8011', port: 8011, healthPath: '/health' },
   { name: 'Hydrology Service', url: import.meta.env.VITE_HYDRO_URL || 'http://localhost:8004', port: 8004, healthPath: '/health' },
   { name: 'Soil Service', url: import.meta.env.VITE_SOIL_URL || 'http://localhost:8003', port: 8003, healthPath: '/health' },
+  { name: 'Knowledge Service', url: import.meta.env.VITE_KNOWLEDGE_URL || 'http://localhost:3014', port: 3014, healthPath: '/health' },
   { name: 'Advisory Service', url: import.meta.env.VITE_ADVISORY_URL || 'http://localhost:3012', port: 3012, healthPath: '/api' },
 ];
 

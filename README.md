@@ -124,7 +124,7 @@ doble-clic-en: iniciar.bat
 
 ### Opción 2: Iniciar manualmente cada servicio
 
-Abrir **6 ventanas de comandos (CMD)** separadas:
+Abrir **7 ventanas de comandos (CMD)** separadas:
 
 **Ventana 1 - API Gateway (Puerto 3000):**
 ```bash
@@ -158,7 +158,13 @@ cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-soil
 .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8003
 ```
 
-**Ventana 6 - Frontend (Puerto 5173):**
+**Ventana 6 - Knowledge Service (Puerto 3014):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-knowledge
+npm run start:dev
+```
+
+**Ventana 7 - Frontend (Puerto 5173):**
 ```bash
 cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\apps\web
 npm run dev
@@ -246,7 +252,8 @@ Proyecto/
 │   ├── ms-climate/             # Servicio Climático (Python)
 │   ├── ms-evapotranspiration/  # ET FAO-56 (Python)
 │   ├── ms-hydrology/           # Hidrología USGS (Python)
-│   ├── ms-soil/                 # Suelo: pedotransfer USDA + SoilGrids + Open-Meteo (Python, 8003)
+│   ├── ms-soil/                # Suelo: pedotransfer USDA + SoilGrids + Open-Meteo (Python, 8003)
+│   ├── ms-knowledge/           # Base de conocimiento: artículos y guías (NestJS, 3014)
 │   └── ms-advisory/            # Servicio de Asesoría (NestJS)
 ├── infra/
 │   └── init-scripts/           # Scripts de base de datos
@@ -288,6 +295,26 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-09-26 — Nuevo servicio ms-knowledge (DINT-006, rama `dev`)
+
+**Nuevo servicio NestJS `services/ms-knowledge` (puerto 3014):**
+- `GET /api/v1/knowledge/articles` — 10 artículos de capacitación, con filtros
+  `?category=` y búsqueda `?q=` (título/resumen/contenido), ordenados por fecha.
+- `GET /api/v1/knowledge/articles/:id` — artículo completo con `content` (404 si no existe).
+- `GET /api/v1/knowledge/categories` — categorías con número de artículos.
+- `GET /health` (agente `DINT-006`) + Swagger en `/api`.
+- Base de conocimiento con **seed en código** (sin dependencia de BD): el servicio
+  sigue disponible aunque la base de datos esté dormida en el plan gratuito.
+- Infra: `Dockerfile` (3014), bloque `ms-knowledge` en `docker-compose.yml`,
+  servicio `agriplatform-knowledge` en `render.yaml`, `arrancar_todo.bat`.
+
+**Frontend:**
+- `knowledgeAPI` en `services/api.ts` (`VITE_KNOWLEDGE_URL`) + entrada
+  "Knowledge Service" en `serviceStatus.ts`.
+- `NewsPage` carga los artículos reales del servicio; si no responde muestra los
+  6 artículos locales de respaldo con badge "Fuente local" (`news-offline`),
+  e indicador de carga (`news-loading`).
 
 ### 2026-09-26 — Nuevo servicio ms-soil (DINT-003, rama `dev`)
 

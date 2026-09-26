@@ -55,6 +55,20 @@ services:
           name: agriplatform-db
           property: connectionString
 
+  # ---------- Base de Conocimiento (NestJS) ----------
+  - type: web
+    name: agriplatform-knowledge
+    runtime: node
+    plan: free
+    branch: main
+    rootDir: ./services/ms-knowledge
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: node dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+
   # ---------- Clima (FastAPI) ----------
   - type: web
     name: agriplatform-climate
@@ -144,5 +158,7 @@ services:
         value: https://agriplatform-soil.onrender.com
       - key: VITE_ADVISORY_URL
         value: https://agriplatform-advisory.onrender.com
+      - key: VITE_KNOWLEDGE_URL
+        value: https://agriplatform-knowledge.onrender.com
       - key: VITE_GOOGLE_CLIENT_ID
         value: 112201600019-em0rkr73lbo0mrdsiegqb38n0df7fmrp.apps.googleusercontent.com
