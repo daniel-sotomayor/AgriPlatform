@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
+import { isWebGLAvailable } from './webgl';
 
 interface MapViewProps {
   center?: [number, number];
@@ -19,8 +20,11 @@ export default function MapView({
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
+  // maplibre lanza excepción sin WebGL → pantalla en blanco; fallback en vez de crash
+  const [webglOk] = useState(() => isWebGLAvailable());
 
   useEffect(() => {
+    if (!webglOk) return;
     if (!mapContainer.current) return;
 
     map.current = new maplibregl.Map({
@@ -40,7 +44,7 @@ export default function MapView({
     return () => {
       map.current?.remove();
     };
-  }, []);
+  }, [webglOk]);
 
   useEffect(() => {
     if (!map.current || !mapLoaded) return;
@@ -117,6 +121,22 @@ export default function MapView({
       map.current.fitBounds(bounds, { padding: 50 });
     }
   }, [parcels, mapLoaded]);
+
+  if (!webglOk) {
+    return (
+      <div
+        style={{ height, width: '100%' }}
+        className="rounded-xl border border-amber-300 bg-amber-50 flex items-center justify-center p-4 text-center"
+      >
+        <p className="text-xs sm:text-sm text-amber-800 max-w-md">
+          <strong>Mapa no disponible:</strong> tu navegador tiene WebGL
+          deshabilitado. Activa la aceleración por hardware en{' '}
+          <strong>chrome://settings/system</strong> (o{' '}
+          <strong>brave://settings/performance</strong>) y recarga.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div

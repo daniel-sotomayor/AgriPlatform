@@ -306,6 +306,14 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 - Settings → Cambiar contraseña llama a la API real.
 - Fix `PolygonDrawMap`: la atribución de MapLibre tapaba el botón
   «Terminar» en móvil (bloqueaba los clics); atribución ahora en el panel de info.
+- **Fix pantalla en blanco al crear parcela**: sin WebGL (aceleración por
+  hardware desactivada) `maplibre-gl` lanzaba una excepción que desmontaba
+  toda la app. Ahora:
+  - `isWebGLAvailable()` detecta WebGL antes de crear cualquier mapa;
+  - `PolygonDrawMap` muestra un fallback con instrucciones + botón
+    «Usar terreno de ejemplo» (permite crear parcela sin mapa);
+  - `MapView` degrada a un aviso en vez de crashear;
+  - `ErrorBoundary` global: ningún error vuelve a dejar la pantalla en blanco.
 
 **Despliegue (Render):**
 - `render.yaml` con **Postgres gratis** (`databases:`) + `DATABASE_URL`
