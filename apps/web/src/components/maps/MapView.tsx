@@ -1,14 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
-import maplibregl from 'maplibre-gl';
-import { isWebGLAvailable } from './webgl';
+import { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 interface MapViewProps {
-  center?: [number, number];
+  center?: [number, number]; // [lng, lat]
   zoom?: number;
   height?: string;
   parcels?: any[];
   onParcelClick?: (parcel: any) => void;
 }
+
+// Satélite Esri (raster, sin WebGL) + etiquetas encima
+const SATELLITE_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const LABELS_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 
 export default function MapView({
   center = [-66.9, 10.5],
@@ -18,125 +24,88 @@ export default function MapView({
   onParcelClick,
 }: MapViewProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
-  const map = useRef<maplibregl.Map | null>(null);
-  const [mapLoaded, setMapLoaded] = useState(false);
-  // maplibre lanza excepción sin WebGL → pantalla en blanco; fallback en vez de crash
-  const [webglOk] = useState(() => isWebGLAvailable());
+  const mapRef = useRef<L.Map | null>(null);
+  const geoLayerRef = useRef<L.GeoJSON | null>(null);
+  const onParcelClickRef = useRef(onParcelClick);
+  onParcelClickRef.current = onParcelClick;
 
   useEffect(() => {
-    if (!webglOk) return;
-    if (!mapContainer.current) return;
+    if (!mapContainer.current || mapRef.current) return;
 
-    map.current = new maplibregl.Map({
-      container: mapContainer.current,
-      style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
-      center: center,
-      zoom: zoom,
+    const map = L.map(mapContainer.current, {
+      center: [center[1], center[0]],
+      zoom,
+      attributionControl: true,
     });
+    map.attributionControl.setPrefix(false);
+    L.tileLayer(SATELLITE_URL, {
+      maxZoom: 19,
+      attribution: 'Imágenes © Esri · Maxar · Earthstar Geographics',
+    }).addTo(map);
 
-    map.current.addControl(new maplibregl.NavigationControl(), 'top-right');
-    map.current.addControl(new maplibregl.ScaleControl({}), 'bottom-left');
+    map.createPane('esriLabels');
+    const labelsPane = map.getPane('esriLabels');
+    if (labelsPane) {
+      labelsPane.style.zIndex = '450';
+      labelsPane.style.pointerEvents = 'none';
+    }
+    L.tileLayer(LABELS_URL, { maxZoom: 19, pane: 'esriLabels' }).addTo(map);
 
-    map.current.on('load', () => {
-      setMapLoaded(true);
-    });
+    mapRef.current = map;
 
     return () => {
-      map.current?.remove();
+      map.remove();
+      mapRef.current = null;
+      geoLayerRef.current = null;
     };
-  }, [webglOk]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
-    if (!map.current || !mapLoaded) return;
+    const map = mapRef.current;
+    if (!map) return;
 
-    // Remove existing layers
-    if (map.current.getLayer('parcels-fill')) {
-      map.current.removeLayer('parcels-fill');
-    }
-    if (map.current.getLayer('parcels-border')) {
-      map.current.removeLayer('parcels-border');
-    }
-    if (map.current.getSource('parcels')) {
-      map.current.removeSource('parcels');
+    if (geoLayerRef.current) {
+      map.removeLayer(geoLayerRef.current);
+      geoLayerRef.current = null;
     }
 
-    if (parcels.length === 0) return;
+    const withGeom = parcels.filter((p) => p.geometry);
+    if (withGeom.length === 0) return;
 
-    const features = parcels
-      .filter((p) => p.geometry)
-      .map((p) => ({
-        type: 'Feature' as const,
-        properties: { id: p.id, name: p.name, crop_id: p.crop_id },
-        geometry: p.geometry,
-      }));
-
-    if (features.length === 0) return;
-
-    map.current.addSource('parcels', {
-      type: 'geojson',
-      data: {
+    const geo = L.geoJSON(
+      {
         type: 'FeatureCollection',
-        features,
-      },
-    });
-
-    map.current.addLayer({
-      id: 'parcels-fill',
-      type: 'fill',
-      source: 'parcels',
-      paint: {
-        'fill-color': '#22c55e',
-        'fill-opacity': 0.3,
-      },
-    });
-
-    map.current.addLayer({
-      id: 'parcels-border',
-      type: 'line',
-      source: 'parcels',
-      paint: {
-        'line-color': '#16a34a',
-        'line-width': 2,
-      },
-    });
-
-    // Click handler
-    map.current.on('click', 'parcels-fill', (e) => {
-      if (e.features && e.features.length > 0) {
-        const feature = e.features[0];
-        const parcel = parcels.find((p) => p.id === feature.properties?.id);
-        if (parcel && onParcelClick) {
-          onParcelClick(parcel);
-        }
+        features: withGeom.map((p) => ({
+          type: 'Feature' as const,
+          properties: { id: p.id, name: p.name, crop_id: p.crop_id },
+          geometry: p.geometry,
+        })),
+      } as GeoJSON.FeatureCollection,
+      {
+        style: {
+          color: '#16a34a',
+          weight: 2,
+          fillColor: '#22c55e',
+          fillOpacity: 0.3,
+        },
+        onEachFeature: (feature, layer) => {
+          layer.on('click', () => {
+            const parcel = parcels.find((p) => p.id === feature.properties?.id);
+            if (parcel) onParcelClickRef.current?.(parcel);
+          });
+        },
       }
-    });
+    ).addTo(map);
+    geoLayerRef.current = geo;
 
-    // Fit bounds
-    if (features.length > 0) {
-      const bounds = new maplibregl.LngLatBounds();
-      features.forEach((f) => {
-        const coords = (f.geometry as any).coordinates[0];
-        coords.forEach((coord: [number, number]) => bounds.extend(coord));
-      });
-      map.current.fitBounds(bounds, { padding: 50 });
+    try {
+      const bounds = geo.getBounds();
+      if (bounds.isValid()) map.fitBounds(bounds, { padding: [50, 50] });
+    } catch {
+      // sin geometría válida: se mantiene la vista actual
     }
-  }, [parcels, mapLoaded]);
-
-  if (!webglOk) {
-    return (
-      <div
-        style={{ height, width: '100%' }}
-        className="rounded-xl border border-amber-300 bg-amber-50 flex items-center justify-center p-4 text-center"
-      >
-        <p className="text-xs sm:text-sm text-amber-800 max-w-md">
-          <strong>Mapa no disponible:</strong> tu navegador tiene WebGL
-          deshabilitado. Activa la aceleración por hardware en{' '}
-          <strong>chrome://settings/system</strong> (o{' '}
-          <strong>brave://settings/performance</strong>) y recarga.
-        </p>
-      </div>
-    );
-  }
+  }, [parcels]);
 
   return (
     <div

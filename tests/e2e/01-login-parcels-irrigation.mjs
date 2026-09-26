@@ -28,7 +28,7 @@ export default async function run(page, ui) {
     await goto('/parcels');
     await page.getByRole('button', { name: /Nueva Parcela|Crear Parcela/ }).first().click();
     await sleep(2500);
-    const box = await page.locator('canvas').first().boundingBox();
+    const box = await page.locator('.leaflet-container').first().boundingBox();
     t('PARCELA: modal con mapa', !!box);
     if (box) {
       const fin = page.getByRole('button', { name: 'Terminar' });
