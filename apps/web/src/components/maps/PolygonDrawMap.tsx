@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import { Undo2, Trash2, Check, Pencil } from 'lucide-react';
+import { isWebGLAvailable } from './webgl';
 
 type LngLat = [number, number];
 
@@ -39,6 +40,9 @@ export default function PolygonDrawMap({
 
   const [pointCount, setPointCount] = useState(0);
   const [finished, setFinished] = useState(false);
+  // Sin WebGL, maplibre lanza una excepción que tumba toda la app (pantalla
+  // en blanco): se detecta ANTES de crear el mapa y se muestra un fallback.
+  const [webglOk] = useState(() => isWebGLAvailable());
 
   const emit = () => {
     const coords = coordsRef.current;
@@ -135,6 +139,7 @@ export default function PolygonDrawMap({
   };
 
   useEffect(() => {
+    if (!webglOk) return;
     if (!containerRef.current || mapRef.current) return;
 
     const map = new maplibregl.Map({
@@ -265,7 +270,7 @@ export default function PolygonDrawMap({
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [webglOk]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -274,6 +279,46 @@ export default function PolygonDrawMap({
   }, [finished]);
 
   const areaHa = finished ? ringArea(coordsRef.current) / 10000 : 0;
+
+  if (!webglOk) {
+    return (
+      <div
+        style={{ height, minHeight: 160 }}
+        className="rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-col items-center justify-center text-center gap-3"
+      >
+        <p className="text-sm text-amber-800">
+          <strong>Mapa no disponible:</strong> tu navegador tiene WebGL
+          (aceleración por hardware) deshabilitado.
+        </p>
+        <p className="text-xs text-amber-700 max-w-md">
+          Actívalo en <strong>chrome://settings/system</strong> (o{' '}
+          <strong>brave://settings/performance</strong>) → «Usar aceleración por
+          hardware» → recarga la página. Mientras tanto puedes usar un
+          terreno de ejemplo y editarlo después.
+        </p>
+        <button
+          type="button"
+          className="btn-primary text-sm"
+          onClick={() =>
+            onChangeRef.current?.({
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [-66.915, 10.4865],
+                  [-66.885, 10.4865],
+                  [-66.885, 10.5135],
+                  [-66.915, 10.5135],
+                  [-66.915, 10.4865],
+                ],
+              ],
+            })
+          }
+        >
+          Usar terreno de ejemplo
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="relative">
