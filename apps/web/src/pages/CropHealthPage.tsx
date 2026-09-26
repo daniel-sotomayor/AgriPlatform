@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { cropHealthAPI } from '../services/api';
 import {
   Sprout,
   Leaf,
@@ -76,6 +77,8 @@ export default function CropHealthPage() {
   const { parcels, fetchParcels } = useParcelStore();
   const [selectedParcel, setSelectedParcel] = useState(searchParams.get('parcel') || '');
   const [ndviHistory, setNdviHistory] = useState<{ date: string; ndvi: number; ndwi: number }[]>([]);
+  const [dataSource, setDataSource] = useState<'loading' | 'sentinel' | 'simulated'>('loading');
+  const [sceneInfo, setSceneInfo] = useState<{ scene_date?: string; cloud_cover?: number } | null>(null);
 
   useEffect(() => {
     fetchParcels();
@@ -88,12 +91,53 @@ export default function CropHealthPage() {
   }, [parcels, selectedParcel]);
 
   useEffect(() => {
-    if (selectedParcel) {
-      const parcel = parcels.find((p) => p.id === selectedParcel);
-      if (parcel) {
-        setNdviHistory(generateNDVIHistory(parcel.crop_id, 30));
-      }
+    if (!selectedParcel) return;
+    const p = parcels.find((par) => par.id === selectedParcel);
+    if (!p) return;
+
+    let cancelled = false;
+    const finishSimulated = () => {
+      if (cancelled) return;
+      setNdviHistory(generateNDVIHistory(p.crop_id, 30));
+      setDataSource('simulated');
+      setSceneInfo(null);
+    };
+
+    // Placeholder inmediato mientras consulta Sentinel-2 (evita estados vacíos)
+    setNdviHistory(generateNDVIHistory(p.crop_id, 30));
+    setDataSource('loading');
+    setSceneInfo(null);
+
+    const ring = p.geometry?.coordinates?.[0];
+    if (!ring || ring.length < 3) {
+      finishSimulated();
+      return;
     }
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    for (const [lng, lat] of ring) {
+      minx = Math.min(minx, lng); maxx = Math.max(maxx, lng);
+      miny = Math.min(miny, lat); maxy = Math.max(maxy, lat);
+    }
+    const bbox = `${minx.toFixed(6)},${miny.toFixed(6)},${maxx.toFixed(6)},${maxy.toFixed(6)}`;
+
+    cropHealthAPI
+      .getHistory(bbox, { days: 60, maxScenes: 6 })
+      .then((res) => {
+        if (cancelled) return;
+        const points = res.data?.data || [];
+        if (points.length === 0) {
+          finishSimulated();
+          return;
+        }
+        setNdviHistory(points.map((pt: any) => ({ date: pt.date, ndvi: pt.ndvi, ndwi: pt.ndwi })));
+        setDataSource('sentinel');
+        setSceneInfo(res.data?.meta || null);
+      })
+      .catch(() => finishSimulated());
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedParcel, parcels]);
 
   const parcel = parcels.find((p) => p.id === selectedParcel);
@@ -161,6 +205,21 @@ export default function CropHealthPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Salud de Cultivos</h1>
           <p className="text-gray-600">Monitoreo NDVI/NDWI con Sentinel-2</p>
+          <div className="mt-1" data-testid="ndvi-source">
+            {dataSource === 'loading' && (
+              <span className="badge-success text-xs animate-pulse">Consultando Sentinel-2...</span>
+            )}
+            {dataSource === 'sentinel' && sceneInfo?.scene_date && (
+              <span className="badge-success text-xs">
+                Sentinel-2 · {sceneInfo.scene_date} · nube {sceneInfo.cloud_cover ?? 0}%
+              </span>
+            )}
+            {dataSource === 'simulated' && (
+              <span className="badge-success text-xs" data-testid="ndvi-offline">
+                Datos estimados (satélite no disponible)
+              </span>
+            )}
+          </div>
         </div>
         <select
           value={selectedParcel}

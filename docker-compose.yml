@@ -225,6 +225,18 @@ services:
     networks:
       - agri-network
 
+  ms-crop-health:
+    build:
+      context: ./services/ms-crop-health
+      dockerfile: Dockerfile
+    container_name: agri-ms-crop-health
+    ports:
+      - "8014:8014"
+    environment:
+      - REDIS_HOST=disabled
+    networks:
+      - agri-network
+
   # =============================================
   # MONITORING
   # =============================================

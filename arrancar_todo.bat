@@ -26,6 +26,9 @@ timeout /t 3 /nobreak >nul
 start "Knowledge:3014" cmd /k "cd /d %ROOT%\services\ms-knowledge && npm run start:dev"
 timeout /t 3 /nobreak >nul
 
+start "CropHealth:8014" cmd /k "cd /d %ROOT%\services\ms-crop-health && .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8014"
+timeout /t 3 /nobreak >nul
+
 start "Frontend:5173" cmd /k "cd /d %ROOT%\apps\web && npm run dev"
 
 echo.
@@ -38,5 +41,6 @@ echo Hydrology: http://localhost:8004
 echo Soil:      http://localhost:8003
 echo Advisory:  http://localhost:3012
 echo Knowledge: http://localhost:3014
+echo CropHealth: http://localhost:8014
 echo.
 echo Login: daniel@agriplatform.com / Daniel.123
