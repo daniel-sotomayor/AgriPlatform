@@ -60,6 +60,7 @@ const climateService = axios.create({ baseURL: import.meta.env.VITE_CLIMATE_URL 
 const etService = axios.create({ baseURL: import.meta.env.VITE_ET_URL || 'http://localhost:8011' });
 const hydrologyService = axios.create({ baseURL: import.meta.env.VITE_HYDRO_URL || 'http://localhost:8004' });
 const advisoryService = axios.create({ baseURL: import.meta.env.VITE_ADVISORY_URL || 'http://localhost:3012' });
+const soilService = axios.create({ baseURL: import.meta.env.VITE_SOIL_URL || 'http://localhost:8003' });
 
 // Climate API
 export const climateAPI = {
@@ -99,6 +100,21 @@ export const hydrologyAPI = {
     hydrologyService.post(`/api/v1/sites/${siteId}/projections`, data),
   getIrrigationClassification: (siteId: string) =>
     hydrologyService.get(`/api/v1/sites/${siteId}/irrigation-classification`),
+};
+
+// Soil API (DINT-003): SoilGrids + Open-Meteo, con fallback pedotransfer
+export const soilAPI = {
+  getProperties: (lat: number, lon: number, soilType?: string) =>
+    soilService.get('/api/v1/soil/properties', { params: { lat, lon, soil_type: soilType } }),
+  getMoisture: (lat: number, lon: number) =>
+    soilService.get('/api/v1/soil/moisture', { params: { lat, lon } }),
+  getBalance: (lat: number, lon: number, soilType?: string, cropId?: string) =>
+    soilService.get('/api/v1/soil/balance', {
+      params: { lat, lon, soil_type: soilType, crop_id: cropId },
+      timeout: 30000,
+    }),
+  getCropRequirements: (cropId: string) =>
+    soilService.get(`/api/v1/soil/crops/${cropId}/requirements`),
 };
 
 // Advisory API

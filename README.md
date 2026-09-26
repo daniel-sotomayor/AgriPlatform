@@ -124,7 +124,7 @@ doble-clic-en: iniciar.bat
 
 ### Opción 2: Iniciar manualmente cada servicio
 
-Abrir **5 ventanas de comandos (CMD)** separadas:
+Abrir **6 ventanas de comandos (CMD)** separadas:
 
 **Ventana 1 - API Gateway (Puerto 3000):**
 ```bash
@@ -152,7 +152,13 @@ venv\Scripts\activate
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8004 --reload
 ```
 
-**Ventana 5 - Frontend (Puerto 5173):**
+**Ventana 5 - Soil Service (Puerto 8003):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-soil
+.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8003
+```
+
+**Ventana 6 - Frontend (Puerto 5173):**
 ```bash
 cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\apps\web
 npm run dev
@@ -240,6 +246,7 @@ Proyecto/
 │   ├── ms-climate/             # Servicio Climático (Python)
 │   ├── ms-evapotranspiration/  # ET FAO-56 (Python)
 │   ├── ms-hydrology/           # Hidrología USGS (Python)
+│   ├── ms-soil/                 # Suelo: pedotransfer USDA + SoilGrids + Open-Meteo (Python, 8003)
 │   └── ms-advisory/            # Servicio de Asesoría (NestJS)
 ├── infra/
 │   └── init-scripts/           # Scripts de base de datos
@@ -281,6 +288,32 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-09-26 — Nuevo servicio ms-soil (DINT-003, rama `dev`)
+
+**Nuevo servicio Python `services/ms-soil` (puerto 8003):**
+- `GET /api/v1/soil/properties` — textura USDA, pH, materia orgánica, capacidad
+  de campo (FC), punto de marchitez (WP) y humedad en profundidad.
+- `GET /api/v1/soil/moisture` — humedad real por capas desde Open-Meteo (sin API key).
+- `GET /api/v1/soil/balance` — balance hídrico: FC, WP, humedad actual, déficit en
+  mm, agotamiento % y estado (`optimal`/`alert`/`stress`). **Responde en <2 s**:
+  usa SoilGrids solo si está cacheado y lo recalienta en segundo plano.
+- `GET /api/v1/soil/crops/{crop_id}/requirements` — requerimientos hídricos por
+  cultivo (maíz, arroz, papa, tomate, frijol, café, cacao, yuca, plátano, sorgo).
+- **Fuentes**: SoilGrids/ISRIC (textura real, sin clave) con caché de 30 días y
+  caché negativa de 10 min (ISRIC limita a ~2 consultas), **fallback pedotransfer
+  USDA** por tipo de suelo, Open-Meteo para humedad. Pytest 5/5.
+- Infra: `Dockerfile`, bloque en `docker-compose.yml`, `start_soil.bat`,
+  `arrancar_todo.bat` (Soil:8003), servicio `agriplatform-soil` en `render.yaml`.
+
+**Frontend:**
+- `soilAPI` en `services/api.ts` (usa `VITE_SOIL_URL`, 30 s timeout) + entrada
+  "Soil Service" en `serviceStatus.ts`.
+- `IrrigationPage` — pestaña *Balance Hídrico*: carga balance real de ms-soil
+  (fallback local si el servicio no responde); nueva pestaña *Balance* con
+  botón "Cargar datos de una parcela" y badge de origen (`open-meteo`/`pedotransfer`).
+- `ParcelDetailPage` — muestra textura USDA, pH y materia orgánica
+  (`data-testid="soil-props"`).
 
 ### 2026-09-25 — Fase de persistencia, seguridad y despliegue (rama `dev`)
 

@@ -17,6 +17,7 @@ import {
 import { useParcelStore } from '@/stores/parcelStore';
 import MapView from '@/components/maps/MapView';
 import { weatherAPI, getWeatherIcon, CurrentWeather } from '@/services/weather';
+import { soilAPI } from '@/services/api';
 
 const CROPS = [
   { id: 'maiz', name: 'Maíz', emoji: '🌽', cycle: 120, kc: 1.15 },
@@ -53,6 +54,7 @@ export default function ParcelDetailPage() {
   const { parcels, fetchParcels, updateParcel, deleteParcel, isLoading } = useParcelStore();
   const [editing, setEditing] = useState(false);
   const [weather, setWeather] = useState<CurrentWeather | null>(null);
+  const [soilProps, setSoilProps] = useState<any>(null);
   const [form, setForm] = useState({
     name: '',
     crop_id: 'maiz',
@@ -84,6 +86,11 @@ export default function ParcelDetailPage() {
         const lon = (coords[0][0] + coords[2][0]) / 2;
         const lat = (coords[0][1] + coords[2][1]) / 2;
         weatherAPI.getCurrent(lat, lon).then(setWeather).catch(console.error);
+        // Propiedades reales del suelo (ms-soil: SoilGrids + pedotransfer)
+        soilAPI
+          .getProperties(lat, lon, parcel.soil_type)
+          .then((r) => setSoilProps(r.data))
+          .catch(() => setSoilProps(null));
       }
     }
   }, [parcel]);
@@ -288,6 +295,13 @@ export default function ParcelDetailPage() {
                   <p className="text-gray-500">Tipo de Suelo</p>
                   <p className="font-semibold">{soil?.name || parcel.soil_type || '—'}</p>
                   {soil && <p className="text-xs text-gray-400">PC: {soil.fc}% • PMP: {soil.wp}%</p>}
+                  {soilProps && (
+                    <p className="text-xs text-gray-400" data-testid="soil-props">
+                      USDA: {soilProps.texture.label_es}
+                      {soilProps.ph != null && <> • pH {soilProps.ph}</>}
+                      {soilProps.organic_carbon_pct != null && <> • MO {soilProps.organic_carbon_pct}%</>}
+                    </p>
+                  )}
                 </div>
                 <div className="p-3 bg-gray-50 rounded-lg">
                   <p className="text-gray-500">Método de Riego</p>

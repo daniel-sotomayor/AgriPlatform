@@ -176,6 +176,24 @@ services:
     networks:
       - agri-network
 
+  ms-soil:
+    build:
+      context: ./services/ms-soil
+      dockerfile: Dockerfile
+    container_name: agri-ms-soil
+    ports:
+      - "8003:8003"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/ms-soil/app:/app/app
+    networks:
+      - agri-network
+
   ms-advisory:
     build:
       context: ./services/ms-advisory

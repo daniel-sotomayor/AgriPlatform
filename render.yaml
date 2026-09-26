@@ -103,6 +103,22 @@ services:
       - key: REDIS_HOST
         value: disabled
 
+  # ---------- Suelos DINT-003 (FastAPI: SoilGrids + Open-Meteo) ----------
+  - type: web
+    name: agriplatform-soil
+    runtime: python
+    plan: free
+    branch: main
+    rootDir: ./services/ms-soil
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: REDIS_HOST
+        value: disabled
+
   # ---------- Frontend (estático → https://agriplatform-web.onrender.com) ----------
   # Nota: los static sites no aceptan campo "plan" (son gratis por defecto)
   - type: web
@@ -124,6 +140,8 @@ services:
         value: https://agriplatform-et.onrender.com
       - key: VITE_HYDRO_URL
         value: https://agriplatform-hydro.onrender.com
+      - key: VITE_SOIL_URL
+        value: https://agriplatform-soil.onrender.com
       - key: VITE_ADVISORY_URL
         value: https://agriplatform-advisory.onrender.com
       - key: VITE_GOOGLE_CLIENT_ID
