@@ -316,6 +316,10 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
     `ErrorBoundary` global se conserva como red de seguridad.
 - Fix `PolygonDrawMap`: la atribución tapaba el botón «Terminar» en móvil;
   atribución ahora en el panel de info (© Esri · Maxar).
+- **Ubicación real en lugar de «Bogotá (default)»**: nueva prioridad en
+  `resolveLocation()` — parcela con geometría → **geolocalización del
+  navegador** (un solo pedido de permiso por sesión, cacheado, timeout 8 s) →
+  Bogotá solo como último recurso. Aplica en Dashboard, alertas y Pronósticos.
 
 **Despliegue (Render):**
 - `render.yaml` con **Postgres gratis** (`databases:`) + `DATABASE_URL`
