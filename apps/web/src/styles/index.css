@@ -70,6 +70,6 @@ body {
   }
 }
 
-.maplibregl-map {
-  border-radius: 0.75rem;
+.leaflet-container {
+  background: #ddd;
 }

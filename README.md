@@ -304,16 +304,18 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 - `alertStore` híbrido: alertas del servidor + generación local como respaldo
   (si advisory cae, sigue funcionando).
 - Settings → Cambiar contraseña llama a la API real.
-- Fix `PolygonDrawMap`: la atribución de MapLibre tapaba el botón
-  «Terminar» en móvil (bloqueaba los clics); atribución ahora en el panel de info.
-- **Fix pantalla en blanco al crear parcela**: sin WebGL (aceleración por
-  hardware desactivada) `maplibre-gl` lanzaba una excepción que desmontaba
-  toda la app. Ahora:
-  - `isWebGLAvailable()` detecta WebGL antes de crear cualquier mapa;
-  - `PolygonDrawMap` muestra un fallback con instrucciones + botón
-    «Usar terreno de ejemplo» (permite crear parcela sin mapa);
-  - `MapView` degrada a un aviso en vez de crashear;
-  - `ErrorBoundary` global: ningún error vuelve a dejar la pantalla en blanco.
+- **Mapas satelitales reales (sin WebGL)**: MapLibre/WebGL sustituido por
+  **Leaflet + imágenes Esri World Imagery** (raster, gratuitas, sin API key):
+  - `PolygonDrawMap` y `MapView` usan teselas de satélite con capa de
+    etiquetas encima; misma interacción (clic = punto, clic derecho =
+    deshacer, doble clic = terminar, área en ha).
+  - Funciona con **aceleración por hardware desactivada** (escenario que
+    antes mostraba pantalla en blanco): verificado con
+    `--disable-3d-apis --disable-gpu` — 8/8 comprobaciones.
+  - Se eliminó `maplibre-gl` (dep) y `webgl.ts` (detección innecesaria);
+    `ErrorBoundary` global se conserva como red de seguridad.
+- Fix `PolygonDrawMap`: la atribución tapaba el botón «Terminar» en móvil;
+  atribución ahora en el panel de info (© Esri · Maxar).
 
 **Despliegue (Render):**
 - `render.yaml` con **Postgres gratis** (`databases:`) + `DATABASE_URL`
@@ -389,7 +391,7 @@ npm run dev
 - **TypeScript:** Tipado estático
 - **Vite:** Build tool
 - **TailwindCSS:** Estilos
-- **MapLibre GL:** Mapas
+- **Leaflet + Esri World Imagery:** Mapas satelitales (raster, sin WebGL)
 - **Recharts:** Gráficos
 - **Zustand:** Estado global
 
