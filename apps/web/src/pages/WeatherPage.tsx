@@ -30,6 +30,7 @@ import {
   GeocodingResult,
 } from '@/services/weather';
 import { useParcelStore } from '@/stores/parcelStore';
+import { resolveLocation } from '@/lib/parcelLocation';
 
 export default function WeatherPage() {
   const { parcels } = useParcelStore();
@@ -64,7 +65,10 @@ export default function WeatherPage() {
   }, []);
 
   useEffect(() => {
-    loadWeather(4.71, -74.07, 'Bogotá, Colombia');
+    // Parcela con geometría → ubicación real del navegador → Bogotá
+    resolveLocation(useParcelStore.getState().parcels).then(({ lat, lon, label }) => {
+      loadWeather(lat, lon, label === 'Bogotá (default)' ? 'Bogotá, Colombia' : label);
+    });
   }, [loadWeather]);
 
   useEffect(() => {

@@ -3,7 +3,7 @@ import { Alert } from '@/types';
 import { weatherAPI } from '@/services/weather';
 import { advisoryAPI } from '@/services/api';
 import { generateAlerts } from '@/lib/generateAlerts';
-import { getLocationFromParcels } from '@/lib/parcelLocation';
+import { resolveLocation } from '@/lib/parcelLocation';
 import { useParcelStore } from './parcelStore';
 import { useAuthStore } from './authStore';
 
@@ -74,7 +74,7 @@ export const useAlertStore = create<AlertState>((set, get) => ({
         await parcelStore.fetchParcels();
       }
       const parcels = useParcelStore.getState().parcels;
-      const { lat, lon, label: locName } = getLocationFromParcels(parcels);
+      const { lat, lon, label: locName } = await resolveLocation(parcels);
 
       const [weather, forecast] = await Promise.all([
         weatherAPI.getCurrent(lat, lon),

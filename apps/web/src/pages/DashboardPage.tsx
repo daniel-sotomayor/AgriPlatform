@@ -14,7 +14,7 @@ import {
 import { useParcelStore } from '@/stores/parcelStore';
 import { useAlertStore } from '@/stores/alertStore';
 import { weatherAPI, getWeatherIcon, CurrentWeather, DailyForecast } from '@/services/weather';
-import { getLocationFromParcels } from '@/lib/parcelLocation';
+import { resolveLocation } from '@/lib/parcelLocation';
 
 export default function DashboardPage() {
   const { parcels, fetchParcels } = useParcelStore();
@@ -32,7 +32,9 @@ export default function DashboardPage() {
   const loadWeather = async () => {
     setLoadingWeather(true);
     try {
-      const { lat, lon, label } = getLocationFromParcels(useParcelStore.getState().parcels);
+      const { lat, lon, label } = await resolveLocation(
+        useParcelStore.getState().parcels
+      );
       const [cur, fc] = await Promise.all([
         weatherAPI.getCurrent(lat, lon),
         weatherAPI.getForecast(lat, lon, 7),
