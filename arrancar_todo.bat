@@ -14,6 +14,9 @@ timeout /t 2 /nobreak >nul
 start "Hydro:8004" cmd /k "cd /d %ROOT%\services\ms-hydrology && .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8004"
 timeout /t 2 /nobreak >nul
 
+start "Soil:8003" cmd /k "cd /d %ROOT%\services\ms-soil && .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8003"
+timeout /t 2 /nobreak >nul
+
 start "Gateway:3000" cmd /k "cd /d %ROOT%\services\api-gateway && npm run start:dev"
 timeout /t 5 /nobreak >nul
 
@@ -29,6 +32,7 @@ echo Gateway:   http://localhost:3000
 echo Climate:   http://localhost:8001
 echo ET:        http://localhost:8011
 echo Hydrology: http://localhost:8004
+echo Soil:      http://localhost:8003
 echo Advisory:  http://localhost:3012
 echo.
 echo Login: daniel@agriplatform.com / Daniel.123

@@ -14,7 +14,7 @@ import {
   Clock,
   MapPin,
 } from 'lucide-react';
-import { etAPI, advisoryAPI, hydrologyAPI } from '@/services/api';
+import { etAPI, advisoryAPI, hydrologyAPI, soilAPI } from '@/services/api';
 import { useParcelStore } from '@/stores/parcelStore';
 import WaterBalanceChart from '@/components/irrigation/WaterBalanceChart';
 import IrrigationCalendar from '@/components/irrigation/IrrigationCalendar';
@@ -442,14 +442,27 @@ function ScheduleTab({ parcels }: { parcels: any[] }) {
     setError('');
     try {
       const crop = CROPS.find((c) => c.id === parcel.crop_id);
-      const soilMap: Record<string, { fc: number; wp: number }> = {
-        sandy: { fc: 20, wp: 8 }, sandy_loam: { fc: 25, wp: 10 }, loam: { fc: 30, wp: 15 },
-        clay_loam: { fc: 35, wp: 18 }, clay: { fc: 40, wp: 22 },
-      };
-      const soil = soilMap[parcel.soil_type || 'loam'] || soilMap.loam;
 
       const lat = parcel.geometry ? (parcel.geometry.coordinates[0][0][1] + parcel.geometry.coordinates[0][2][1]) / 2 : 4.71;
       const lon = parcel.geometry ? (parcel.geometry.coordinates[0][0][0] + parcel.geometry.coordinates[0][2][0]) / 2 : -74.07;
+
+      // Suelo real (ms-soil: SoilGrids + humedad Open-Meteo); fallback local
+      let soil = { fc: 30, wp: 15, current: 22.5 };
+      try {
+        const bal = await soilAPI.getBalance(lat, lon, parcel.soil_type, parcel.crop_id);
+        soil = {
+          fc: bal.data.field_capacity,
+          wp: bal.data.wilting_point,
+          current: bal.data.current_moisture,
+        };
+      } catch {
+        const soilMap: Record<string, { fc: number; wp: number }> = {
+          sandy: { fc: 20, wp: 8 }, sandy_loam: { fc: 25, wp: 10 }, loam: { fc: 30, wp: 15 },
+          clay_loam: { fc: 35, wp: 18 }, clay: { fc: 40, wp: 22 },
+        };
+        const local = soilMap[parcel.soil_type || 'loam'] || soilMap.loam;
+        soil = { ...local, current: (local.fc + local.wp) / 2 };
+      }
 
       let rainfall = Array(forecastDays).fill(0);
       let etcBase = 5;
@@ -470,7 +483,7 @@ function ScheduleTab({ parcels }: { parcels: any[] }) {
         rainfall_forecast: rainfall,
         field_capacity: soil.fc,
         wilting_point: soil.wp,
-        current_moisture: (soil.fc + soil.wp) / 2,
+        current_moisture: soil.current,
         root_depth_m: 1,
         irrigation_method: parcel.irrigation_method || 'drip',
       });
@@ -572,6 +585,28 @@ function BalanceTab({ parcels }: { parcels: any[] }) {
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [soilSource, setSoilSource] = useState('');
+
+  // Carga FC/PMP/humedad reales del servicio de suelo (ms-soil) para una parcela
+  const loadFromParcel = async (parcelId: string) => {
+    const parcel = parcels.find((p) => p.id === parcelId);
+    if (!parcel) return;
+    const lat = parcel.geometry ? (parcel.geometry.coordinates[0][0][1] + parcel.geometry.coordinates[0][2][1]) / 2 : 4.71;
+    const lon = parcel.geometry ? (parcel.geometry.coordinates[0][0][0] + parcel.geometry.coordinates[0][2][0]) / 2 : -74.07;
+    try {
+      const { data } = await soilAPI.getBalance(lat, lon, parcel.soil_type, parcel.crop_id);
+      setForm((f) => ({
+        ...f,
+        field_capacity: data.field_capacity,
+        wilting_point: data.wilting_point,
+        current_moisture: data.current_moisture,
+        root_depth_m: data.root_depth_m,
+      }));
+      setSoilSource(`${data.label_es} (PC ${data.field_capacity}% · PMP ${data.wilting_point}%) — ${data.sources.properties} + ${data.sources.moisture}`);
+    } catch {
+      setSoilSource('Servicio de suelo no disponible (ms-soil, puerto 8003)');
+    }
+  };
 
   const calculate = async () => {
     setLoading(true);
@@ -605,6 +640,22 @@ function BalanceTab({ parcels }: { parcels: any[] }) {
           <Droplets className="w-5 h-5 text-blue-600" />
           Balance Hídrico del Suelo
         </h2>
+        {parcels.length > 0 && (
+          <div>
+            <label className="label text-xs">Cargar datos de una parcela (datos reales de suelo)</label>
+            <select
+              value=""
+              onChange={(e) => e.target.value && loadFromParcel(e.target.value)}
+              className="input-field"
+            >
+              <option value="">Seleccionar parcela...</option>
+              {parcels.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            {soilSource && <p className="text-xs text-gray-500 mt-1">{soilSource}</p>}
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="label text-xs">Capacidad de Campo (%)</label>
