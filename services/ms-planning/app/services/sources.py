@@ -86,22 +86,56 @@ async def fetch_climate(lat: float, lon: float) -> Tuple[Optional[dict], str]:
 async def fetch_slope(lat: float, lon: float) -> Tuple[Optional[float], str]:
     """Pendiente real (%) = mayor gradiente entre centro y vecinos N/S/E/O.
 
-    Usa la API de elevación gratuita de Open-Meteo (5 puntos en una sola llamada).
-    Fallback: (None, 'neutro').
+    Elevación: API de Open-Meteo (5 puntos en una llamada); si falla (p.ej. 429
+    por IP compartida en Render) → Open-Elevation. Fallback final: (None, 'neutro').
     """
     key = _key("slope", lat, lon)
     hit = _cached(key)
     if hit is not None:
         return hit
+    elev = None
+    source_label = "open-meteo"
     try:
         lats = f"{lat},{lat + _OFFSET},{lat - _OFFSET},{lat},{lat}"
         lons = f"{lon},{lon},{lon},{lon + _OFFSET},{lon - _OFFSET}"
         async with httpx.AsyncClient(timeout=12.0) as client:
             resp = await client.get(ELEVATION_URL, params={"latitude": lats, "longitude": lons})
             resp.raise_for_status()
-            elev = resp.json().get("elevation") or []
-            if len(elev) < 5:
-                raise ValueError("respuesta de elevación incompleta")
+            data = resp.json().get("elevation") or []
+            if len(data) >= 5:
+                elev = data
+    except Exception as e:
+        logger.warning(f"[ms-planning] API de elevación Open-Meteo no responde: {e}")
+
+    if elev is None:
+        # Respaldo: Open-Elevation (mismo orden de puntos: centro, N, S, E, O)
+        source_label = "open-elevation"
+        locations = "|".join(
+            [
+                f"{lat},{lon}",
+                f"{lat + _OFFSET},{lon}",
+                f"{lat - _OFFSET},{lon}",
+                f"{lat},{lon + _OFFSET}",
+                f"{lat},{lon - _OFFSET}",
+            ]
+        )
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                resp = await client.get(
+                    "https://api.open-elevation.com/api/v1/lookup",
+                    params={"locations": locations},
+                )
+                resp.raise_for_status()
+                results = resp.json().get("results") or []
+                data = [r.get("elevation") for r in results]
+                if len(data) >= 5 and all(v is not None for v in data):
+                    elev = data
+        except Exception as e:
+            logger.warning(f"[ms-planning] Open-Elevation no responde: {e}")
+
+    if elev is None:
+        value = (None, "neutro")
+    else:
         center = elev[0]
         dist_ns = 111.0  # metros por 0.001° de latitud
         dist_ew = 111.0 * math.cos(math.radians(lat))
@@ -111,9 +145,6 @@ async def fetch_slope(lat: float, lon: float) -> Tuple[Optional[float], str]:
             abs(center - elev[3]) / dist_ew if dist_ew > 0 else 0.0,
             abs(center - elev[4]) / dist_ew if dist_ew > 0 else 0.0,
         ]
-        value = (round(max(grads) * 100, 2), "open-meteo")
-    except Exception as e:
-        logger.warning(f"[ms-planning] API de elevación no responde: {e}")
-        value = (None, "neutro")
+        value = (round(max(grads) * 100, 2), source_label)
     _store(key, value)
     return value
