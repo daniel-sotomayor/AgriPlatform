@@ -32,6 +32,9 @@ timeout /t 3 /nobreak >nul
 start "Planning:8015" cmd /k "cd /d %ROOT%\services\ms-planning && .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8015"
 timeout /t 3 /nobreak >nul
 
+start "Forecast:8013" cmd /k "cd /d %ROOT%\services\ms-forecast && .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8013"
+timeout /t 3 /nobreak >nul
+
 start "Frontend:5173" cmd /k "cd /d %ROOT%\apps\web && npm run dev"
 
 echo.

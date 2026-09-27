@@ -176,7 +176,13 @@ cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-planning
 .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8015
 ```
 
-**Ventana 9 - Frontend (Puerto 5173):**
+**Ventana 9 - Forecast Service (Puerto 8013):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-forecast
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8013
+```
+
+**Ventana 10 - Frontend (Puerto 5173):**
 ```bash
 cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\apps\web
 npm run dev
@@ -196,6 +202,7 @@ npm run dev
 | Soil API | http://localhost:8003 | Suelo: textura, humedad, balance |
 | Crop Health API | http://localhost:8014 | NDVI/NDWI real de Sentinel-2 |
 | Planning API | http://localhost:8015 | Aptitud multi-criterio AHP (SCIP-005) |
+| Forecast API | http://localhost:8013 | SPI, GDD y escenarios CMIP6 (SCIP-003) |
 | API Docs (ET) | http://localhost:8011/docs | Swagger UI |
 | API Docs (Hydrology) | http://localhost:8004/docs | Swagger UI |
 
@@ -272,6 +279,7 @@ Proyecto/
 │   ├── ms-knowledge/           # Base de conocimiento: artículos y guías (NestJS, 3014)
 │   ├── ms-crop-health/         # NDVI/NDWI real Sentinel-2 vía Earth Search (Python, 8014)
 │   ├── ms-planning/            # Aptitud multi-criterio AHP con datos reales (Python, 8015)
+│   ├── ms-forecast/            # SPI, GDD y escenarios CMIP6 (Python, 8013)
 │   └── ms-advisory/            # Servicio de Asesoría (NestJS)
 ├── infra/
 │   └── init-scripts/           # Scripts de base de datos
@@ -313,6 +321,39 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-09-27 — Nuevo servicio ms-forecast (SCIP-003, rama `dev`)
+
+**Nuevo servicio Python `services/ms-forecast` (puerto 8013):** agente
+Climate Forecasting & Scenario Agent con tres endpoints de datos reales
+(fuentes gratuitas, sin API key):
+
+- `GET /api/v1/forecast/spi?lat&lon&scale&months` — **SPI** mensual
+  (SPI-1/SPI-N) con ajuste gamma MLE por mes calendario (scipy) sobre el
+  archivo histórico de Open-Meteo (2005 → último mes completo, caché 24 h).
+  Clasificación WMO: normal / sequía moderada-severa-extrema / húmedo.
+- `GET /api/v1/forecast/gdd?lat&lon&base` — **Grados-día** FAO de los
+  próximos 7 días consumiendo el pronóstico de `ms-climate` (reutiliza sus
+  respaldos ante 429 de Open-Meteo).
+- `GET /api/v1/forecast/scenarios?lat&lon` — **Anomalía climática ≈2040**
+  (2036-2045) vs. 2015-2024 vía Open-Meteo Climate API (CMIP6 best match):
+  ΔTmax/ΔTmin y % de lluvia anual (caché 24 h). Verificado local:
+  +0.67 °C Tmax, +0.73 °C Tmin, +2.3 % lluvia.
+- `GET /health` → SCIP-003.
+
+**Frontend (`AnalyticsPage`):** tres tarjetas nuevas con badge de origen —
+Sequía (SPI-1) coloreada por clasificación WMO, GDD de la próxima semana y
+Clima ≈2040 (CMIP6); coordenadas de la primera parcela (o Bogotá);
+`forecast-source` / `forecast-offline` / `forecast-loading` para E2E.
+
+**Infra y docs:** cliente `forecastAPI` en `api.ts` (`VITE_FORECAST_URL`),
+"Forecast Service" en `serviceStatus.ts`, `VITE_FORECAST_URL` en
+`render.yaml` + servicio `agriplatform-forecast`, bloque `ms-forecast` en
+`docker-compose.yml`, Ventana 9 en `arrancar_todo.bat` y README (URLs,
+estructura, ventanas 9/10 renumeradas).
+
+**Tests:** pytest ms-forecast **14/14** (SPI sintético, GDD, API mockeada,
+validaciones 422/502); `tsc --noEmit` 0 errores.
 
 ### 2026-09-27 — Pendiente con respaldo Open-Elevation (rama `dev`)
 

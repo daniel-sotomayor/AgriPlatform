@@ -64,6 +64,7 @@ const soilService = axios.create({ baseURL: import.meta.env.VITE_SOIL_URL || 'ht
 const knowledgeService = axios.create({ baseURL: import.meta.env.VITE_KNOWLEDGE_URL || 'http://localhost:3014' });
 const cropHealthService = axios.create({ baseURL: import.meta.env.VITE_CROP_HEALTH_URL || 'http://localhost:8014' });
 const planningService = axios.create({ baseURL: import.meta.env.VITE_PLANNING_URL || 'http://localhost:8015' });
+const forecastService = axios.create({ baseURL: import.meta.env.VITE_FORECAST_URL || 'http://localhost:8013' });
 
 // Climate API
 export const climateAPI = {
@@ -146,6 +147,25 @@ export const planningAPI = {
     ),
   ahp: (matrix: number[][]) =>
     planningService.post('/api/v1/planning/ahp', { matrix }),
+};
+
+// Forecast API (SCIP-003): índices climáticos (SPI, GDD) y anomalías CMIP6 ≈2040
+export const forecastAPI = {
+  getSpi: (lat: number, lon: number, scale = 1, months = 12) =>
+    forecastService.get('/api/v1/forecast/spi', {
+      params: { lat, lon, scale, months },
+      timeout: 60000,
+    }),
+  getGdd: (lat: number, lon: number, base = 10) =>
+    forecastService.get('/api/v1/forecast/gdd', {
+      params: { lat, lon, base },
+      timeout: 30000,
+    }),
+  getScenarios: (lat: number, lon: number) =>
+    forecastService.get('/api/v1/forecast/scenarios', {
+      params: { lat, lon },
+      timeout: 120000,
+    }),
 };
 
 // Advisory API
