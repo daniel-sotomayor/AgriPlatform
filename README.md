@@ -124,7 +124,7 @@ doble-clic-en: iniciar.bat
 
 ### Opción 2: Iniciar manualmente cada servicio
 
-Abrir **7 ventanas de comandos (CMD)** separadas:
+Abrir **8 ventanas de comandos (CMD)** separadas:
 
 **Ventana 1 - API Gateway (Puerto 3000):**
 ```bash
@@ -164,7 +164,13 @@ cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-knowledge
 npm run start:dev
 ```
 
-**Ventana 7 - Frontend (Puerto 5173):**
+**Ventana 7 - Crop Health Service (Puerto 8014):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-crop-health
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8014
+```
+
+**Ventana 8 - Frontend (Puerto 5173):**
 ```bash
 cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\apps\web
 npm run dev
@@ -254,6 +260,7 @@ Proyecto/
 │   ├── ms-hydrology/           # Hidrología USGS (Python)
 │   ├── ms-soil/                # Suelo: pedotransfer USDA + SoilGrids + Open-Meteo (Python, 8003)
 │   ├── ms-knowledge/           # Base de conocimiento: artículos y guías (NestJS, 3014)
+│   ├── ms-crop-health/         # NDVI/NDWI real Sentinel-2 vía Earth Search (Python, 8014)
 │   └── ms-advisory/            # Servicio de Asesoría (NestJS)
 ├── infra/
 │   └── init-scripts/           # Scripts de base de datos
@@ -295,6 +302,27 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-09-26 — Nuevo servicio ms-crop-health (DINT-007, rama `dev`)
+
+**Nuevo servicio Python `services/ms-crop-health` (puerto 8014):**
+- `GET /api/v1/crop-health/history?bbox=...` — serie NDVI/NDWI **real de Sentinel-2**
+  (últimas escenas con nube < 30%, hasta 6 en paralelo, ventana de 60 días).
+- `GET /api/v1/crop-health/latest?bbox=...` — última escena con NDVI/NDWI.
+- Fuentes **gratuitas sin API key**: catálogo STAC Earth Search (AWS) + lectura
+  de ventanas de los COG con rasterio/GDAL (bbox lon/lat → UTM). NDWI usa la
+  fórmula de Gao (NIR-SWIR) para que coincida con los umbrales de "agua
+  vegetal" de la interfaz. Caché 12 h con candado anti-stampede; bbox inválido
+  → 422; STAC caído → 502. Pytest 7/7 (matemática de índices y bbox).
+- Corrige Dockerfile de `ms-soil` (puerto 8004 → 8003 heredado de hidrología).
+
+**Frontend:**
+- `cropHealthAPI` en `services/api.ts` (`VITE_CROP_HEALTH_URL`, timeout 180 s) +
+  entrada "Crop Health Service" en `serviceStatus.ts`.
+- `CropHealthPage`: la serie sintética ahora es **fallback**; se consulta la serie
+  real por bbox de la parcela y se muestra el badge `Sentinel-2 · fecha · nube%`
+  (`ndvi-source`); si no hay escenas/conexión aparece "Datos estimados"
+  (`ndvi-offline`). Mientras carga se muestra un placeholder pulsante.
 
 ### 2026-09-26 — Nuevo servicio ms-knowledge (DINT-006, rama `dev`)
 

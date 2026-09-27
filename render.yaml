@@ -69,6 +69,22 @@ services:
       - key: NODE_ENV
         value: production
 
+  # ---------- Salud de Cultivos NDVI (FastAPI) ----------
+  - type: web
+    name: agriplatform-crop-health
+    runtime: python
+    plan: free
+    branch: main
+    rootDir: ./services/ms-crop-health
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: REDIS_HOST
+        value: disabled
+
   # ---------- Clima (FastAPI) ----------
   - type: web
     name: agriplatform-climate
@@ -160,5 +176,7 @@ services:
         value: https://agriplatform-advisory.onrender.com
       - key: VITE_KNOWLEDGE_URL
         value: https://agriplatform-knowledge.onrender.com
+      - key: VITE_CROP_HEALTH_URL
+        value: https://agriplatform-crop-health.onrender.com
       - key: VITE_GOOGLE_CLIENT_ID
         value: 112201600019-em0rkr73lbo0mrdsiegqb38n0df7fmrp.apps.googleusercontent.com

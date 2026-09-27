@@ -62,6 +62,7 @@ const hydrologyService = axios.create({ baseURL: import.meta.env.VITE_HYDRO_URL 
 const advisoryService = axios.create({ baseURL: import.meta.env.VITE_ADVISORY_URL || 'http://localhost:3012' });
 const soilService = axios.create({ baseURL: import.meta.env.VITE_SOIL_URL || 'http://localhost:8003' });
 const knowledgeService = axios.create({ baseURL: import.meta.env.VITE_KNOWLEDGE_URL || 'http://localhost:3014' });
+const cropHealthService = axios.create({ baseURL: import.meta.env.VITE_CROP_HEALTH_URL || 'http://localhost:8014' });
 
 // Climate API
 export const climateAPI = {
@@ -123,6 +124,15 @@ export const knowledgeAPI = {
   getArticles: (params?: { category?: string; q?: string }) =>
     knowledgeService.get('/api/v1/knowledge/articles', { params }),
   getCategories: () => knowledgeService.get('/api/v1/knowledge/categories'),
+};
+
+// Crop Health API (DINT-007): NDVI/NDWI real de Sentinel-2 (Earth Search)
+export const cropHealthAPI = {
+  getHistory: (bbox: string, opts?: { days?: number; maxScenes?: number; maxCloud?: number }) =>
+    cropHealthService.get('/api/v1/crop-health/history', {
+      params: { bbox, days: opts?.days, max_scenes: opts?.maxScenes, max_cloud: opts?.maxCloud },
+      timeout: 180000,
+    }),
 };
 
 // Advisory API
