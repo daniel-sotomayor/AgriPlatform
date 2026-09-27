@@ -314,6 +314,13 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-27 — Pendiente con respaldo Open-Elevation (rama `dev`)
+
+**ms-planning:** la API de elevación de Open-Meteo comparte host con el clima
+(429 en Render) → si falla, `fetch_slope` usa **Open-Elevation** (mismo orden
+de los 5 puntos); fallback final: neutro 70. Verificado: 2.7 % / 4.5 % reales
+vía Open-Elevation; pytest 22/22.
+
 ### 2026-09-27 — Resiliencia climática: respaldos si Open-Meteo responde 429 (rama `dev`)
 
 **Problema**: en Render (IP compartida) Open-Meteo devuelve **429 persistente**
