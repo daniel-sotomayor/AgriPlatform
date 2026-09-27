@@ -262,6 +262,18 @@ services:
     networks:
       - agri-network
 
+  ms-erosion:
+    build:
+      context: ./services/ms-erosion
+      dockerfile: Dockerfile
+    container_name: agri-ms-erosion
+    ports:
+      - "8012:8012"
+    environment:
+      - SOIL_SERVICE_URL=http://ms-soil:8003
+    networks:
+      - agri-network
+
   # =============================================
   # MONITORING
   # =============================================

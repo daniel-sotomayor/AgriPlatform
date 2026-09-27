@@ -65,6 +65,7 @@ const knowledgeService = axios.create({ baseURL: import.meta.env.VITE_KNOWLEDGE_
 const cropHealthService = axios.create({ baseURL: import.meta.env.VITE_CROP_HEALTH_URL || 'http://localhost:8014' });
 const planningService = axios.create({ baseURL: import.meta.env.VITE_PLANNING_URL || 'http://localhost:8015' });
 const forecastService = axios.create({ baseURL: import.meta.env.VITE_FORECAST_URL || 'http://localhost:8013' });
+const erosionService = axios.create({ baseURL: import.meta.env.VITE_EROSION_URL || 'http://localhost:8012' });
 
 // Climate API
 export const climateAPI = {
@@ -165,6 +166,15 @@ export const forecastAPI = {
     forecastService.get('/api/v1/forecast/scenarios', {
       params: { lat, lon },
       timeout: 120000,
+    }),
+};
+
+// Erosion API (SCIP-002): pérdida de suelo RUSLE con datos reales
+export const erosionAPI = {
+  getRusle: (lat: number, lon: number, cropId?: string, soilType?: string, practice = 'none') =>
+    erosionService.get('/api/v1/erosion/rusle', {
+      params: { lat, lon, crop_id: cropId, soil_type: soilType, practice },
+      timeout: 60000,
     }),
 };
 

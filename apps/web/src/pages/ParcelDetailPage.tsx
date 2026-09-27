@@ -13,11 +13,19 @@ import {
   Thermometer,
   Cloud,
   TrendingUp,
+  Mountain,
 } from 'lucide-react';
 import { useParcelStore } from '@/stores/parcelStore';
 import MapView from '@/components/maps/MapView';
 import { weatherAPI, getWeatherIcon, CurrentWeather } from '@/services/weather';
-import { soilAPI } from '@/services/api';
+import { soilAPI, erosionAPI } from '@/services/api';
+
+const EROSION_COLORS: Record<string, string> = {
+  Leve: 'bg-green-100 text-green-700',
+  Moderada: 'bg-amber-100 text-amber-700',
+  Severa: 'bg-orange-100 text-orange-700',
+  Extrema: 'bg-red-100 text-red-700',
+};
 
 const CROPS = [
   { id: 'maiz', name: 'Maíz', emoji: '🌽', cycle: 120, kc: 1.15 },
@@ -55,6 +63,8 @@ export default function ParcelDetailPage() {
   const [editing, setEditing] = useState(false);
   const [weather, setWeather] = useState<CurrentWeather | null>(null);
   const [soilProps, setSoilProps] = useState<any>(null);
+  const [erosion, setErosion] = useState<any>(null);
+  const [erosionSource, setErosionSource] = useState<'real' | 'offline' | null>(null);
   const [form, setForm] = useState({
     name: '',
     crop_id: 'maiz',
@@ -91,6 +101,17 @@ export default function ParcelDetailPage() {
           .getProperties(lat, lon, parcel.soil_type)
           .then((r) => setSoilProps(r.data))
           .catch(() => setSoilProps(null));
+        // Pérdida de suelo RUSLE (ms-erosion: R·K·LS·C·P con datos reales)
+        erosionAPI
+          .getRusle(lat, lon, parcel.crop_id, parcel.soil_type)
+          .then((r) => {
+            setErosion(r.data);
+            setErosionSource('real');
+          })
+          .catch(() => {
+            setErosion(null);
+            setErosionSource('offline');
+          });
       }
     }
   }, [parcel]);
@@ -358,6 +379,73 @@ export default function ParcelDetailPage() {
                   <span className="font-semibold">{weather.precipitation} mm</span>
                 </div>
               </div>
+            </div>
+          )}
+
+          {erosion && (
+            <div className="card" data-testid="erosion-card">
+              <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Mountain className="w-5 h-5 text-amber-600" /> Erosión del Suelo (RUSLE)
+              </h2>
+              <div className="text-center mb-3">
+                <p className="text-3xl font-bold">
+                  {erosion.soil_loss_t_ha_yr}{' '}
+                  <span className="text-sm font-normal text-gray-500">t/ha/año</span>
+                </p>
+                <span
+                  className={`mt-1 inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${
+                    EROSION_COLORS[erosion.classification] || 'bg-gray-100 text-gray-600'
+                  }`}
+                >
+                  {erosion.classification}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1 text-center text-xs mb-3">
+                {(['R', 'K', 'LS', 'C', 'P'] as const).map((f) => (
+                  <div key={f} className="bg-gray-50 rounded p-1">
+                    <p className="font-bold text-gray-700">{f}</p>
+                    <p className="text-gray-500">{erosion.factors[f]}</p>
+                  </div>
+                ))}
+              </div>
+              <p
+                className={`text-xs mb-2 ${
+                  erosion.soil_loss_t_ha_yr > erosion.tolerable_t_ha_yr
+                    ? 'text-red-600 font-semibold'
+                    : 'text-green-600'
+                }`}
+              >
+                {erosion.soil_loss_t_ha_yr > erosion.tolerable_t_ha_yr
+                  ? `Supera el umbral tolerable (${erosion.tolerable_t_ha_yr} t/ha/año)`
+                  : `Dentro del umbral tolerable (${erosion.tolerable_t_ha_yr} t/ha/año)`}
+              </p>
+              <ul className="text-xs text-gray-600 space-y-1 list-disc list-inside">
+                {erosion.recommendations.slice(0, 2).map((rec: string) => (
+                  <li key={rec}>{rec}</li>
+                ))}
+              </ul>
+              <span
+                data-testid="erosion-source"
+                className="mt-3 inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-medium"
+              >
+                Datos reales · lluvia · suelo · pendiente (SCIP-002)
+              </span>
+            </div>
+          )}
+          {!erosion && erosionSource === 'offline' && (
+            <div className="card" data-testid="erosion-offline">
+              <h2 className="text-lg font-semibold mb-2 flex items-center gap-2">
+                <Mountain className="w-5 h-5 text-amber-600" /> Erosión del Suelo
+              </h2>
+              <p className="text-sm text-gray-500">Servicio de erosión no disponible</p>
+            </div>
+          )}
+          {!erosion && erosionSource === null && (
+            <div className="card" data-testid="erosion-loading">
+              <h2 className="text-lg font-semibold mb-2 flex items-center gap-2">
+                <Mountain className="w-5 h-5 text-amber-600" /> Erosión del Suelo
+              </h2>
+              <div className="animate-pulse text-sm text-gray-400">Calculando RUSLE…</div>
             </div>
           )}
 
