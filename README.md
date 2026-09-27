@@ -188,7 +188,13 @@ cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-erosion
 .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8012
 ```
 
-**Ventana 11 - Frontend (Puerto 5173):**
+**Ventana 11 - Stats Service (Puerto 8005):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-stats
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8005
+```
+
+**Ventana 12 - Frontend (Puerto 5173):**
 ```bash
 cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\apps\web
 npm run dev
@@ -210,6 +216,7 @@ npm run dev
 | Planning API | http://localhost:8015 | Aptitud multi-criterio AHP (SCIP-005) |
 | Forecast API | http://localhost:8013 | SPI, GDD y escenarios CMIP6 (SCIP-003) |
 | Erosion API | http://localhost:8012 | Pérdida de suelo RUSLE (SCIP-002) |
+| Stats API | http://localhost:8005 | Estadísticas agrícolas World Bank (DINT-005) |
 | API Docs (ET) | http://localhost:8011/docs | Swagger UI |
 | API Docs (Hydrology) | http://localhost:8004/docs | Swagger UI |
 
@@ -288,6 +295,7 @@ Proyecto/
 │   ├── ms-planning/            # Aptitud multi-criterio AHP con datos reales (Python, 8015)
 │   ├── ms-forecast/            # SPI, GDD y escenarios CMIP6 (Python, 8013)
 │   ├── ms-erosion/             # Pérdida de suelo RUSLE (Python, 8012)
+│   ├── ms-stats/               # Estadísticas agrícolas World Bank (Python, 8005)
 │   └── ms-advisory/            # Servicio de Asesoría (NestJS)
 ├── infra/
 │   └── init-scripts/           # Scripts de base de datos
@@ -329,6 +337,35 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-09-27 — Nuevo servicio ms-stats (DINT-005, rama `dev`)
+
+**Nuevo servicio Python `services/ms-stats` (puerto 8005):** agente
+Agricultural Statistics con series reales de la **API del World Bank**
+(gratis, sin clave; FAOSTAT bulk descartado por tamaño en plan free):
+
+- `GET /api/v1/stats/yield?countries=CO,VE&start&end` — rendimiento de
+  cereales (kg/ha) por país con **tendencia lineal** (mínimos cuadrados,
+  kg/ha/año y %/año) y **anomalía z-score** del último valor (fase2 del
+  plan DINT-005).
+- `GET /api/v1/stats/indicators?country=CO&codes=...` — indicadores
+  WB (rendimiento, producción, tierra agrícola, fertilizantes, VA %PIB).
+- `GET /health` DINT-005; caché 24 h; 502 si WB no responde.
+
+**Frontend (`AnalyticsPage`):** tarjeta "Rendimiento de cereales —
+estadísticas nacionales" con tarjetas Colombia/Venezuela (último valor
+kg/ha, píldora de tendencia %/año verde/roja, píldora de anomalía z) y
+badges `stats-source`/`stats-offline`.
+
+**Infra y docs:** `statsAPI` en `api.ts` (`VITE_STATS_URL`),
+"Stats Service" en `serviceStatus.ts`, `VITE_STATS_URL` + servicio
+`agriplatform-stats` en `render.yaml`, bloque `ms-stats` en
+`docker-compose.yml`, Ventana 11 en `arrancar_todo.bat`, README (URLs,
+estructura, ventanas 11/12).
+
+**Tests:** pytest ms-stats **13/13** (tendencia, z-score, API mockeada,
+validaciones); verificado local: CO 2024=4422 kg/ha (+2.24 %/año),
+VE 2023=4080 kg/ha (+0.14 %/año), z≈1.3.
 
 ### 2026-09-27 — Nuevo servicio ms-erosion (SCIP-002, rama `dev`)
 

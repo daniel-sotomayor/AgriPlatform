@@ -26,7 +26,7 @@ import {
 } from 'recharts';
 import { useParcelStore } from '@/stores/parcelStore';
 import { weatherAPI, DailyForecast } from '@/services/weather';
-import { forecastAPI } from '@/services/api';
+import { forecastAPI, statsAPI } from '@/services/api';
 
 interface ForecastIndices {
   spi: number | null;
@@ -34,6 +34,15 @@ interface ForecastIndices {
   gdd: number | null;
   deltaTmax: number | null;
   deltaPrecipPct: number | null;
+}
+
+interface YieldCountry {
+  code: string;
+  name: string;
+  latest_year: number | null;
+  latest_value: number | null;
+  trend_pct_per_year: number | null;
+  anomaly_z: number | null;
 }
 
 const SPI_COLORS: Record<string, string> = {
@@ -103,6 +112,27 @@ export default function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [indices, setIndices] = useState<ForecastIndices | null>(null);
   const [indicesSource, setIndicesSource] = useState<'real' | 'offline' | null>(null);
+  const [yields, setYields] = useState<YieldCountry[] | null>(null);
+  const [yieldSource, setYieldSource] = useState<'real' | 'offline' | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    statsAPI
+      .getYield('CO,VE', 2010, 2024)
+      .then((r) => {
+        if (cancelled) return;
+        setYields(r.data?.countries || []);
+        setYieldSource('real');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setYields(null);
+        setYieldSource('offline');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     fetchParcels();
@@ -323,6 +353,72 @@ export default function AnalyticsPage() {
               : 'Proyección CMIP6 vs 2015-2024'}
           </p>
         </div>
+      </div>
+
+      <div className="card" data-testid="stats-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 className="font-semibold flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-indigo-500" />
+            Rendimiento de cereales — estadísticas nacionales
+          </h3>
+          {yieldSource === 'real' && (
+            <span
+              data-testid="stats-source"
+              className="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium"
+            >
+              Datos reales · World Bank/FAO (DINT-005)
+            </span>
+          )}
+          {yieldSource === 'offline' && (
+            <span
+              data-testid="stats-offline"
+              className="px-2 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-medium"
+            >
+              Estadísticas no disponibles
+            </span>
+          )}
+        </div>
+        {yields && yields.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {yields.map((c) => (
+              <div key={c.code} className="bg-gray-50 rounded-lg p-4">
+                <p className="text-sm font-semibold text-gray-700">{c.name}</p>
+                <p className="text-2xl font-bold text-indigo-600">
+                  {c.latest_value != null ? Math.round(c.latest_value).toLocaleString('es') : '—'}{' '}
+                  <span className="text-xs font-normal text-gray-500">kg/ha ({c.latest_year ?? '—'})</span>
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-medium ${
+                      (c.trend_pct_per_year ?? 0) >= 0
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-red-100 text-red-700'
+                    }`}
+                  >
+                    {c.trend_pct_per_year != null
+                      ? `${c.trend_pct_per_year >= 0 ? '+' : ''}${c.trend_pct_per_year}%/año (tendencia)`
+                      : 'Sin tendencia'}
+                  </span>
+                  {c.anomaly_z != null && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-medium ${
+                        Math.abs(c.anomaly_z) >= 2
+                          ? 'bg-orange-100 text-orange-700'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {Math.abs(c.anomaly_z) >= 2 ? 'Anomalía' : 'Normal'} (z={c.anomaly_z})
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-400 py-4 text-center">
+            {yieldSource === 'offline' ? 'Sin conexión con World Bank' : 'Cargando series…'}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

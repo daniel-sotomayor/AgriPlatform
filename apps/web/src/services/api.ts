@@ -66,6 +66,7 @@ const cropHealthService = axios.create({ baseURL: import.meta.env.VITE_CROP_HEAL
 const planningService = axios.create({ baseURL: import.meta.env.VITE_PLANNING_URL || 'http://localhost:8015' });
 const forecastService = axios.create({ baseURL: import.meta.env.VITE_FORECAST_URL || 'http://localhost:8013' });
 const erosionService = axios.create({ baseURL: import.meta.env.VITE_EROSION_URL || 'http://localhost:8012' });
+const statsService = axios.create({ baseURL: import.meta.env.VITE_STATS_URL || 'http://localhost:8005' });
 
 // Climate API
 export const climateAPI = {
@@ -175,6 +176,20 @@ export const erosionAPI = {
     erosionService.get('/api/v1/erosion/rusle', {
       params: { lat, lon, crop_id: cropId, soil_type: soilType, practice },
       timeout: 60000,
+    }),
+};
+
+// Stats API (DINT-005): estadísticas agrícolas World Bank (tendencia + anomalías)
+export const statsAPI = {
+  getYield: (countries = 'CO,VE', start = 2010, end = 2024) =>
+    statsService.get('/api/v1/stats/yield', {
+      params: { countries, start, end },
+      timeout: 30000,
+    }),
+  getIndicators: (country = 'CO', codes?: string) =>
+    statsService.get('/api/v1/stats/indicators', {
+      params: { country, codes },
+      timeout: 30000,
     }),
 };
 

@@ -135,6 +135,20 @@ services:
       - key: SOIL_SERVICE_URL
         value: https://agriplatform-soil.onrender.com
 
+  # ---------- Estadísticas agrícolas (FastAPI, DINT-005) ----------
+  - type: web
+    name: agriplatform-stats
+    runtime: python
+    plan: free
+    branch: main
+    rootDir: ./services/ms-stats
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+
   # ---------- Clima (FastAPI) ----------
   - type: web
     name: agriplatform-climate
@@ -234,5 +248,7 @@ services:
         value: https://agriplatform-forecast.onrender.com
       - key: VITE_EROSION_URL
         value: https://agriplatform-erosion.onrender.com
+      - key: VITE_STATS_URL
+        value: https://agriplatform-stats.onrender.com
       - key: VITE_GOOGLE_CLIENT_ID
         value: 112201600019-em0rkr73lbo0mrdsiegqb38n0df7fmrp.apps.googleusercontent.com
