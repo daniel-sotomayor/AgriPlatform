@@ -18,6 +18,7 @@ const SERVICES: (Omit<ServiceStatus, 'status' | 'lastChecked'> & { healthPath: s
   { name: 'Crop Health Service', url: import.meta.env.VITE_CROP_HEALTH_URL || 'http://localhost:8014', port: 8014, healthPath: '/health' },
   { name: 'Planning Service', url: import.meta.env.VITE_PLANNING_URL || 'http://localhost:8015', port: 8015, healthPath: '/health' },
   { name: 'Forecast Service', url: import.meta.env.VITE_FORECAST_URL || 'http://localhost:8013', port: 8013, healthPath: '/health' },
+  { name: 'Erosion Service', url: import.meta.env.VITE_EROSION_URL || 'http://localhost:8012', port: 8012, healthPath: '/health' },
   { name: 'Advisory Service', url: import.meta.env.VITE_ADVISORY_URL || 'http://localhost:3012', port: 3012, healthPath: '/api' },
 ];
 

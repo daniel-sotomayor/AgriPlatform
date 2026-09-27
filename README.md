@@ -182,7 +182,13 @@ cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-forecast
 .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8013
 ```
 
-**Ventana 10 - Frontend (Puerto 5173):**
+**Ventana 10 - Erosion Service (Puerto 8012):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-erosion
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8012
+```
+
+**Ventana 11 - Frontend (Puerto 5173):**
 ```bash
 cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\apps\web
 npm run dev
@@ -203,6 +209,7 @@ npm run dev
 | Crop Health API | http://localhost:8014 | NDVI/NDWI real de Sentinel-2 |
 | Planning API | http://localhost:8015 | Aptitud multi-criterio AHP (SCIP-005) |
 | Forecast API | http://localhost:8013 | SPI, GDD y escenarios CMIP6 (SCIP-003) |
+| Erosion API | http://localhost:8012 | Pérdida de suelo RUSLE (SCIP-002) |
 | API Docs (ET) | http://localhost:8011/docs | Swagger UI |
 | API Docs (Hydrology) | http://localhost:8004/docs | Swagger UI |
 
@@ -280,6 +287,7 @@ Proyecto/
 │   ├── ms-crop-health/         # NDVI/NDWI real Sentinel-2 vía Earth Search (Python, 8014)
 │   ├── ms-planning/            # Aptitud multi-criterio AHP con datos reales (Python, 8015)
 │   ├── ms-forecast/            # SPI, GDD y escenarios CMIP6 (Python, 8013)
+│   ├── ms-erosion/             # Pérdida de suelo RUSLE (Python, 8012)
 │   └── ms-advisory/            # Servicio de Asesoría (NestJS)
 ├── infra/
 │   └── init-scripts/           # Scripts de base de datos
@@ -321,6 +329,40 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-09-27 — Nuevo servicio ms-erosion (SCIP-002, rama `dev`)
+
+**Nuevo servicio Python `services/ms-erosion` (puerto 8012):** agente
+Soil Erosion & Conservation con estimación RUSLE **A = R·K·LS·C·P**
+(t/ha/año) usando solo fuentes gratuitas:
+
+- **R** (erosividad): Wischmeier (1977) `R_US = 0.0483·P_cm^1.61` con
+  conversión a SI ×17.02 (Renard & Freimund 1994) sobre la precipitación
+  anual media real del archivo Open-Meteo (2005 → último mes completo).
+- **K** (erodibilidad): nomograma W&S 1978 en forma SI de Renard et al.
+  (1997) con textura + MO de **ms-soil/SoilGrids** (respaldo: composición
+  por clase USDA).
+- **LS** (topografía): gradiente real de elevación (Open-Meteo →
+  Open-Elevation, mismo método SCIP-005) + longitud de ladera.
+- **C/P**: tablas USLE por cultivo y práctica (contorno/fajas/terrazas).
+- Clasificación Leve/Moderada/Severa/Extrema (umbrales5/12/50 t/ha/año,
+  umbral tolerable10) + recomendaciones de conservación por nivel.
+- `GET /api/v1/erosion/rusle` + `GET /health` SCIP-002.
+
+**Frontend (`ParcelDetailPage`):** tarjeta "Erosión del Suelo (RUSLE)"
+en la columna derecha: pérdida total + clasificación coloreada, grilla de
+factores R/K/LS/C/P, aviso vs. umbral tolerable,2 recomendaciones y
+badges `erosion-source`/`erosion-offline`/`erosion-loading`.
+
+**Infra y docs:** `erosionAPI` en `api.ts` (`VITE_EROSION_URL`),
+"Erosion Service" en `serviceStatus.ts`, `VITE_EROSION_URL` +
+servicio `agriplatform-erosion` en `render.yaml`, bloque `ms-erosion` en
+`docker-compose.yml`, Ventana10 en `arrancar_todo.bat`, README (URLs,
+estructura, ventanas 10/11).
+
+**Tests:** pytest ms-erosion **14/14** (fórmulas R/K/LS/C/P,
+clasificación, API mockeada, consistencia A=R·K·LS·C·P, 422/502);
+verificado local: A=4.91→0.49 t/ha/año con terrazas, K vía SoilGrids real.
 
 ### 2026-09-27 — Nuevo servicio ms-forecast (SCIP-003, rama `dev`)
 
