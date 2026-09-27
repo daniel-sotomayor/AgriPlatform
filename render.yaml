@@ -103,6 +103,22 @@ services:
       - key: CLIMATE_SERVICE_URL
         value: https://agriplatform-climate.onrender.com
 
+  # ---------- Pronóstico e índices climáticos (FastAPI, SCIP-003) ----------
+  - type: web
+    name: agriplatform-forecast
+    runtime: python
+    plan: free
+    branch: main
+    rootDir: ./services/ms-forecast
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: CLIMATE_SERVICE_URL
+        value: https://agriplatform-climate.onrender.com
+
   # ---------- Clima (FastAPI) ----------
   - type: web
     name: agriplatform-climate
@@ -198,5 +214,7 @@ services:
         value: https://agriplatform-crop-health.onrender.com
       - key: VITE_PLANNING_URL
         value: https://agriplatform-planning.onrender.com
+      - key: VITE_FORECAST_URL
+        value: https://agriplatform-forecast.onrender.com
       - key: VITE_GOOGLE_CLIENT_ID
         value: 112201600019-em0rkr73lbo0mrdsiegqb38n0df7fmrp.apps.googleusercontent.com

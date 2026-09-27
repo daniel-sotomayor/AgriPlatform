@@ -7,6 +7,8 @@ import {
   Map,
   Sprout,
   RefreshCw,
+  Gauge,
+  Thermometer,
 } from 'lucide-react';
 import {
   BarChart,
@@ -24,6 +26,26 @@ import {
 } from 'recharts';
 import { useParcelStore } from '@/stores/parcelStore';
 import { weatherAPI, DailyForecast } from '@/services/weather';
+import { forecastAPI } from '@/services/api';
+
+interface ForecastIndices {
+  spi: number | null;
+  spiLabel: string;
+  gdd: number | null;
+  deltaTmax: number | null;
+  deltaPrecipPct: number | null;
+}
+
+const SPI_COLORS: Record<string, string> = {
+  'Sequía extrema': 'text-red-700',
+  'Sequía severa': 'text-red-600',
+  'Sequía moderada': 'text-orange-600',
+  Normal: 'text-green-600',
+  Húmedo: 'text-blue-600',
+  'Muy húmedo': 'text-blue-700',
+  'Extremadamente húmedo': 'text-indigo-700',
+  'Sin datos': 'text-gray-400',
+};
 
 const CROP_COLORS: Record<string, string> = {
   maiz: '#22c55e',
@@ -79,11 +101,65 @@ export default function AnalyticsPage() {
   const { parcels, fetchParcels } = useParcelStore();
   const [forecast, setForecast] = useState<DailyForecast[]>([]);
   const [loading, setLoading] = useState(true);
+  const [indices, setIndices] = useState<ForecastIndices | null>(null);
+  const [indicesSource, setIndicesSource] = useState<'real' | 'offline' | null>(null);
 
   useEffect(() => {
     fetchParcels();
     loadWeather();
   }, [fetchParcels]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadIndices = async () => {
+      // centroides de la primera parcela (o Bogotá por defecto)
+      let lat = 4.71;
+      let lon = -74.07;
+      const p = parcels[0];
+      if (p?.geometry?.coordinates?.[0]?.length) {
+        const ring = p.geometry.coordinates[0] as number[][];
+        lon = ring.reduce((s, c) => s + c[0], 0) / ring.length;
+        lat = ring.reduce((s, c) => s + c[1], 0) / ring.length;
+      }
+      try {
+        const [spiRes, gddRes, scenRes] = await Promise.allSettled([
+          forecastAPI.getSpi(lat, lon, 1, 12),
+          forecastAPI.getGdd(lat, lon, 10),
+          forecastAPI.getScenarios(lat, lon),
+        ]);
+        if (cancelled) return;
+        const ok = [spiRes, gddRes, scenRes].filter((r) => r.status === 'fulfilled').length;
+        if (ok === 0) {
+          setIndices(null);
+          setIndicesSource('offline');
+          return;
+        }
+        const spi =
+          spiRes.status === 'fulfilled'
+            ? spiRes.value.data
+            : { current: { spi: null, label: 'Sin datos' } };
+        const gdd = gddRes.status === 'fulfilled' ? gddRes.value.data : { accumulated: null };
+        const scen =
+          scenRes.status === 'fulfilled'
+            ? scenRes.value.data
+            : { delta: { tmax_c: null, precip_pct: null } };
+        setIndices({
+          spi: spi.current?.spi ?? null,
+          spiLabel: spi.current?.label || 'Sin datos',
+          gdd: gdd.accumulated ?? null,
+          deltaTmax: scen.delta?.tmax_c ?? null,
+          deltaPrecipPct: scen.delta?.precip_pct ?? null,
+        });
+        setIndicesSource(ok === 3 ? 'real' : 'offline');
+      } catch (e) {
+        if (!cancelled) setIndicesSource('offline');
+      }
+    };
+    loadIndices();
+    return () => {
+      cancelled = true;
+    };
+  }, [parcels]);
 
   const loadWeather = async () => {
     setLoading(true);
@@ -183,6 +259,69 @@ export default function AnalyticsPage() {
           <p className="text-sm text-gray-500">Costo estimado/semana</p>
           <p className="text-2xl font-bold text-orange-600">${Math.round(estimatedCost)}</p>
           <p className="text-xs text-gray-400">USD</p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {indicesSource === 'real' && (
+          <span
+            data-testid="forecast-source"
+            className="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium"
+          >
+            Datos reales · SPI · GDD · CMIP6 (SCIP-003)
+          </span>
+        )}
+        {indicesSource === 'offline' && (
+          <span
+            data-testid="forecast-offline"
+            className="px-2 py-1 rounded-full bg-amber-100 text-amber-700 font-medium"
+          >
+            Servicio de pronóstico no disponible
+          </span>
+        )}
+        {indicesSource === null && (
+          <span
+            data-testid="forecast-loading"
+            className="px-2 py-1 rounded-full bg-gray-100 text-gray-500 font-medium"
+          >
+            Cargando índices climáticos…
+          </span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="stat-card" data-testid="forecast-spi">
+          <p className="text-sm text-gray-500 flex items-center gap-2">
+            <Gauge className="w-4 h-4" /> Sequía (SPI-1)
+          </p>
+          <p
+            className={`text-2xl font-bold ${SPI_COLORS[indices?.spiLabel || 'Sin datos'] || 'text-gray-800'}`}
+          >
+            {indices?.spi != null ? indices.spi.toFixed(2) : '—'}
+          </p>
+          <p className="text-xs text-gray-400">{indices?.spiLabel || 'Sin datos'}</p>
+        </div>
+        <div className="stat-card" data-testid="forecast-gdd">
+          <p className="text-sm text-gray-500 flex items-center gap-2">
+            <Thermometer className="w-4 h-4" /> GDD próxima semana
+          </p>
+          <p className="text-2xl font-bold text-orange-600">
+            {indices?.gdd != null ? Math.round(indices.gdd) : '—'}
+          </p>
+          <p className="text-xs text-gray-400">Grados-día acumulados (base 10 °C)</p>
+        </div>
+        <div className="stat-card" data-testid="forecast-scenario">
+          <p className="text-sm text-gray-500 flex items-center gap-2">
+            <TrendingUp className="w-4 h-4" /> Clima ≈2040
+          </p>
+          <p className="text-2xl font-bold text-red-600">
+            {indices?.deltaTmax != null ? `+${indices.deltaTmax.toFixed(1)} °C` : '—'}
+          </p>
+          <p className="text-xs text-gray-400">
+            {indices?.deltaPrecipPct != null
+              ? `Lluvia anual ${indices.deltaPrecipPct > 0 ? '+' : ''}${indices.deltaPrecipPct.toFixed(1)}% (CMIP6)`
+              : 'Proyección CMIP6 vs 2015-2024'}
+          </p>
         </div>
       </div>
 
