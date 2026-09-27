@@ -338,6 +338,22 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-27 — Analytics: clima 7 días por parcela (fix, rama `dev`)
+
+**Bug:** "Clima 7 días" en AnalyticsPage consultaba coordenadas fijas de
+Bogotá (4.71, −74.07) ignorando las parcelas del usuario.
+
+**Fix:** usa el helper compartido `resolveLocation` (parcela con
+geometría → geolocalización del navegador → Bogotá) igual que Dashboard
+y WeatherPage; el bloque de índices (SPI/GDD/2040) reutiliza
+`getLocationFromParcels` para el mismo criterio. La tarjeta ahora muestra
+la ubicación (`data-testid="weather-location"`, p. ej. "Parcela
+SinWebGL"); la recarga espera a que `fetchParcels` resuelva antes del
+fetch del clima.
+
+**Tests:** check navegador `check-weather-loc.mjs` 4/4 (ubicación = nombre
+de parcela, no Bogotá), tsc 0, E2E 92/92.
+
 ### 2026-09-27 — Nuevo servicio ms-stats (DINT-005, rama `dev`)
 
 **Nuevo servicio Python `services/ms-stats` (puerto 8005):** agente
