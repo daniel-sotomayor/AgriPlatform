@@ -170,7 +170,13 @@ cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-crop-health
 .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8014
 ```
 
-**Ventana 8 - Frontend (Puerto 5173):**
+**Ventana 8 - Planning Service (Puerto 8015):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-planning
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8015
+```
+
+**Ventana 9 - Frontend (Puerto 5173):**
 ```bash
 cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\apps\web
 npm run dev
@@ -183,9 +189,13 @@ npm run dev
 | Frontend | http://localhost:5173 | Aplicación web principal (responsive: móvil y desktop) |
 | API Gateway | http://localhost:3000 | API principal (auth, parcels) |
 | Advisory | http://localhost:3012 | Motor de recomendaciones |
+| Knowledge | http://localhost:3014 | Base de conocimiento (artículos) |
 | Climate API | http://localhost:8001 | Datos climáticos |
 | ET API | http://localhost:8011 | Evapotranspiración FAO-56 |
 | Hydrology API | http://localhost:8004 | Datos de ríos USGS |
+| Soil API | http://localhost:8003 | Suelo: textura, humedad, balance |
+| Crop Health API | http://localhost:8014 | NDVI/NDWI real de Sentinel-2 |
+| Planning API | http://localhost:8015 | Aptitud multi-criterio AHP (SCIP-005) |
 | API Docs (ET) | http://localhost:8011/docs | Swagger UI |
 | API Docs (Hydrology) | http://localhost:8004/docs | Swagger UI |
 
@@ -261,6 +271,7 @@ Proyecto/
 │   ├── ms-soil/                # Suelo: pedotransfer USDA + SoilGrids + Open-Meteo (Python, 8003)
 │   ├── ms-knowledge/           # Base de conocimiento: artículos y guías (NestJS, 3014)
 │   ├── ms-crop-health/         # NDVI/NDWI real Sentinel-2 vía Earth Search (Python, 8014)
+│   ├── ms-planning/            # Aptitud multi-criterio AHP con datos reales (Python, 8015)
 │   └── ms-advisory/            # Servicio de Asesoría (NestJS)
 ├── infra/
 │   └── init-scripts/           # Scripts de base de datos
@@ -302,6 +313,40 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-09-27 — Nuevo servicio ms-planning (SCIP-005, rama `dev`)
+
+**Nuevo servicio Python `services/ms-planning` (puerto 8015):**
+- `POST /api/v1/planning/rank` — aptitud multi-criterio (agua, suelo, clima,
+  pendiente, mercado) de hasta 50 parcelas con **datos reales**:
+  - suelo → `ms-soil` (SoilGrids); si no responde → pedotransfer por textura declarada;
+  - clima → `ms-climate` (Open-Meteo); fallback neutro 70;
+  - pendiente → **API de elevación gratuita de Open-Meteo** (gradiente entre
+    centro y vecinos N/S/E/O, 5 puntos en una llamada); fallback neutro 70;
+  - agua → método de riego de la parcela + lluvia actual;
+  - mercado → índice heurístico por cultivo (tabla documentada).
+  Respuesta en el mismo `shape` que espera la interfaz (score, suitability,
+  crops, recommendation) y `meta.sources` con el conteo de fuentes reales.
+- `POST /api/v1/planning/ahp` — pesos AHP por media geométrica + consistencia
+  (lambda_max, CI, CR; consistente si CR < 0.10); valida matriz cuadrada 2-10
+  con valores > 0 (422).
+- `GET /health` (agente `SCIP-005`). Caché 10 min por punto (soil/clima/pendiente).
+- Pytest **22/22** (AHP clásico de Saaty, errores de validación, scoring,
+  rank con fuentes reales y fallbacks, normalización de pesos).
+- Infra: `Dockerfile` (8015), bloque `ms-planning` en `docker-compose.yml`
+  (con `SOIL_SERVICE_URL`/`CLIMATE_SERVICE_URL` internas), servicio
+  `agriplatform-planning` en `render.yaml`, `arrancar_todo.bat`.
+
+**Frontend:**
+- `planningAPI` en `services/api.ts` (`VITE_PLANNING_URL`, timeout 60 s) +
+  entrada "Planning Service" en `serviceStatus.ts`.
+- `TerritorialPlanningPage`: las 5 zonas falsas ahora son **tus parcelas
+  reales** evaluadas por el servicio (centroide del polígono → rank);
+  badge `planning-source` "Datos reales · suelo · clima · pendiente" o
+  `planning-offline` (fallback local), `planning-loading` y
+  `planning-empty` (sin parcelas). Los sliders recalculan puntuación,
+  aptitud y recomendación localmente con los criterios del servidor.
+  (Fix: effect compatible con StrictMode de React 18 — sin `loadedRef`.)
 
 ### 2026-09-27 — Corrección de bugs críticos en ms-climate y ms-soil (rama `dev`)
 

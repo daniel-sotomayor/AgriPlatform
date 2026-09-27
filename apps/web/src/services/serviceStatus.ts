@@ -16,6 +16,7 @@ const SERVICES: (Omit<ServiceStatus, 'status' | 'lastChecked'> & { healthPath: s
   { name: 'Soil Service', url: import.meta.env.VITE_SOIL_URL || 'http://localhost:8003', port: 8003, healthPath: '/health' },
   { name: 'Knowledge Service', url: import.meta.env.VITE_KNOWLEDGE_URL || 'http://localhost:3014', port: 3014, healthPath: '/health' },
   { name: 'Crop Health Service', url: import.meta.env.VITE_CROP_HEALTH_URL || 'http://localhost:8014', port: 8014, healthPath: '/health' },
+  { name: 'Planning Service', url: import.meta.env.VITE_PLANNING_URL || 'http://localhost:8015', port: 8015, healthPath: '/health' },
   { name: 'Advisory Service', url: import.meta.env.VITE_ADVISORY_URL || 'http://localhost:3012', port: 3012, healthPath: '/api' },
 ];
 

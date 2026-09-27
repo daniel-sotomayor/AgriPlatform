@@ -237,6 +237,19 @@ services:
     networks:
       - agri-network
 
+  ms-planning:
+    build:
+      context: ./services/ms-planning
+      dockerfile: Dockerfile
+    container_name: agri-ms-planning
+    ports:
+      - "8015:8015"
+    environment:
+      - SOIL_SERVICE_URL=http://ms-soil:8003
+      - CLIMATE_SERVICE_URL=http://ms-climate:8001
+    networks:
+      - agri-network
+
   # =============================================
   # MONITORING
   # =============================================
