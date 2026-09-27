@@ -18,6 +18,11 @@ open_meteo = OpenMeteoService()
 cache = CacheService()
 
 
+def _to_dict(data):
+    """Los servicios devuelven dicts planos (open_meteo) o modelos pydantic (nasa_power)."""
+    return data.dict() if hasattr(data, "dict") else data
+
+
 @router.get("/current", response_model=WeatherResponse)
 async def get_current_weather(
     lat: float = Query(..., ge=-90, le=90, description="Latitude"),
@@ -30,8 +35,8 @@ async def get_current_weather(
 
     try:
         data = await open_meteo.get_current_weather(lat, lon)
-        await cache.set(cache_key, data.dict(), ttl_seconds=3600)
-        return WeatherResponse(**data.dict(), cached=False)
+        await cache.set(cache_key, _to_dict(data), ttl_seconds=3600)
+        return WeatherResponse(**_to_dict(data), cached=False)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching weather data: {str(e)}")
 
@@ -49,8 +54,8 @@ async def get_forecast(
 
     try:
         data = await open_meteo.get_forecast(lat, lon, days)
-        await cache.set(cache_key, data.dict(), ttl_seconds=1800)
-        return ForecastResponse(**data.dict(), cached=False)
+        await cache.set(cache_key, _to_dict(data), ttl_seconds=1800)
+        return ForecastResponse(**_to_dict(data), cached=False)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching forecast: {str(e)}")
 
@@ -69,8 +74,8 @@ async def get_historical(
 
     try:
         data = await nasa_power.get_historical_data(lat, lon, start_date, end_date)
-        await cache.set(cache_key, data.dict(), ttl_seconds=86400)
-        return HistoricalResponse(**data.dict(), cached=False)
+        await cache.set(cache_key, _to_dict(data), ttl_seconds=86400)
+        return HistoricalResponse(**_to_dict(data), cached=False)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching historical data: {str(e)}")
 
@@ -88,6 +93,12 @@ async def get_et0(
 
     try:
         weather_data = await nasa_power.get_daily_data(lat, lon, date)
+        requeridos = ("temperature_2m", "humidity_2m", "solar_radiation", "wind_speed_2m")
+        if any(weather_data.get(k) is None for k in requeridos):
+            raise HTTPException(
+                status_code=502,
+                detail=f"NASA POWER sin datos aún para {date} (retraso habitual de 1-2 días)",
+            )
         et0 = calculate_et0_penman_monteith(weather_data)
         await cache.set(cache_key, {"et0_mm": et0}, ttl_seconds=86400)
         return {"et0_mm": et0, "date": str(date), "cached": False}

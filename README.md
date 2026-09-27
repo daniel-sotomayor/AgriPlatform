@@ -303,6 +303,26 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-27 — Corrección de bugs críticos en ms-climate y ms-soil (rama `dev`)
+
+**ms-climate (DINT-001, 8001):**
+- **Roto desde fuera**: Open-Meteo ya no acepta `radiation` en `current` (400);
+  se usa `shortwave_radiation` (actual y lectura del valor).
+- `/weather/current` y `/weather/forecast` fallaban con `'dict' object has no
+  attribute 'dict'` (el router llamaba `.dict()` a dicts planos): helper `_to_dict`.
+- `/weather/historical` no cumplía `HistoricalResponse` (faltaba `latitude`/
+  `longitude`) y NASA POWER devuelve `-999` en días sin dato: se sanitiza y
+  se omiten días sin datos.
+- `/weather/et0` devolvía `127733 mm` (Rn = -999 pasaba sin filtrar): ahora
+  valida los campos requeridos y responde 502 con mensaje claro cuando NASA
+  POWER aún no publica el día (retraso 1-2 días); et0 real con dato = 8.04 mm.
+
+**ms-soil (DINT-003, 8003):**
+- Unidades de materia orgánica: SoilGrids entrega SOC en g/kg (`target_units`),
+  se etiquetaba como % — **23.2 → 2.32 %** (afectaba a la UI de suelo).
+
+Verificado: pytest ms-climate 2/2, ms-soil 5/5; los 4 endpoints de clima 200.
+
 ### 2026-09-26 — Nuevo servicio ms-crop-health (DINT-007, rama `dev`)
 
 **Nuevo servicio Python `services/ms-crop-health` (puerto 8014):**

@@ -131,12 +131,15 @@ class SoilGridsClient:
         top = out["layers"]["0-5cm"]
         if not all(k in top for k in ("clay", "sand", "silt")):
             return None
+        soc = top.get("soc", {}).get("value")
+        # SoilGrids entrega SOC en g/kg (target_units); convertir a %
+        soc_pct = round(soc / 10, 2) if soc is not None else None
         return {
             "sand_pct": top["sand"]["value"],
             "silt_pct": top["silt"]["value"],
             "clay_pct": top["clay"]["value"],
             "ph": top.get("phh2o", {}).get("value"),
-            "organic_carbon_pct": top.get("soc", {}).get("value"),
+            "organic_carbon_pct": soc_pct,
             "ph_5_15cm": (out["layers"].get("5-15cm", {}) or {}).get("phh2o", {}).get("value"),
             "source": "soilgrids",
         }
