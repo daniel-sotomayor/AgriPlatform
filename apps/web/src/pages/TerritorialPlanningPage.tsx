@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   MapPin,
   Layers,
@@ -27,6 +27,9 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
+import { planningAPI } from '@/services/api';
+import { useParcelStore } from '@/stores/parcelStore';
+import { Parcel } from '@/types';
 
 interface CriteriaWeights {
   water: number;
@@ -138,10 +141,107 @@ const radarData = (zone: ZoneResult) => [
   { criterion: 'Mercado', value: zone.criteria.market },
 ];
 
+const SUITABILITY_COLOR: Record<ZoneResult['suitability'], string> = {
+  Excelente: '#22c55e',
+  Buena: '#84cc16',
+  Moderada: '#eab308',
+  Limitada: '#f97316',
+  'No apta': '#ef4444',
+};
+
+const SUITABILITY_RECOMMENDATION: Record<ZoneResult['suitability'], string> = {
+  Excelente: 'Zona de alta productividad. Priorizar inversión en infraestructura de riego.',
+  Buena: 'Buena aptitud con mejoras menores. Considerar riego suplementario.',
+  Moderada: 'Aptitud limitada. Requiere manejo especial de suelos y agua.',
+  Limitada: 'Restricciones significativas. Evaluar cultivos tolerantes a estrés.',
+  'No apta': 'No apta para agricultura intensiva. Considerar reforestación o pastoreo.',
+};
+
+/** Re-calcula puntuación/aptitud/recomendación con los pesos actuales (criterios intactos). */
+function recalcZone(z: ZoneResult, w: CriteriaWeights): ZoneResult {
+  const c = z.criteria;
+  const raw =
+    (c.water * w.water + c.soil * w.soil + c.climate * w.climate + c.slope * w.slope + c.market * w.market) / 100;
+  const score = Math.round(raw * 10) / 10;
+  const suitability = getSuitability(score);
+  return {
+    ...z,
+    score,
+    suitability,
+    color: SUITABILITY_COLOR[suitability],
+    recommendation: SUITABILITY_RECOMMENDATION[suitability],
+  };
+}
+
+/** Centroide del polígono de la parcela (lon, lat en GeoJSON). */
+function parcelCentroid(p: Parcel): { lat: number; lon: number } {
+  const ring = p.geometry?.coordinates?.[0] || [];
+  let lon = 0;
+  let lat = 0;
+  for (const [lo, la] of ring) {
+    lon += lo;
+    lat += la;
+  }
+  const n = ring.length || 1;
+  return { lat: lat / n, lon: lon / n };
+}
+
+function parcelInput(p: Parcel) {
+  const c = parcelCentroid(p);
+  return {
+    id: p.id,
+    name: p.name,
+    lat: c.lat,
+    lon: c.lon,
+    soil_type: p.soil_type,
+    crop_id: p.crop_id,
+    irrigation_method: p.irrigation_method,
+  };
+}
+
 export default function TerritorialPlanningPage() {
   const [weights, setWeights] = useState<CriteriaWeights>(DEFAULT_WEIGHTS);
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
-  const [zones, setZones] = useState<ZoneResult[]>(() => generateZones(DEFAULT_WEIGHTS));
+  const [zones, setZones] = useState<ZoneResult[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const fetchParcels = useParcelStore((s) => s.fetchParcels);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (useParcelStore.getState().parcels.length === 0) {
+        await fetchParcels();
+      }
+      if (cancelled) return;
+      const parcels = useParcelStore.getState().parcels;
+      if (parcels.length === 0) {
+        setZones([]);
+        setLoading(false);
+        return;
+      }
+      try {
+        const resp = await planningAPI.rank(
+          DEFAULT_WEIGHTS as unknown as Record<string, number>,
+          parcels.map(parcelInput),
+        );
+        if (!cancelled) {
+          setZones(resp.data.data as ZoneResult[]);
+          setOffline(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setZones(generateZones(DEFAULT_WEIGHTS));
+          setOffline(true);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchParcels]);
 
   const updateWeight = (key: keyof CriteriaWeights, value: number) => {
     const newWeights = { ...weights, [key]: value };
@@ -149,9 +249,9 @@ export default function TerritorialPlanningPage() {
     if (total > 0) {
       const normalized = Object.fromEntries(
         Object.entries(newWeights).map(([k, v]) => [k, Math.round((v / total) * 100)])
-      );
-      setWeights(normalized as unknown as CriteriaWeights);
-      setZones(generateZones(normalized as unknown as CriteriaWeights));
+      ) as unknown as CriteriaWeights;
+      setWeights(normalized);
+      setZones((zs) => zs.map((z) => recalcZone(z, normalized)));
     } else {
       setWeights(newWeights);
     }
@@ -159,7 +259,7 @@ export default function TerritorialPlanningPage() {
 
   const resetWeights = () => {
     setWeights(DEFAULT_WEIGHTS);
-    setZones(generateZones(DEFAULT_WEIGHTS));
+    setZones((zs) => zs.map((z) => recalcZone(z, DEFAULT_WEIGHTS)));
   };
 
   const zone = zones.find((z) => z.id === selectedZone);
@@ -172,7 +272,19 @@ export default function TerritorialPlanningPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Planificación Territorial</h1>
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-2xl font-bold text-gray-900">Planificación Territorial</h1>
+            {!loading && offline && (
+              <span className="badge-success text-xs" data-testid="planning-offline">
+                Zonificación de demostración (servicio no disponible)
+              </span>
+            )}
+            {!loading && !offline && zones.length > 0 && (
+              <span className="badge-success text-xs" data-testid="planning-source">
+                Datos reales · suelo · clima · pendiente
+              </span>
+            )}
+          </div>
           <p className="text-gray-600">Análisis multi-criterio para zonificación agrícola (SCIP-005)</p>
         </div>
         <button onClick={resetWeights} className="btn-secondary">
@@ -260,6 +372,16 @@ export default function TerritorialPlanningPage() {
               Zonas de Aptitud Agrícola
             </h2>
             <div className="space-y-3">
+              {loading && (
+                <p className="text-sm text-gray-500 animate-pulse" data-testid="planning-loading">
+                  Evaluando aptitud de tus parcelas con datos reales...
+                </p>
+              )}
+              {!loading && zones.length === 0 && (
+                <p className="text-sm text-gray-500" data-testid="planning-empty">
+                  Aún no tienes parcelas. Crea una parcela para ver su aptitud multi-criterio.
+                </p>
+              )}
               {zones.map((z) => {
                 const level = SUITABILITY_LEVELS[z.suitability];
                 return (

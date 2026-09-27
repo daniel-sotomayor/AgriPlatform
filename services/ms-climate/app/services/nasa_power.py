@@ -7,6 +7,15 @@ logger = logging.getLogger(__name__)
 
 NASA_POWER_BASE_URL = "https://power.larc.nasa.gov/api/temporal/daily/point"
 
+_NO_DATA = -999.0
+
+
+def _clean(value):
+    """NASA POWER marca días sin dato con -999; devolver None en ese caso."""
+    if value is None or value == _NO_DATA:
+        return None
+    return value
+
 
 class NASAPowerService:
     def __init__(self):
@@ -37,11 +46,11 @@ class NASAPowerService:
             date_key = target_date.strftime("%Y%m%d")
 
             return {
-                "temperature_2m": properties.get("T2M", {}).get(date_key, 25.0),
-                "humidity_2m": properties.get("RH2M", {}).get(date_key, 60.0),
-                "solar_radiation": properties.get("ALLSKY_SFC_SW_DWN", {}).get(date_key, 15.0),
-                "wind_speed_2m": properties.get("WS2M", {}).get(date_key, 2.0),
-                "precipitation_mm": properties.get("PRECTOTCORR", {}).get(date_key, 0.0),
+                "temperature_2m": _clean(properties.get("T2M", {}).get(date_key)),
+                "humidity_2m": _clean(properties.get("RH2M", {}).get(date_key)),
+                "solar_radiation": _clean(properties.get("ALLSKY_SFC_SW_DWN", {}).get(date_key)),
+                "wind_speed_2m": _clean(properties.get("WS2M", {}).get(date_key)),
+                "precipitation_mm": _clean(properties.get("PRECTOTCORR", {}).get(date_key)),
             }
         except httpx.HTTPError as e:
             logger.error(f"NASA POWER API error: {e}")
@@ -70,16 +79,19 @@ class NASAPowerService:
 
             result = []
             for d in dates:
+                temp = _clean(properties.get("T2M", {}).get(d))
+                if temp is None:
+                    continue  # día sin datos (retraso de NASA POWER)
                 result.append({
                     "date": f"{d[:4]}-{d[4:6]}-{d[6:8]}",
-                    "temperature_2m": properties.get("T2M", {}).get(d, 0),
-                    "humidity_2m": properties.get("RH2M", {}).get(d, 0),
-                    "solar_radiation_wm2": properties.get("ALLSKY_SFC_SW_DWN", {}).get(d, 0),
-                    "wind_speed_2m": properties.get("WS2M", {}).get(d, 0),
-                    "precipitation_mm": properties.get("PRECTOTCORR", {}).get(d, 0),
+                    "temperature_2m": temp,
+                    "humidity_2m": _clean(properties.get("RH2M", {}).get(d)) or 0,
+                    "solar_radiation_wm2": _clean(properties.get("ALLSKY_SFC_SW_DWN", {}).get(d)) or 0,
+                    "wind_speed_2m": _clean(properties.get("WS2M", {}).get(d)) or 0,
+                    "precipitation_mm": _clean(properties.get("PRECTOTCORR", {}).get(d)) or 0,
                 })
 
-            return {"data": result}
+            return {"latitude": lat, "longitude": lon, "data": result}
         except httpx.HTTPError as e:
             logger.error(f"NASA POWER API error: {e}")
             raise

@@ -1,0 +1,48 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.routers import health, planning
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("[SCIP-005] Territorial Planning Agent starting up...")
+    yield
+    logger.info("[SCIP-005] Service shutting down...")
+
+app = FastAPI(
+    title="Territorial Planning Agent",
+    description=(
+        "SCIP-005 - Multi-criteria suitability analysis (AHP) for parcels using "
+        "real soil (ms-soil), climate (ms-climate) and terrain slope (Open-Meteo elevation)"
+    ),
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(health.router, tags=["health"])
+app.include_router(planning.router, prefix="/api/v1/planning", tags=["planning"])
+
+
+@app.get("/")
+async def root():
+    return {
+        "agent_id": "SCIP-005",
+        "name": "Territorial Planning Agent",
+        "status": "active",
+        "version": "1.0.0",
+    }

@@ -63,6 +63,7 @@ const advisoryService = axios.create({ baseURL: import.meta.env.VITE_ADVISORY_UR
 const soilService = axios.create({ baseURL: import.meta.env.VITE_SOIL_URL || 'http://localhost:8003' });
 const knowledgeService = axios.create({ baseURL: import.meta.env.VITE_KNOWLEDGE_URL || 'http://localhost:3014' });
 const cropHealthService = axios.create({ baseURL: import.meta.env.VITE_CROP_HEALTH_URL || 'http://localhost:8014' });
+const planningService = axios.create({ baseURL: import.meta.env.VITE_PLANNING_URL || 'http://localhost:8015' });
 
 // Climate API
 export const climateAPI = {
@@ -133,6 +134,18 @@ export const cropHealthAPI = {
       params: { bbox, days: opts?.days, max_scenes: opts?.maxScenes, max_cloud: opts?.maxCloud },
       timeout: 180000,
     }),
+};
+
+// Planning API (SCIP-005): aptitud multi-criterio de parcelas (suelo+clima+pendiente reales)
+export const planningAPI = {
+  rank: (weights: Record<string, number>, parcels: unknown[]) =>
+    planningService.post(
+      '/api/v1/planning/rank',
+      { weights, parcels },
+      { timeout: 60000 },
+    ),
+  ahp: (matrix: number[][]) =>
+    planningService.post('/api/v1/planning/ahp', { matrix }),
 };
 
 // Advisory API

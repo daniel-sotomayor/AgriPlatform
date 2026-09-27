@@ -19,7 +19,7 @@ class OpenMeteoService:
         params = {
             "latitude": lat,
             "longitude": lon,
-            "current": "temperature_2m,relative_humidity_2m,precipitation,radiation,wind_speed_10m,wind_direction_10m,soil_temperature_6cm",
+            "current": "temperature_2m,relative_humidity_2m,precipitation,shortwave_radiation,wind_speed_10m,wind_direction_10m,soil_temperature_6cm",
             "timezone": "auto",
         }
 
@@ -37,7 +37,7 @@ class OpenMeteoService:
                     "temperature_2m": current.get("temperature_2m", 0),
                     "humidity_2m": current.get("relative_humidity_2m", 0),
                     "precipitation_mm": current.get("precipitation", 0),
-                    "solar_radiation": current.get("radiation", 0) / 0.0864,
+                    "solar_radiation": current.get("shortwave_radiation", 0) / 0.0864,
                     "wind_speed_2m": current.get("wind_speed_10m", 0) / 3.6,
                     "wind_direction": current.get("wind_direction_10m", 0),
                     "soil_temperature_6cm": current.get("soil_temperature_6cm", None),
