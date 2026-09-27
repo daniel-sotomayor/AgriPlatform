@@ -1,11 +1,24 @@
-import httpx
+import asyncio
 import logging
-from typing import Dict, Any, List
+from datetime import date, timedelta
+from typing import Any, Dict, List
+
+import httpx
+
+from app.services.fallbacks import (
+    METNO_URL,
+    METNO_USER_AGENT,
+    nasa_current_from_daily,
+    parse_metno_forecast,
+)
+from app.services.nasa_power import NASAPowerService
 
 logger = logging.getLogger(__name__)
 
 OPEN_METEO_BASE_URL = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_HISTORICAL_URL = "https://archive-api.open-meteo.com/v1/archive"
+
+_nasa = NASAPowerService()
 
 
 class OpenMeteoService:
@@ -14,6 +27,29 @@ class OpenMeteoService:
 
     async def close(self):
         await self.client.aclose()
+
+    async def _get_with_retry(self, url: str, params: Dict[str, Any]) -> httpx.Response:
+        """GET con reintentos ante 429/5xx (Open-Meteo limita IPs compartidas)."""
+        delay = 1.5
+        last: httpx.Response | None = None
+        for attempt in range(3):
+            response = await self.client.get(url, params=params)
+            last = response
+            if response.status_code == 429 or response.status_code >= 500:
+                if attempt < 2:
+                    retry_after = response.headers.get("retry-after")
+                    try:
+                        wait = min(float(retry_after), 10.0) if retry_after else delay
+                    except ValueError:
+                        wait = delay
+                    logger.warning(f"Open-Meteo HTTP {response.status_code}, reintento en {wait}s")
+                    await asyncio.sleep(wait)
+                    delay *= 2
+                    continue
+            response.raise_for_status()
+            return response
+        last.raise_for_status()  # pragma: no cover
+        return last  # pragma: no cover
 
     async def get_current_weather(self, lat: float, lon: float) -> Dict[str, Any]:
         params = {
@@ -24,8 +60,7 @@ class OpenMeteoService:
         }
 
         try:
-            response = await self.client.get(OPEN_METEO_BASE_URL, params=params)
-            response.raise_for_status()
+            response = await self._get_with_retry(OPEN_METEO_BASE_URL, params)
             data = response.json()
 
             current = data.get("current", {})
@@ -45,7 +80,13 @@ class OpenMeteoService:
                 "source": "open-meteo",
             }
         except httpx.HTTPError as e:
-            logger.error(f"Open-Meteo API error: {e}")
+            logger.warning(f"Open-Meteo no disponible ({e}); fallback NASA POWER")
+            today = date.today()
+            for offset in (0, 1, 2, 3):  # NASA POWER puede atrasarse hasta ~3 días
+                day = today - timedelta(days=offset)
+                daily = await _nasa.get_daily_data(lat, lon, day)
+                if daily.get("temperature_2m") is not None:
+                    return nasa_current_from_daily(lat, lon, daily, str(day))
             raise
 
     async def get_forecast(self, lat: float, lon: float, days: int) -> Dict[str, Any]:
@@ -58,8 +99,7 @@ class OpenMeteoService:
         }
 
         try:
-            response = await self.client.get(OPEN_METEO_BASE_URL, params=params)
-            response.raise_for_status()
+            response = await self._get_with_retry(OPEN_METEO_BASE_URL, params)
             data = response.json()
 
             daily = data.get("daily", {})
@@ -84,8 +124,23 @@ class OpenMeteoService:
                 "source": "open-meteo",
             }
         except httpx.HTTPError as e:
-            logger.error(f"Open-Meteo forecast error: {e}")
-            raise
+            logger.warning(f"Open-Meteo pronóstico no disponible ({e}); fallback met.no")
+            resp = await self.client.get(
+                METNO_URL,
+                params={"lat": lat, "lon": lon},
+                headers={"User-Agent": METNO_USER_AGENT},
+            )
+            resp.raise_for_status()
+            timeseries = resp.json().get("properties", {}).get("timeseries", [])
+            forecasts = parse_metno_forecast(timeseries, days)
+            if not forecasts:
+                raise
+            return {
+                "latitude": lat,
+                "longitude": lon,
+                "forecasts": forecasts,
+                "source": "met.no",
+            }
 
     async def get_historical(self, lat: float, lon: float, start_date: str, end_date: str) -> Dict[str, Any]:
         params = {

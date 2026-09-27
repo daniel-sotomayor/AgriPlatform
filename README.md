@@ -314,6 +314,25 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-27 — Resiliencia climática: respaldos si Open-Meteo responde 429 (rama `dev`)
+
+**Problema**: en Render (IP compartida) Open-Meteo devuelve **429 persistente**
+→ clima actual y pronóstico caían a 502 en producción.
+
+**ms-climate (DINT-001):**
+- `_get_with_retry`: hasta 3 intentos ante 429/5xx con backoff (1.5s → 3s,
+  respeta `Retry-After` hasta 10 s).
+- **Fallback actual** → NASA POWER (dato diario con retraso de ~1-3 días,
+  busca hoy, ayer, -2 y -3; `source: nasa_power (fecha)`).
+- **Fallback pronóstico** → **met.no Locationforecast 2.0** (serie horaria
+  ~90 h agregada a días calendario locales UTC-5; prob. de lluvia = fracción
+  de horas mojadas; `source: met.no`).
+- Nuevos parsers puros en `app/services/fallbacks.py` con pytest 7/7
+  (mapeo NASA→current con conversión MJ→W/m², agregación met.no por día
+  local, descarte de días casi vacíos).
+- Verificado end-to-end con monkeypatch 429: actual→`nasa_power (2026-09-24)`,
+  pronóstico→`met.no` (3 días reales).
+
 ### 2026-09-27 — Nuevo servicio ms-planning (SCIP-005, rama `dev`)
 
 **Nuevo servicio Python `services/ms-planning` (puerto 8015):**

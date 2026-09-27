@@ -48,7 +48,7 @@ async def fetch_soil(lat: float, lon: float, soil_type: Optional[str]) -> Tuple[
     if hit is not None:
         return hit
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.get(
                 f"{SOIL_SERVICE_URL}/api/v1/soil/properties",
                 params={"lat": lat, "lon": lon, "soil_type": soil_type or "loam"},
@@ -69,7 +69,7 @@ async def fetch_climate(lat: float, lon: float) -> Tuple[Optional[dict], str]:
     if hit is not None:
         return hit
     try:
-        async with httpx.AsyncClient(timeout=6.0) as client:
+        async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.get(
                 f"{CLIMATE_SERVICE_URL}/api/v1/weather/current",
                 params={"lat": lat, "lon": lon},
@@ -96,7 +96,7 @@ async def fetch_slope(lat: float, lon: float) -> Tuple[Optional[float], str]:
     try:
         lats = f"{lat},{lat + _OFFSET},{lat - _OFFSET},{lat},{lat}"
         lons = f"{lon},{lon},{lon},{lon + _OFFSET},{lon - _OFFSET}"
-        async with httpx.AsyncClient(timeout=6.0) as client:
+        async with httpx.AsyncClient(timeout=12.0) as client:
             resp = await client.get(ELEVATION_URL, params={"latitude": lats, "longitude": lons})
             resp.raise_for_status()
             elev = resp.json().get("elevation") or []
