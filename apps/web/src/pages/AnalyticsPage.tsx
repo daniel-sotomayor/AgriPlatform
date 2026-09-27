@@ -27,6 +27,7 @@ import {
 import { useParcelStore } from '@/stores/parcelStore';
 import { weatherAPI, DailyForecast } from '@/services/weather';
 import { forecastAPI, statsAPI } from '@/services/api';
+import { resolveLocation, getLocationFromParcels } from '@/lib/parcelLocation';
 
 interface ForecastIndices {
   spi: number | null;
@@ -110,6 +111,7 @@ export default function AnalyticsPage() {
   const { parcels, fetchParcels } = useParcelStore();
   const [forecast, setForecast] = useState<DailyForecast[]>([]);
   const [loading, setLoading] = useState(true);
+  const [locationLabel, setLocationLabel] = useState('');
   const [indices, setIndices] = useState<ForecastIndices | null>(null);
   const [indicesSource, setIndicesSource] = useState<'real' | 'offline' | null>(null);
   const [yields, setYields] = useState<YieldCountry[] | null>(null);
@@ -135,21 +137,19 @@ export default function AnalyticsPage() {
   }, []);
 
   useEffect(() => {
-    fetchParcels();
-    loadWeather();
+    fetchParcels().then(() => loadWeather());
   }, [fetchParcels]);
 
   useEffect(() => {
     let cancelled = false;
     const loadIndices = async () => {
-      // centroides de la primera parcela (o Bogotá por defecto)
+      // parcela con geometría → geolocalización del navegador → Bogotá
+      const fromParcel = getLocationFromParcels(parcels);
       let lat = 4.71;
       let lon = -74.07;
-      const p = parcels[0];
-      if (p?.geometry?.coordinates?.[0]?.length) {
-        const ring = p.geometry.coordinates[0] as number[][];
-        lon = ring.reduce((s, c) => s + c[0], 0) / ring.length;
-        lat = ring.reduce((s, c) => s + c[1], 0) / ring.length;
+      if (fromParcel) {
+        lat = fromParcel.lat;
+        lon = fromParcel.lon;
       }
       try {
         const [spiRes, gddRes, scenRes] = await Promise.allSettled([
@@ -194,8 +194,12 @@ export default function AnalyticsPage() {
   const loadWeather = async () => {
     setLoading(true);
     try {
-      const fc = await weatherAPI.getForecast(4.71, -74.07, 7);
+      const { lat, lon, label } = await resolveLocation(
+        useParcelStore.getState().parcels
+      );
+      const fc = await weatherAPI.getForecast(lat, lon, 7);
       setForecast(fc);
+      setLocationLabel(label === 'Bogotá (default)' ? 'Bogotá, Colombia' : label);
     } catch (e) {
       console.error(e);
     } finally {
@@ -426,6 +430,14 @@ export default function AnalyticsPage() {
           <h3 className="font-semibold mb-4 flex items-center gap-2">
             <Droplets className="w-5 h-5 text-blue-500" />
             Clima 7 días
+            {locationLabel && (
+              <span
+                data-testid="weather-location"
+                className="ml-auto text-xs font-normal text-gray-500"
+              >
+                {locationLabel}
+              </span>
+            )}
           </h3>
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
