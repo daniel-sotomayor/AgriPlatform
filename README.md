@@ -338,6 +338,42 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Modo oscuro completo (claro / oscuro / sistema) (`dev` → `main`)
+
+- **Decisión de producto**: tema en **3 estados** — Claro, Oscuro y
+  **Sistema** (default, sigue `prefers-color-scheme`), con toggle rápido en
+  el Header (icono ☀/🌙/💻, ciclo claro→oscuro→sistema) y tarjeta
+  **"Apariencia"** en Configuración. Persistencia en `localStorage ('theme')`.
+- **Sin flash blanco**: script inline en `index.html` aplica la clase `dark`
+  en `<html>` **antes de pintar**; `themeStore.applyTheme` sincroniza al
+  arrancar y reacciona en vivo a cambios del SO.
+- **Infraestructura**: `darkMode: 'class'` en Tailwind; nuevo
+  `stores/themeStore.ts` (zustand); `<meta theme-color>` dinámico
+  (#10b981 claro / #0f172a oscuro).
+- **CSS global** (`styles/index.css`): variantes `dark:` en `.card`,
+  `.stat-card`, `.input-field`, `.label`, `.btn-*`, `.sidebar-link*`,
+  badges, `body` y scrolls; **Leaflet** (fondo del mapa y popups) y
+  **Recharts** (rejilla, ejes, texto y tooltip vía CSS) legibles en oscuro.
+- **Migración de las 30 páginas/componentes .tsx** (~**692 variantes `dark:`
+  añadidas** en 2 pasadas semi-automáticas): pase 1 grises básicos
+  (`bg-white`→`dark:bg-gray-800`, `bg-gray-50`→`dark:bg-gray-900`,
+  `text-gray-900/600/500`→`dark:text-gray-100/400`, bordes y `hover:*`);
+  pase 2 tonos `-50/-100/-700/-800` de las 9 paletas (primary, water,
+  green, blue, yellow, red, orange, purple, cyan) → `dark:bg-*-900/30|40`,
+  `dark:text-*-300|200`, `dark:border-*-800`. Gradientes claros de
+  Login/Register/Dashboard/Riego con `dark:from/to-gray-900·950`. El botón
+  "Continuar con Google" queda blanco a propósito (guía de marca Google).
+- **Verificación**: `tsc` ✓ `vite build` ✓ (sin cambios de backend en esta
+  feature); QA local `qa-dark-mode.mjs` **8/8** (SO oscuro→dark inmediato,
+  SO claro→light, ciclo del toggle, persistencia tras recarga, tarjeta
+  Apariencia, 0 pageerror) con capturas de Login/Dashboard/Settings en
+  ambos modos.
+- **Producción**: e2e `tests/e2e/check-prod-dark.mjs` **10/10** (sin flash en
+  prod, toggle visible y persiste con recarga, Apariencia alterna y respeta
+  Sistema, hint correcto) · regresión **check-prod 7/7 · check-prod-settings
+  18/18 · check-prod-payment 19/19 · check-prod-account 10/10 ·
+  check-prod-register-plan 17/17**.
+
 ### 2026-09-28 — Configuración más cómoda: teléfono real, sin rol, contraseña plegada (`dev` → `main`)
 
 - **Informe del usuario**: en *Información Personal* no se veía el teléfono
