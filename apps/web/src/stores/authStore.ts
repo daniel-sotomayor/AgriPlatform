@@ -2,14 +2,22 @@ import { create } from 'zustand';
 import { User } from '@/types';
 import { authAPI } from '@/services/api';
 
+export interface GoogleSetupPending {
+  setup_token: string;
+  profile: { email: string; full_name: string; avatar?: string | null };
+}
+
 interface AuthState {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  googleSetup: GoogleSetupPending | null;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, fullName: string) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<void>;
+  completeGoogleSetup: (password: string, phone: string) => Promise<void>;
+  cancelGoogleSetup: () => void;
   logout: () => void;
   loadUser: () => void;
 }
@@ -30,11 +38,12 @@ function readStoredAuth(): { user: User | null; token: string | null } {
 
 const stored = readStoredAuth();
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: stored.user,
   token: stored.token,
   isAuthenticated: Boolean(stored.user && stored.token),
   isLoading: false,
+  googleSetup: null,
 
   login: async (email: string, password: string) => {
     set({ isLoading: true });
@@ -68,14 +77,52 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ isLoading: true });
     try {
       const response = await authAPI.googleLogin(credential);
-      const { access_token, user } = response.data;
+      const data = response.data;
+
+      // Primera vez con Google: falta contraseña y teléfono → queda pendiente
+      // de completar el registro (sin crear cuenta ni sesión todavía).
+      if (data?.needs_setup) {
+        set({
+          isLoading: false,
+          googleSetup: { setup_token: data.setup_token, profile: data.profile },
+        });
+        return;
+      }
+
+      const { access_token, user } = data;
       localStorage.setItem('token', access_token);
       localStorage.setItem('user', JSON.stringify(user));
-      set({ user, token: access_token, isAuthenticated: true, isLoading: false });
+      set({ user, token: access_token, isAuthenticated: true, isLoading: false, googleSetup: null });
     } catch (error) {
       set({ isLoading: false });
       throw error;
     }
+  },
+
+  completeGoogleSetup: async (password: string, phone: string) => {
+    const pending = get().googleSetup;
+    if (!pending) {
+      throw new Error('No hay registro de Google pendiente');
+    }
+    set({ isLoading: true });
+    try {
+      const response = await authAPI.googleComplete({
+        setup_token: pending.setup_token,
+        password,
+        phone,
+      });
+      const { access_token, user } = response.data;
+      localStorage.setItem('token', access_token);
+      localStorage.setItem('user', JSON.stringify(user));
+      set({ user, token: access_token, isAuthenticated: true, isLoading: false, googleSetup: null });
+    } catch (error) {
+      set({ isLoading: false });
+      throw error;
+    }
+  },
+
+  cancelGoogleSetup: () => {
+    set({ googleSetup: null });
   },
 
   logout: () => {
