@@ -5,6 +5,7 @@ export interface User {
   role: 'farmer' | 'government' | 'researcher' | 'admin';
   phone?: string;
   locale?: string;
+  has_password?: boolean;
 }
 
 export interface Parcel {

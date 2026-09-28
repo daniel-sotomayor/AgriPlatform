@@ -11,6 +11,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import { User } from '../database/user.entity';
+import { Parcel } from '../database/parcel.entity';
 
 export interface UserPayload {
   sub: string;
@@ -27,6 +28,7 @@ export class AuthService implements OnModuleInit {
   constructor(
     private jwtService: JwtService,
     @InjectRepository(User) private usersRepo: Repository<User>,
+    @InjectRepository(Parcel) private parcelsRepo: Repository<Parcel>,
   ) {}
 
   async onModuleInit() {
@@ -116,6 +118,31 @@ export class AuthService implements OnModuleInit {
     await this.usersRepo.save(user);
 
     return { success: true, message: 'Contraseña actualizada' };
+  }
+
+  async deleteAccount(userId: string, password?: string) {
+    const user = await this.usersRepo.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('Usuario no encontrado');
+    }
+
+    // Cuentas con contraseña local: exige la contraseña actual para eliminar.
+    // Cuentas creadas solo con Google (sin contraseña): se eliminan con el
+    // token de sesión válido (la interfaz pide además escribir ELIMINAR).
+    if (user.password_hash) {
+      if (!password) {
+        throw new BadRequestException('Se requiere la contraseña para eliminar la cuenta');
+      }
+      const ok = await bcrypt.compare(password, user.password_hash);
+      if (!ok) {
+        throw new UnauthorizedException('La contraseña es incorrecta');
+      }
+    }
+
+    await this.parcelsRepo.delete({ user_id: userId });
+    await this.usersRepo.delete({ id: userId });
+
+    return { success: true, message: 'Cuenta eliminada' };
   }
 
   async loginWithGoogle(credential: string) {
@@ -295,13 +322,21 @@ export class AuthService implements OnModuleInit {
         email: user.email,
         full_name: user.full_name,
         role: user.role,
+        has_password: Boolean(user.password_hash),
       },
     };
   }
 
-  async validateUser(userId: string): Promise<{ id: string; email: string; role: string } | null> {
+  async validateUser(
+    userId: string,
+  ): Promise<{ id: string; email: string; role: string; has_password?: boolean } | null> {
     const user = await this.usersRepo.findOne({ where: { id: userId } });
     if (!user) return null;
-    return { id: user.id, email: user.email, role: user.role };
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      has_password: Boolean(user.password_hash),
+    };
   }
 }
