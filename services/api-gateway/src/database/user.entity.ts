@@ -29,6 +29,9 @@ export class User {
   @Column({ name: 'google_id', type: 'varchar', length: 64, nullable: true, unique: true })
   google_id: string | null;
 
+  @Column({ name: 'phone', type: 'varchar', length: 30, nullable: true })
+  phone: string | null;
+
   @Column({ type: 'varchar', length: 512, nullable: true })
   avatar: string | null;
 

@@ -33,6 +33,8 @@ export const authAPI = {
   login: (email: string, password: string) => api.post('/auth/login', { email, password }),
   register: (data: any) => api.post('/auth/register', data),
   googleLogin: (credential: string) => api.post('/auth/google', { credential }),
+  googleComplete: (data: { setup_token: string; password: string; phone: string }) =>
+    api.post('/auth/google/complete', data),
   getProfile: () => api.get('/auth/profile'),
   changePassword: (data: { current_password: string; new_password: string }) =>
     api.post('/auth/change-password', data),

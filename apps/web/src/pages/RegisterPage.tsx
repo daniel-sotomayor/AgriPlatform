@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Droplets, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
+import GoogleSetupPanel from '@/components/auth/GoogleSetupPanel';
 import toast from 'react-hot-toast';
 
 export default function RegisterPage() {
@@ -10,7 +11,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const { register, loginWithGoogle, isLoading } = useAuthStore();
+  const { register, loginWithGoogle, isLoading, googleSetup } = useAuthStore();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -27,6 +28,9 @@ export default function RegisterPage() {
   const handleGoogleLogin = async (credential: string) => {
     try {
       await loginWithGoogle(credential);
+      // Primera vez con Google: falta contraseña y teléfono →
+      // GoogleSetupPanel reemplaza el formulario automáticamente.
+      if (useAuthStore.getState().googleSetup) return;
       toast.success('¡Cuenta creada con Google!');
       navigate('/');
     } catch (error) {
@@ -46,9 +50,13 @@ export default function RegisterPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
-          <h2 className="text-xl font-semibold text-gray-900 mb-6">Registrarse</h2>
-          
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {googleSetup ? (
+            <GoogleSetupPanel />
+          ) : (
+            <>
+              <h2 className="text-xl font-semibold text-gray-900 mb-6">Registrarse</h2>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="label">Nombre Completo</label>
               <input
@@ -112,6 +120,8 @@ export default function RegisterPage() {
               Inicia sesión
             </Link>
           </p>
+            </>
+          )}
         </div>
       </div>
     </div>

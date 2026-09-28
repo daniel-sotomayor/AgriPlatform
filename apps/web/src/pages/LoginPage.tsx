@@ -3,13 +3,14 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Droplets, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
+import GoogleSetupPanel from '@/components/auth/GoogleSetupPanel';
 import toast from 'react-hot-toast';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const { login, loginWithGoogle, isLoading } = useAuthStore();
+  const { login, loginWithGoogle, isLoading, googleSetup } = useAuthStore();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -26,6 +27,9 @@ export default function LoginPage() {
   const handleGoogleLogin = async (credential: string) => {
     try {
       await loginWithGoogle(credential);
+      // Primera vez con Google: queda pendiente de contraseña y teléfono
+      // → el panel de GoogleSetupPanel reemplaza el formulario automáticamente.
+      if (useAuthStore.getState().googleSetup) return;
       toast.success('¡Bienvenido con Google!');
       navigate('/');
     } catch (error) {
@@ -64,9 +68,13 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
-          <h2 className="text-xl font-semibold text-gray-900 mb-6">Iniciar Sesión</h2>
-          
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {googleSetup ? (
+            <GoogleSetupPanel />
+          ) : (
+            <>
+              <h2 className="text-xl font-semibold text-gray-900 mb-6">Iniciar Sesión</h2>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="label">Correo Electrónico</label>
               <input
@@ -149,6 +157,8 @@ export default function LoginPage() {
               Regístrate
             </Link>
           </p>
+            </>
+          )}
         </div>
       </div>
     </div>

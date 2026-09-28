@@ -48,7 +48,24 @@ class FakeUserRepo {
 describe('AuthService', () => {
   let service: AuthService;
   let repo: FakeUserRepo;
-  const jwtService = { sign: jest.fn().mockReturnValue('signed-jwt') };
+  // Round-trip JWT simulado: sign() registra el payload y verify() lo devuelve,
+  // igual que el JwtService real (mismo secreto para firma y verificación).
+  const setupTokenStore = new Map<string, any>();
+  let setupTokenSeq = 0;
+  const jwtService = {
+    sign: jest.fn((payload: any) => {
+      if (payload?.purpose === 'google-setup') {
+        const token = `setup-jwt-${++setupTokenSeq}`;
+        setupTokenStore.set(token, payload);
+        return token;
+      }
+      return 'signed-jwt';
+    }),
+    verify: jest.fn((token: string) => {
+      if (setupTokenStore.has(token)) return setupTokenStore.get(token);
+      throw new Error('jwt invalid');
+    }),
+  };
 
   const setGoogleConfig = (clientId: string | undefined) => {
     if (clientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
@@ -63,6 +80,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     repo = new FakeUserRepo();
+    setupTokenStore.clear();
     repo.users.push({
       id: randomUUID(),
       email: 'daniel@agriplatform.com',
@@ -70,6 +88,7 @@ describe('AuthService', () => {
       full_name: 'Daniel',
       role: 'farmer',
       google_id: null,
+      phone: null,
       avatar: null,
       is_active: true,
       email_verified: true,
@@ -154,7 +173,7 @@ describe('AuthService', () => {
       );
     });
 
-    it('crea un usuario nuevo con google_id y sin contraseña', async () => {
+    it('primera vez: NO crea el usuario y devuelve needs_setup con setup_token', async () => {
       mockVerifyIdToken({
         sub: 'google-sub-1',
         email: 'ana@gmail.com',
@@ -163,18 +182,16 @@ describe('AuthService', () => {
         picture: 'https://img/ana.png',
       });
 
-      const res = await service.loginWithGoogle('credential-valido');
-      expect(res.access_token).toBe('signed-jwt');
-      expect(res.user.email).toBe('ana@gmail.com');
-      expect(res.user.full_name).toBe('Ana García');
-
-      const user = repo.users.find((u) => u.email === 'ana@gmail.com');
-      expect(user.google_id).toBe('google-sub-1');
-      expect(user.password_hash).toBeNull();
-      expect(user.role).toBe('farmer');
+      const res: any = await service.loginWithGoogle('credential-valido');
+      expect(res.needs_setup).toBe(true);
+      expect(typeof res.setup_token).toBe('string');
+      expect(res.profile.email).toBe('ana@gmail.com');
+      expect(res.profile.full_name).toBe('Ana García');
+      expect(res.access_token).toBeUndefined();
+      expect(repo.users.find((u) => u.email === 'ana@gmail.com')).toBeUndefined();
     });
 
-    it('el usuario creado por Google NO puede entrar con contraseña', async () => {
+    it('sin completar el setup no se puede entrar con contraseña', async () => {
       mockVerifyIdToken({ sub: 'g-2', email: 'sinpass@gmail.com', email_verified: true });
       await service.loginWithGoogle('credential-valido');
       await expect(service.login('sinpass@gmail.com', 'cualquiera')).rejects.toThrow(
@@ -190,7 +207,7 @@ describe('AuthService', () => {
         name: 'Daniel',
       });
 
-      const res = await service.loginWithGoogle('credential-valido');
+      const res: any = await service.loginWithGoogle('credential-valido');
       expect(res.user.email).toBe('daniel@agriplatform.com');
 
       const user = repo.users.find((u) => u.email === 'daniel@agriplatform.com');
@@ -205,6 +222,92 @@ describe('AuthService', () => {
       await expect(service.loginWithGoogle('credential-valido')).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+  });
+
+  describe('completeGoogleSetup (registro Google primera vez)', () => {
+    const requestSetup = async (email: string, sub: string) => {
+      mockVerifyIdToken({ sub, email, email_verified: true, name: 'Nuevo Usuario' });
+      const res: any = await service.loginWithGoogle('credential-valido');
+      expect(res.needs_setup).toBe(true);
+      return res.setup_token as string;
+    };
+
+    it('crea la cuenta con contraseña bcrypt, teléfono y JWT', async () => {
+      const token = await requestSetup('nuevo@gmail.com', 'g-new');
+
+      const res: any = await service.completeGoogleSetup(token, 'Secret123', '+506 8888-7777');
+      expect(res.access_token).toBe('signed-jwt');
+      expect(res.user.email).toBe('nuevo@gmail.com');
+      expect(res.user.full_name).toBe('Nuevo Usuario');
+
+      const user = repo.users.find((u) => u.email === 'nuevo@gmail.com')!;
+      expect(user.phone).toBe('+506 8888-7777');
+      expect(user.google_id).toBe('g-new');
+      expect(user.email_verified).toBe(true);
+      expect(user.role).toBe('farmer');
+      expect(user.password_hash).not.toBeNull();
+      expect(user.password_hash).not.toBe('Secret123');
+      expect(await bcrypt.compare('Secret123', user.password_hash)).toBe(true);
+
+      // Ahora sí puede entrar con la clave que eligió
+      await expect(service.login('nuevo@gmail.com', 'Secret123')).resolves.toBeTruthy();
+    });
+
+    it('rechaza un setup_token inválido o expirado', async () => {
+      await expect(
+        service.completeGoogleSetup('token-falso-xyz', 'Secret123', '88887777'),
+      ).rejects.toThrow(BadRequestException);
+      expect(repo.users.filter((u) => u.email !== 'daniel@agriplatform.com')).toHaveLength(0);
+    });
+
+    it('valida longitud de contraseña y formato de teléfono', async () => {
+      const token = await requestSetup('valida@gmail.com', 'g-val');
+      await expect(service.completeGoogleSetup(token, '123', '88887777')).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.completeGoogleSetup(token, 'Secret123', 'no-tel')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(repo.users.find((u) => u.email === 'valida@gmail.com')).toBeUndefined();
+    });
+
+    it('no duplica la cuenta si otra pestaña ya la creó (conserva clave existente)', async () => {
+      const token = await requestSetup('carrera@gmail.com', 'g-race');
+      repo.users.push({
+        id: randomUUID(),
+        email: 'carrera@gmail.com',
+        password_hash: await bcrypt.hash('OtraClave.1', 4),
+        full_name: 'Carrera',
+        role: 'farmer',
+        google_id: 'g-race',
+        phone: null,
+        avatar: null,
+        is_active: true,
+        email_verified: true,
+      });
+
+      const res: any = await service.completeGoogleSetup(token, 'NuevaClave1', '88887777');
+      expect(res.access_token).toBe('signed-jwt');
+
+      const users = repo.users.filter((u) => u.email === 'carrera@gmail.com');
+      expect(users).toHaveLength(1);
+      expect(users[0].phone).toBe('88887777');
+      expect(await bcrypt.compare('OtraClave.1', users[0].password_hash)).toBe(true);
+      expect(await bcrypt.compare('NuevaClave1', users[0].password_hash)).toBe(false);
+    });
+
+    it('una cuenta existente por contraseña inicia sesión con Google sin pasar por setup', async () => {
+      mockVerifyIdToken({
+        sub: 'google-sub-daniel',
+        email: 'daniel@agriplatform.com',
+        email_verified: true,
+        name: 'Daniel',
+      });
+      const res: any = await service.loginWithGoogle('credential-valido');
+      expect(res.access_token).toBe('signed-jwt');
+      expect(res.needs_setup).toBeUndefined();
+      expect(repo.users.find((u) => u.email === 'daniel@agriplatform.com')!.phone).toBeNull();
     });
   });
 });

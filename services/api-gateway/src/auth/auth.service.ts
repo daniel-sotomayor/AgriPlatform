@@ -174,19 +174,105 @@ export class AuthService implements OnModuleInit {
         dirty = true;
       }
       if (dirty) await this.usersRepo.save(user);
-    } else {
-      user = this.usersRepo.create({
-        email: googleUser.email.toLowerCase(),
-        password_hash: null,
-        full_name: googleUser.name || googleUser.email.split('@')[0],
-        role: 'farmer',
-        google_id: googleUser.sub,
-        avatar: googleUser.picture || null,
-        is_active: true,
-        email_verified: true,
-      });
-      await this.usersRepo.save(user);
+      return this.buildAuthResponse(user);
     }
+
+    // Primera vez: aún no se crea la cuenta. Se devuelve un token de configuración
+    // de corta vida para que el cliente recoja contraseña y teléfono y complete
+    // el registro con POST /auth/google/complete.
+    const setupToken = this.jwtService.sign(
+      {
+        purpose: 'google-setup',
+        email: googleUser.email.toLowerCase(),
+        sub: googleUser.sub,
+        name: googleUser.name || null,
+        picture: googleUser.picture || null,
+      },
+      { expiresIn: '15m' },
+    );
+
+    return {
+      needs_setup: true,
+      setup_token: setupToken,
+      profile: {
+        email: googleUser.email.toLowerCase(),
+        full_name: googleUser.name || googleUser.email.split('@')[0],
+        avatar: googleUser.picture || null,
+      },
+    };
+  }
+
+  async completeGoogleSetup(setupToken: string, password: string, phone: string) {
+    if (!password || password.length < 6) {
+      throw new BadRequestException('La contraseña debe tener al menos 6 caracteres');
+    }
+    if (!/^\+?[0-9][0-9\s\-()]{6,19}$/.test(phone)) {
+      throw new BadRequestException(
+        'El teléfono debe contener solo dígitos, espacios, guiones o paréntesis (7 a 20 caracteres)',
+      );
+    }
+
+    let payload: {
+      purpose?: string;
+      email?: string;
+      sub?: string;
+      name?: string | null;
+      picture?: string | null;
+    };
+    try {
+      payload = this.jwtService.verify(setupToken);
+    } catch {
+      throw new BadRequestException('Token de configuración inválido o expirado');
+    }
+    if (
+      payload.purpose !== 'google-setup' ||
+      !payload.email ||
+      !payload.sub ||
+      typeof payload.sub !== 'string'
+    ) {
+      throw new BadRequestException('Token de configuración inválido o expirado');
+    }
+
+    const email = payload.email.toLowerCase();
+    let user = await this.usersRepo.findOne({
+      where: [{ google_id: payload.sub }, { email }],
+    });
+
+    if (user) {
+      // Cuenta ya existente (carrera entre pestañas): solo se completa lo que falte.
+      let dirty = false;
+      if (!user.password_hash) {
+        user.password_hash = await bcrypt.hash(password, 10);
+        dirty = true;
+      }
+      if (!user.phone) {
+        user.phone = phone;
+        dirty = true;
+      }
+      if (user.google_id !== payload.sub) {
+        user.google_id = payload.sub;
+        dirty = true;
+      }
+      if (!user.avatar && payload.picture) {
+        user.avatar = payload.picture;
+        dirty = true;
+      }
+      if (dirty) await this.usersRepo.save(user);
+      return this.buildAuthResponse(user);
+    }
+
+    user = this.usersRepo.create({
+      email,
+      password_hash: await bcrypt.hash(password, 10),
+      full_name: payload.name || email.split('@')[0],
+      role: 'farmer',
+      google_id: payload.sub,
+      phone,
+      avatar: payload.picture || null,
+      is_active: true,
+      email_verified: true,
+    });
+    await this.usersRepo.save(user);
 
     return this.buildAuthResponse(user);
   }

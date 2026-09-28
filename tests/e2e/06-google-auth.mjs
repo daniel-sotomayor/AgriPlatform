@@ -52,6 +52,25 @@ export default async function run(page, ui) {
       (res.status === 400 && res.body.includes('GOOGLE_CLIENT_ID')) || (res.status === 401 && /Google/i.test(res.body)),
       `${res.status} ${res.body}`,
     );
+
+    // Registro Google de primera vez: /auth/google/complete rechaza setup_token inválido (400)
+    const res2 = await page.evaluate(async () => {
+      try {
+        const r = await fetch('/api/v1/auth/google/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ setup_token: 'x'.repeat(40), password: 'Secret123', phone: '88887777' }),
+        });
+        return { status: r.status, body: (await r.text()).slice(0, 200) };
+      } catch (e) {
+        return { status: -1, body: String(e) };
+      }
+    });
+    t(
+      'API /auth/google/complete rechaza setup_token inválido (400)',
+      res2.status === 400,
+      `${res2.status} ${res2.body}`,
+    );
   } catch (e) {
     results.push({ name: 'AUTH QA ERROR', ok: false, info: String(e).slice(0, 300) });
   }

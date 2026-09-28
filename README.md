@@ -338,6 +338,32 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Registro Google de primera vez: contraseña + teléfono (`dev` → `main`)
+
+- **api-gateway**: `POST /auth/google` ya **no crea la cuenta en la primera
+  vez**. Si el correo de Google no existe devuelve
+  `{ needs_setup, setup_token, profile }` (JWT de 15 min con `purpose:
+  google-setup`) sin crear el usuario; si la cuenta existe entra directo
+  (vínculo Google sin duplicar, igual que antes). Nuevo
+  `POST /auth/google/complete` (`setup_token`, `password` ≥6, `phone`):
+  crea la cuenta con hash bcrypt + teléfono y devuelve el JWT normal.
+  Valida teléfono (`^\+?[0-9][0-9\s\-()]{6,19}$`), rechaza token
+  inválido/expirado y no duplica si otra pestaña ya creó la cuenta
+  (conserva la contraseña existente y solo completa lo que falte).
+  Columna `users.phone` (varchar 30, `synchronize` la agrega en arranque).
+- **Frontend**: componente `GoogleSetupPanel` (contraseña + confirmar +
+  teléfono con validación en cliente, resumen del perfil Google con
+  avatar/correo y "Volver a iniciar sesión") que reemplaza el formulario
+  en `/login` y `/register` cuando `authStore.googleSetup` está pendiente;
+  `authStore.loginWithGoogle` guarda el estado y `completeGoogleSetup`
+  cierra el registro guardando sesión (`localStorage` + navegación `/`).
+- **Verificación**: api-gateway jest **18/18** (flujo setup completo:
+  creación con bcrypt, token inválido, validaciones, carrera entre
+  pestañas, cuenta existente sin setup); pytest **168/168** (sin cambios
+  Python); `tsc --noEmit` ✓; `nest build` ✓; `vite build` ✓; e2e
+  `06-google-auth.mjs` ampliado con chequeo de
+  `POST /auth/google/complete` → 400 con `setup_token` inválido.
+
 ### 2026-09-28 — Módulo 5 (5.1–5.6) y pronóstico mensual 3.1/3.2 (`dev` → `main`)
 
 **Módulo 5 — Aptitud y escenarios territoriales** (6 productos nuevos):

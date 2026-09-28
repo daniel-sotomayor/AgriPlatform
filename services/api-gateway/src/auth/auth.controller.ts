@@ -1,6 +1,6 @@
 import { Controller, Post, Body, Get, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength, IsOptional } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, Matches } from 'class-validator';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
@@ -34,6 +34,20 @@ class GoogleLoginDto {
   @IsString()
   @MinLength(10)
   credential: string;
+}
+
+class GoogleSetupCompleteDto {
+  @IsString()
+  @MinLength(10)
+  setup_token: string;
+
+  @IsString()
+  @MinLength(6)
+  password: string;
+
+  @IsString()
+  @Matches(/^\+?[0-9][0-9\s\-()]{6,19}$/)
+  phone: string;
 }
 
 class ChangePasswordDto {
@@ -74,11 +88,24 @@ export class AuthController {
 
   @Post('google')
   @ApiOperation({ summary: 'Login or register with Google (ID token)' })
-  @ApiResponse({ status: 200, description: 'Login successful, returns JWT' })
+  @ApiResponse({
+    status: 200,
+    description: 'Login successful (existing user) or needs_setup with setup_token (first time)',
+  })
   @ApiResponse({ status: 400, description: 'Google login not configured' })
   @ApiResponse({ status: 401, description: 'Invalid Google token' })
   async googleLogin(@Body() googleLoginDto: GoogleLoginDto) {
     return this.authService.loginWithGoogle(googleLoginDto.credential);
+  }
+
+  @Post('google/complete')
+  @ApiOperation({
+    summary: 'Complete first-time Google registration (set password + phone) using setup_token',
+  })
+  @ApiResponse({ status: 201, description: 'Setup completed, returns JWT' })
+  @ApiResponse({ status: 400, description: 'Invalid/expired setup token or invalid data' })
+  async googleSetupComplete(@Body() dto: GoogleSetupCompleteDto) {
+    return this.authService.completeGoogleSetup(dto.setup_token, dto.password, dto.phone);
   }
 
   @Get('profile')
