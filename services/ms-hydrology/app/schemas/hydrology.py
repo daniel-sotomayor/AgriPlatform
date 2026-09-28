@@ -104,3 +104,72 @@ class ReservoirBalanceResponse(BaseModel):
     interpretation: str
     method: str
     sources: Dict[str, str]
+
+
+class FloodRiskResponse(BaseModel):
+    """5.2 — Riesgo de inundación/encharcamiento por cuadrícula + P95."""
+
+    latitude: float
+    longitude: float
+    elevation_min_m: float
+    elevation_max_m: float
+    slope_pct: float
+    p95_precip_mm: float
+    wet_days_frac: float
+    curve_number: float
+    hydrologic_group: str
+    runoff_at_p95_mm: float
+    probability_pct: float
+    classification: str
+    interpretation: str
+    recommendations: List[str]
+    sources: Dict[str, str]
+
+
+class RunoffModuleMonth(BaseModel):
+    """Escurrimiento mensual bajo una condición de humedad del suelo (5.4)."""
+
+    month: int
+    label: str
+    precip_mm: float
+    runoff_i_mm: float
+    runoff_ii_mm: float
+    runoff_iii_mm: float
+
+
+class RunoffModulesResponse(BaseModel):
+    """5.4 — Módulos de escurrimiento mensuales AMC I/II/III."""
+
+    latitude: float
+    longitude: float
+    soil_type: str
+    hydrologic_group: str
+    cn_i: float
+    cn_ii: float
+    cn_iii: float
+    months: List[RunoffModuleMonth]
+    method: str
+    sources: Dict[str, str]
+
+
+class FlowScenario(BaseModel):
+    """Escenario de escurrimiento anual (presente o futuro)."""
+
+    annual_precip_mm: float
+    annual_runoff_mm: float
+    specific_l_s_km2: float
+
+
+class FutureFlowResponse(BaseModel):
+    """5.6 — Caudal específico presente vs futuro (CMIP6 ≈2040)."""
+
+    latitude: float
+    longitude: float
+    horizon: str
+    present: FlowScenario
+    future: FlowScenario
+    precip_delta_pct: float
+    tmax_delta_c: float
+    cn: float
+    method: str
+    sources: Dict[str, str]

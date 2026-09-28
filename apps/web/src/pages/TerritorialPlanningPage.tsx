@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   MapPin,
   Layers,
@@ -27,7 +27,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { planningAPI } from '@/services/api';
+import { erosionAPI, forecastAPI, hydrologyAPI, planningAPI } from '@/services/api';
 import { useParcelStore } from '@/stores/parcelStore';
 import { Parcel } from '@/types';
 
@@ -173,17 +173,34 @@ function recalcZone(z: ZoneResult, w: CriteriaWeights): ZoneResult {
   };
 }
 
-/** Centroide del polígono de la parcela (lon, lat en GeoJSON). */
+/** Centroide robusto: polígonos normales, multipolígonos y anillos mal
+ * formados (coordenadas sin anidamiento). Fallback: Arauca. */
 function parcelCentroid(p: Parcel): { lat: number; lon: number } {
-  const ring = p.geometry?.coordinates?.[0] || [];
-  let lon = 0;
-  let lat = 0;
-  for (const [lo, la] of ring) {
-    lon += lo;
-    lat += la;
+  const pts: number[][] = [];
+  const walk = (node: unknown, depth: number) => {
+    if (!Array.isArray(node) || depth > 6) return;
+    if (node.length >= 2 && typeof node[0] === 'number' && typeof node[1] === 'number') {
+      pts.push([node[0], node[1]]);
+      return;
+    }
+    for (const child of node) walk(child, depth + 1);
+  };
+  walk((p.geometry as { coordinates?: unknown } | undefined)?.coordinates, 0);
+  if (pts.length === 0 || !pts.every((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1]))) {
+    return { lat: 7.99, lon: -67.0 };
   }
-  const n = ring.length || 1;
-  return { lat: lat / n, lon: lon / n };
+  const lon = pts.reduce((s, pt) => s + pt[0], 0) / pts.length;
+  const lat = pts.reduce((s, pt) => s + pt[1], 0) / pts.length;
+  return { lat, lon };
+}
+
+interface Module5Data {
+  capFuture: any | null;
+  flood: any | null;
+  degradation: any | null;
+  runoffMod: any | null;
+  niche: any | null;
+  futureFlow: any | null;
 }
 
 function parcelInput(p: Parcel) {
@@ -199,6 +216,65 @@ function parcelInput(p: Parcel) {
   };
 }
 
+const CLASS_CHIP: Record<string, string> = {
+  Leve: 'bg-green-100 text-green-700',
+  Moderada: 'bg-yellow-100 text-yellow-700',
+  Fuerte: 'bg-orange-100 text-orange-700',
+  Severa: 'bg-red-100 text-red-700',
+  Baja: 'bg-green-100 text-green-700',
+  Media: 'bg-yellow-100 text-yellow-700',
+  Alta: 'bg-orange-100 text-orange-700',
+  'Muy alta': 'bg-red-100 text-red-700',
+  'Muy adecuado': 'bg-green-100 text-green-700',
+  Adecuado: 'bg-lime-100 text-lime-700',
+  Limitado: 'bg-yellow-100 text-yellow-700',
+  'No adecuado': 'bg-red-100 text-red-700',
+};
+
+function chipClass(value: string): string {
+  return CLASS_CHIP[value] || 'bg-gray-100 text-gray-600';
+}
+
+/** Tarjeta del Módulo 5: carga → datos; falto → badge n-def. */
+function M5Card({
+  testId,
+  title,
+  icon,
+  loading,
+  ok,
+  children,
+}: {
+  testId: string;
+  title: string;
+  icon: ReactNode;
+  loading?: boolean;
+  ok?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="card" data-testid={testId}>
+      <div className="flex items-center justify-between mb-2 gap-2">
+        <h3 className="text-sm font-semibold flex items-center gap-2">
+          {icon}
+          {title}
+        </h3>
+        {!loading && !ok && (
+          <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded" data-testid={`${testId}-nodef`}>
+            n-def
+          </span>
+        )}
+      </div>
+      {loading ? (
+        <p className="text-xs text-gray-400 animate-pulse">Calculando con datos reales…</p>
+      ) : ok ? (
+        children
+      ) : (
+        <p className="text-xs text-gray-500">Servicio no disponible (servicio caído o sin red).</p>
+      )}
+    </div>
+  );
+}
+
 export default function TerritorialPlanningPage() {
   const [weights, setWeights] = useState<CriteriaWeights>(DEFAULT_WEIGHTS);
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
@@ -206,6 +282,47 @@ export default function TerritorialPlanningPage() {
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const fetchParcels = useParcelStore((s) => s.fetchParcels);
+  const [m5, setM5] = useState<Module5Data>({
+    capFuture: null,
+    flood: null,
+    degradation: null,
+    runoffMod: null,
+    niche: null,
+    futureFlow: null,
+  });
+  const [m5Loading, setM5Loading] = useState(true);
+
+  // Módulo 5 (5.1–5.6): seis productos en paralelo sobre la primera parcela
+  // (o coordenadas por defecto si aún no hay parcelas). Fallos individuales → null.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (useParcelStore.getState().parcels.length === 0) {
+        await fetchParcels();
+      }
+      if (cancelled) return;
+      const parcels = useParcelStore.getState().parcels;
+      const first = parcels[0];
+      const c = first ? parcelCentroid(first) : { lat: 7.99, lon: -67.0 };
+      const soil = first?.soil_type || 'loam';
+      const crop = first?.crop_id || 'maiz';
+      const settle = async <T,>(p: Promise<T>): Promise<T | null> => (await p.catch(() => null));
+      const [capFuture, flood, degradation, runoffMod, niche, futureFlow] = await Promise.all([
+        settle(erosionAPI.getCapabilityFuture(c.lat, c.lon, crop, soil).then((r) => r.data)),
+        settle(hydrologyAPI.getFloodRisk(c.lat, c.lon, soil).then((r) => r.data)),
+        settle(erosionAPI.getDegradation(c.lat, c.lon, crop, soil).then((r) => r.data)),
+        settle(hydrologyAPI.getRunoffModules(c.lat, c.lon, soil).then((r) => r.data)),
+        settle(forecastAPI.getNiche(c.lat, c.lon, 5).then((r) => r.data)),
+        settle(hydrologyAPI.getFutureFlow(c.lat, c.lon, soil).then((r) => r.data)),
+      ]);
+      if (cancelled) return;
+      setM5({ capFuture, flood, degradation, runoffMod, niche, futureFlow });
+      setM5Loading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchParcels]);
 
   useEffect(() => {
     let cancelled = false;
@@ -517,6 +634,190 @@ export default function TerritorialPlanningPage() {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <Sprout className="w-5 h-5 text-primary-500" />
+            Módulo 5 · Escenarios y aptitud territorial
+          </h2>
+          {!m5Loading && (m5.capFuture || m5.flood || m5.niche) && (
+            <span className="badge-success text-xs" data-testid="m5-source">
+              Datos reales · CMIP6 ≈2040 · NASA POWER
+            </span>
+          )}
+        </div>
+        <p className="text-sm text-gray-500 mb-4">
+          5.1 capacidad futura · 5.2 inundaciones · 5.3 degradación · 5.4 escurrimiento · 5.5 nicho · 5.6 caudal futuro
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <M5Card
+            testId="cap-future-card"
+            title="5.1 · Capacidad futura"
+            icon={<Mountain className="w-4 h-4 text-amber-600" />}
+            loading={m5Loading}
+            ok={!!m5.capFuture}
+          >
+            {m5.capFuture && (
+              <div className="space-y-1">
+                <p className="text-2xl font-bold">
+                  {m5.capFuture.current.land_capability_class}
+                  <span className="text-gray-400 mx-1">→</span>
+                  {m5.capFuture.future.land_capability_class}
+                </p>
+                <p className="text-xs text-gray-500">clase de capacidad · horizonte {m5.capFuture.horizon}</p>
+                <p className="text-sm">
+                  Pérdida:{' '}
+                  <b>{m5.capFuture.current.soil_loss_t_ha_yr}</b>
+                  <span className="text-gray-400"> → </span>
+                  <b>{m5.capFuture.future.soil_loss_t_ha_yr}</b> t/ha/año
+                </p>
+                <p className="text-xs text-gray-400">
+                  Lluvia {m5.capFuture.current.annual_precip_mm ?? 'n-d'} → {m5.capFuture.future.annual_precip_mm} mm (
+                  {m5.capFuture.future.precip_delta_pct}%)
+                </p>
+              </div>
+            )}
+          </M5Card>
+
+          <M5Card
+            testId="flood-card"
+            title="5.2 · Riesgo de inundación"
+            icon={<Droplets className="w-4 h-4 text-blue-500" />}
+            loading={m5Loading}
+            ok={!!m5.flood}
+          >
+            {m5.flood && (
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <p className="text-2xl font-bold">{m5.flood.probability_pct}%</p>
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${chipClass(m5.flood.classification)}`}>
+                    {m5.flood.classification}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500">
+                  P95 {m5.flood.p95_precip_mm} mm · {(m5.flood.wet_days_frac * 100).toFixed(0)}% días con lluvia · pendiente{' '}
+                  {m5.flood.slope_pct}%
+                </p>
+                <p className="text-xs text-gray-400">{m5.flood.interpretation}</p>
+              </div>
+            )}
+          </M5Card>
+
+          <M5Card
+            testId="degradation-card"
+            title="5.3 · Degradación de suelos"
+            icon={<Mountain className="w-4 h-4 text-red-500" />}
+            loading={m5Loading}
+            ok={!!m5.degradation}
+          >
+            {m5.degradation && (
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <p className="text-2xl font-bold">A/T {m5.degradation.ratio}</p>
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded-full font-medium ${chipClass(m5.degradation.degradation)}`}
+                  >
+                    {m5.degradation.degradation}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500">
+                  {m5.degradation.soil_loss_t_ha_yr} t/ha/año vs tolerable {m5.degradation.tolerable_t_ha_yr} t/ha/año
+                </p>
+                <p className="text-xs text-gray-400">{m5.degradation.recommendations?.[0]}</p>
+              </div>
+            )}
+          </M5Card>
+
+          <M5Card
+            testId="runoff-mod-card"
+            title="5.4 · Módulos de escurrimiento"
+            icon={<Droplets className="w-4 h-4 text-cyan-600" />}
+            loading={m5Loading}
+            ok={!!m5.runoffMod}
+          >
+            {m5.runoffMod && (
+              <div className="space-y-2">
+                <div className="flex gap-1 flex-wrap">
+                  {[
+                    ['AMC I', m5.runoffMod.cn_i],
+                    ['AMC II', m5.runoffMod.cn_ii],
+                    ['AMC III', m5.runoffMod.cn_iii],
+                  ].map(([label, cn]) => (
+                    <span key={label as string} className="text-xs bg-gray-100 px-2 py-0.5 rounded-full">
+                      {label}: CN {cn}
+                    </span>
+                  ))}
+                </div>
+                {(() => {
+                  const wettest = [...m5.runoffMod.months].reduce((a: any, b: any) =>
+                    b.runoff_ii_mm > a.runoff_ii_mm ? b : a,
+                  );
+                  return (
+                    <p className="text-xs text-gray-500">
+                      Mayor escurrimiento: <b>{wettest.label}</b> {wettest.runoff_ii_mm} mm (AMC II) sobre{' '}
+                      {wettest.precip_mm} mm de lluvia
+                    </p>
+                  );
+                })()}
+                <p className="text-xs text-gray-400">{m5.runoffMod.method}</p>
+              </div>
+            )}
+          </M5Card>
+
+          <M5Card
+            testId="niche-card"
+            title="5.5 · Nicho agroclimático"
+            icon={<Sprout className="w-4 h-4 text-green-600" />}
+            loading={m5Loading}
+            ok={!!m5.niche}
+          >
+            {m5.niche && (
+              <div className="space-y-1">
+                {m5.niche.crops.slice(0, 3).map((c: any) => (
+                  <div key={c.crop_id} className="flex items-center justify-between text-sm">
+                    <span>{c.name}</span>
+                    <span className="flex items-center gap-2">
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${chipClass(c.classification)}`}>
+                        {c.classification}
+                      </span>
+                      <b>{c.score}</b>
+                    </span>
+                  </div>
+                ))}
+                <p className="text-xs text-gray-400">
+                  {m5.niche.annual_tmean_c} °C · {m5.niche.annual_precip_mm} mm/año (NASA POWER)
+                </p>
+              </div>
+            )}
+          </M5Card>
+
+          <M5Card
+            testId="future-flow-card"
+            title="5.6 · Caudal futuro"
+            icon={<TrendingUp className="w-4 h-4 text-indigo-500" />}
+            loading={m5Loading}
+            ok={!!m5.futureFlow}
+          >
+            {m5.futureFlow && (
+              <div className="space-y-1">
+                <p className="text-2xl font-bold">
+                  {m5.futureFlow.present.specific_l_s_km2}
+                  <span className="text-gray-400 mx-1">→</span>
+                  {m5.futureFlow.future.specific_l_s_km2} l/s/km²
+                </p>
+                <p className="text-xs text-gray-500">
+                  horizonte {m5.futureFlow.horizon} · lluvia {m5.futureFlow.precip_delta_pct}% · T{' '}
+                  +{m5.futureFlow.tmax_delta_c} °C
+                </p>
+                <p className="text-xs text-gray-400">
+                  Escorrentía anual {m5.futureFlow.present.annual_runoff_mm} → {m5.futureFlow.future.annual_runoff_mm} mm
+                </p>
+              </div>
+            )}
+          </M5Card>
         </div>
       </div>
     </div>

@@ -57,3 +57,57 @@ class HealthResponse(BaseModel):
     status: str
     agent: str
     service: str
+
+
+class CurrentSnapshot(BaseModel):
+    """Estado actual para 5.1 (comparación antes/después)."""
+
+    annual_precip_mm: Optional[float] = None
+    soil_loss_t_ha_yr: float
+    land_capability_class: str
+
+
+class FutureSnapshot(BaseModel):
+    """5.1 - Capacidad de uso bajo escenario CMIP6 ≈2040 (2036–2045)."""
+
+    annual_precip_mm: float
+    soil_loss_t_ha_yr: float
+    land_capability_class: str
+    tmax_delta_c: float
+    precip_delta_pct: float
+
+
+class CapabilityFutureResponse(BaseModel):
+    """5.1 - Clasificación de tierra agrícola por capacidad de uso para
+    escenario futuro (CMIP6 ≈2040) comparada con la actual."""
+
+    latitude: float
+    longitude: float
+    horizon: str = Field("2036-2045", description="Horizonte temporal CMIP6")
+    current: CurrentSnapshot
+    future: FutureSnapshot
+    subclasses: List[str]
+    tolerable_t_ha_yr: float
+    permitted_uses: str
+    measures: List[str]
+    limitations: List[str]
+    factors: RusleFactors
+    approximation: str = Field(..., description="Supuestos de la aproximación")
+    sources: Dict[str, str]
+    cached: bool = False
+
+
+class DegradationResponse(BaseModel):
+    """5.3 - Degradación relativa de suelos como razón A/T
+    (pérdida estimada / pérdida tolerable)."""
+
+    latitude: float
+    longitude: float
+    soil_loss_t_ha_yr: float
+    tolerable_t_ha_yr: float
+    ratio: float = Field(..., description="A/T (pérdida real sobre tolerable)")
+    degradation: str = Field(..., description="Leve | Moderada | Fuerte | Severa")
+    interpretation: str
+    recommendations: List[str]
+    sources: Dict[str, str]
+    cached: bool = False

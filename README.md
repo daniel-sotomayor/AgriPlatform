@@ -338,6 +338,64 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Módulo 5 (5.1–5.6) y pronóstico mensual 3.1/3.2 (`dev` → `main`)
+
+**Módulo 5 — Aptitud y escenarios territoriales** (6 productos nuevos):
+
+- **ms-erosion**: `GET /erosion/capability-future` (**5.1**) — clase de
+  capacidad de uso actual vs escenario CMIP6 ≈2040 (horizonte 2036–2045):
+  la erosividad R escala con la precipitación proyectada (R' = R·P'/P),
+  K/LS/C/P constantes, con subclases, usos permitidos, medidas y
+  limitaciones; `GET /erosion/degradation` (**5.3**) — razón A/T
+  (pérdida RUSLE / tolerable 10 t/ha/año): <0.3 Leve, <0.7 Moderada,
+  <1 Fuerte, ≥1 Severa, con interpretación y recomendaciones por banda.
+  Env `FORECAST_SERVICE_URL` (render.yaml).
+- **ms-hydrology**: `GET /hydrology/flood-risk` (**5.2**) — pendiente de
+  la cuadrícula de elevación 3×3 (Open-Meteo Elevation), P95 de 90 días
+  de archivo y escurrimiento SCS-CN al P95 ponderado por días lluviosos →
+  probabilidad heurística (Baja/Media/Alta/Muy alta); `GET
+  /hydrology/runoff-modules` (**5.4**) — CN bajo AMC I/II/III (fórmulas
+  NRCS: CN_I=4.2·CN/(10−0.058·CN), CN_III=23·CN/(10+0.13·CN)) sobre la
+  climatología mensual NASA POWER → 12 meses de escurrimiento;
+  `GET /hydrology/future-flow` (**5.6**) — precipitación mensual escalada
+  con el delta CMIP6 → escorrentía → caudal específico presente vs futuro
+  en l/s/km² (modelo conceptual, no medido). Env `FORECAST_SERVICE_URL`.
+- **ms-forecast**: `GET /forecast/niche` (**5.5**) — 10 cultivos con
+  rangos indicativos FAO (temperatura/precipitación anual), score 0–100
+  (≥80 Muy adecuado, ≥60 Adecuado, ≥40 Limitado) con factores
+  limitantes; fuera del rango el score cae linealmente hasta 0 a media
+  anchura de rango.
+- **Frontend**: TerritorialPlanningPage con tarjetas `cap-future-card`,
+  `flood-card`, `degradation-card`, `runoff-mod-card`, `niche-card`,
+  `future-flow-card` (6 llamadas en paralelo sobre la primera parcela,
+  badge `n-def` por fallo individual, fuente "Datos reales · CMIP6 ≈2040 ·
+  NASA POWER"); `parcelCentroid` robusto ante geometrías mal anidadas
+  (mismo bug de "Lote Prod" que ya afectaba al informe); clientes en
+  `api.ts` con timeouts.
+
+**Pronóstico mensual 12 meses (3.1/3.2)**:
+
+- **ms-forecast**: `GET /forecast/monthly` — serie en 3 tramos con
+  `basis` explícito por punto: **short** (meses 1–2: mezcla de previsión
+  Open-Meteo real ≤16 días extrapolada al mes con la climatología),
+  **medium** (meses 3–6: climatología NASA POWER) y **long** (meses
+  7–12: climatología × deltas CMIP6). Nuevo `app/services/power.py`
+  (NASA POWER con T2M/T2M_MAX/T2M_MIN/PRECTOTCORR, caché por ubicación)
+  y `fetch_forecast_days` en `sources.py`; si falta la previsión o CMIP6
+  degrada a climatología sin romper el producto.
+- **Frontend**: AnalyticsPage — tarjeta `monthly-card` con 2 gráficas de
+  barras (precipitación y temperatura media) coloreadas por `basis` y
+  leyenda; filas `Pronostico_mensual` en CSV/XLSX y sección con gráfica +
+  caja "qué significa esto" en el PDF de análisis.
+
+**Verificación**: pytest 167/167 en los 9 servicios Python (erosion 37,
+hydrology 40, forecast 38, et 25, planning 22, stats 13, climate 10,
+crop-health 7, soil 5); `tsc --noEmit` ✓; endpoints 5.1/5.2/5.3/5.4/5.5/
+5.6 y /forecast/monthly verificados en vivo contra los servicios locales
+con datos reales (Open-Meteo, NASA POWER, CMIP6). Docker desinstalado de
+la máquina: la verificación de UI se hace contra producción (sin BD local
+no hay login local).
+
 ### 2026-09-28 — Informe completo en producción + hardening (`dev` → `main`)
 
 **Informe completo PDF** (`informe-completo-YYYY-MM-DD.pdf`, botón

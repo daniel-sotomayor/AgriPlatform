@@ -49,6 +49,36 @@ interface YieldCountry {
   anomaly_z: number | null;
 }
 
+interface MonthlyPoint {
+  month: number;
+  calendar_month: number;
+  label: string;
+  precip_mm: number;
+  tmean_c: number;
+  tmax_c: number;
+  tmin_c: number;
+  basis: 'pronostico' | 'climatologia' | 'cmip6';
+}
+
+interface MonthlyForecast {
+  short: MonthlyPoint[];
+  medium: MonthlyPoint[];
+  long: MonthlyPoint[];
+  sources?: Record<string, string>;
+}
+
+const BASIS_COLORS: Record<string, string> = {
+  pronostico: '#2563eb',
+  climatologia: '#94a3b8',
+  cmip6: '#f59e0b',
+};
+
+const BASIS_LABELS: Record<string, string> = {
+  pronostico: 'Previsión real ≤16 días',
+  climatologia: 'Climatología NASA POWER',
+  cmip6: 'CMIP6 ≈2040',
+};
+
 const SPI_COLORS: Record<string, string> = {
   'Sequía extrema': 'text-red-700',
   'Sequía severa': 'text-red-600',
@@ -120,6 +150,8 @@ export default function AnalyticsPage() {
   const [spiSeries, setSpiSeries] = useState<{ month: string; precip_mm: number; spi: number }[]>([]);
   const [yields, setYields] = useState<YieldCountry[] | null>(null);
   const [yieldSource, setYieldSource] = useState<'real' | 'offline' | null>(null);
+  const [monthly, setMonthly] = useState<MonthlyForecast | null>(null);
+  const [monthlySource, setMonthlySource] = useState<'real' | 'offline' | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -156,12 +188,20 @@ export default function AnalyticsPage() {
         lon = fromParcel.lon;
       }
       try {
-        const [spiRes, gddRes, scenRes] = await Promise.allSettled([
+        const [spiRes, gddRes, scenRes, monthlyRes] = await Promise.allSettled([
           forecastAPI.getSpi(lat, lon, 1, 12),
           forecastAPI.getGdd(lat, lon, 10),
           forecastAPI.getScenarios(lat, lon),
+          forecastAPI.getMonthly(lat, lon),
         ]);
         if (cancelled) return;
+        if (monthlyRes.status === 'fulfilled' && monthlyRes.value.data?.short?.length) {
+          setMonthly(monthlyRes.value.data);
+          setMonthlySource('real');
+        } else {
+          setMonthly(null);
+          setMonthlySource('offline');
+        }
         const ok = [spiRes, gddRes, scenRes].filter((r) => r.status === 'fulfilled').length;
         if (ok === 0) {
           setIndices(null);
@@ -248,6 +288,16 @@ export default function AnalyticsPage() {
         detalle: `max C, min ${d.tempMin} C, precip ${d.precipitation} mm, uv ${d.uvIndex}`,
       })
     );
+    if (monthly) {
+      [...monthly.short, ...monthly.medium, ...monthly.long].forEach((p) =>
+        rows.push({
+          bloque: 'Pronostico_mensual',
+          concepto: `${p.label} (mes ${p.month})`,
+          valor: p.precip_mm,
+          detalle: `mm | ${p.tmean_c} C media (${p.tmax_c} max/${p.tmin_c} min) | base: ${p.basis}`,
+        })
+      );
+    }
     return rows;
   };
 
@@ -315,6 +365,29 @@ export default function AnalyticsPage() {
           unit: 'mm',
           color: [59, 130, 246],
         },
+      });
+    }
+    if (monthly) {
+      const all = [...monthly.short, ...monthly.medium, ...monthly.long];
+      sections.push({
+        heading: 'Pronostico mensual 12 meses',
+        rows: all.map(
+          (p): [string, string] => [
+            `${p.label} (mes ${p.month})`,
+            `${p.precip_mm} mm - ${p.tmean_c} C media (${p.tmax_c}/${p.tmin_c}) - base ${p.basis}`,
+          ]
+        ),
+        chart: {
+          title: 'Precipitacion mensual pronosticada',
+          labels: all.map((p) => p.label),
+          values: all.map((p) => p.precip_mm),
+          unit: 'mm',
+          color: [37, 99, 235],
+        },
+        plain:
+          'Los primeros 2 meses mezclan la previsión real (Open-Meteo, hasta 16 días) con la climatología; ' +
+          'los meses 3 a 6 son climatología NASA POWER; los meses 7 a 12 aplican el escenario CMIP6 ≈2040 ' +
+          'sobre esa climatología. Sirve para planificar siembras y riego, no para decidir día exacto de labranza.',
       });
     }
     if (yields && yields.length) {
@@ -771,6 +844,89 @@ export default function AnalyticsPage() {
             </LineChart>
           </ResponsiveContainer>
         </div>
+      </div>
+
+      <div className="card" data-testid="monthly-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 className="font-semibold flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-blue-600" />
+            Pronóstico mensual (3.1/3.2) — 12 meses
+          </h3>
+          {monthlySource === 'real' && (
+            <span
+              data-testid="monthly-source"
+              className="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium"
+            >
+              Datos reales · NASA POWER + Open-Meteo + CMIP6
+            </span>
+          )}
+          {monthlySource === 'offline' && (
+            <span
+              data-testid="monthly-offline"
+              className="px-2 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-medium"
+            >
+              Serie mensual no disponible
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-3 mb-3 text-xs text-gray-600">
+          {Object.entries(BASIS_LABELS).map(([basis, label]) => (
+            <span key={basis} className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-sm inline-block" style={{ backgroundColor: BASIS_COLORS[basis] }} />
+              {label}
+            </span>
+          ))}
+        </div>
+        {monthlySource === null && (
+          <p className="text-sm text-gray-400 animate-pulse" data-testid="monthly-loading">
+            Calculando serie mensual…
+          </p>
+        )}
+        {monthly && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <p className="text-sm font-medium text-gray-700 mb-2">Precipitación mensual (mm)</p>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={[...monthly.short, ...monthly.medium, ...monthly.long]}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="label" fontSize={12} />
+                    <YAxis fontSize={11} />
+                    <Tooltip formatter={(v) => [`${v} mm`, 'Lluvia']} />
+                    <Bar dataKey="precip_mm" name="Lluvia (mm)" radius={[4, 4, 0, 0]}>
+                      {[...monthly.short, ...monthly.medium, ...monthly.long].map((p, i) => (
+                        <Cell key={i} fill={BASIS_COLORS[p.basis] || '#94a3b8'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-gray-700 mb-2">Temperatura media (°C)</p>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={[...monthly.short, ...monthly.medium, ...monthly.long]}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="label" fontSize={12} />
+                    <YAxis fontSize={11} domain={[0, 45]} />
+                    <Tooltip formatter={(v) => [`${v} °C`, 'T media']} />
+                    <Bar dataKey="tmean_c" name="T media (°C)" radius={[4, 4, 0, 0]}>
+                      {[...monthly.short, ...monthly.medium, ...monthly.long].map((p, i) => (
+                        <Cell key={i} fill={BASIS_COLORS[p.basis] || '#94a3b8'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+        )}
+        {monthlySource === 'offline' && (
+          <p className="text-sm text-gray-400 py-3 text-center">
+            Sin conexión con ms-forecast (servicio caído o sin red).
+          </p>
+        )}
       </div>
     </div>
   );

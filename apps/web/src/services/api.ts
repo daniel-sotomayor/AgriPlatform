@@ -112,6 +112,19 @@ export const hydrologyAPI = {
     hydrologyService.get(`/api/v1/hydrology/runoff?lat=${lat}&lon=${lon}&soil_type=${soilType}&days=${days}`),
   getReservoirBalance: (lat: number, lon: number) =>
     hydrologyService.get(`/api/v1/hydrology/reservoir/balance?lat=${lat}&lon=${lon}`),
+  // Módulo 5: 5.2 riesgo de inundación, 5.4 módulos AMC, 5.6 caudal futuro
+  getFloodRisk: (lat: number, lon: number, soilType = 'loam') =>
+    hydrologyService.get(`/api/v1/hydrology/flood-risk?lat=${lat}&lon=${lon}&soil_type=${soilType}`, {
+      timeout: 90000,
+    }),
+  getRunoffModules: (lat: number, lon: number, soilType = 'loam') =>
+    hydrologyService.get(`/api/v1/hydrology/runoff-modules?lat=${lat}&lon=${lon}&soil_type=${soilType}`, {
+      timeout: 90000,
+    }),
+  getFutureFlow: (lat: number, lon: number, soilType = 'loam') =>
+    hydrologyService.get(`/api/v1/hydrology/future-flow?lat=${lat}&lon=${lon}&soil_type=${soilType}`, {
+      timeout: 120000,
+    }),
 };
 
 // Soil API (DINT-003): SoilGrids + Open-Meteo, con fallback pedotransfer
@@ -174,6 +187,18 @@ export const forecastAPI = {
       params: { lat, lon },
       timeout: 120000,
     }),
+  // Módulo 5 (5.5): aptitud agroclimática de 10 cultivos
+  getNiche: (lat: number, lon: number, limit = 10) =>
+    forecastService.get('/api/v1/forecast/niche', {
+      params: { lat, lon, limit },
+      timeout: 90000,
+    }),
+  // Pronóstico mensual 12 meses (3.1/3.2): short+medium+long
+  getMonthly: (lat: number, lon: number) =>
+    forecastService.get('/api/v1/forecast/monthly', {
+      params: { lat, lon },
+      timeout: 150000,
+    }),
 };
 
 // Erosion API (SCIP-002): pérdida de suelo RUSLE con datos reales
@@ -185,6 +210,17 @@ export const erosionAPI = {
     }),
   getCapability: (lat: number, lon: number, cropId?: string, soilType?: string) =>
     erosionService.get('/api/v1/erosion/capability', {
+      params: { lat, lon, crop_id: cropId, soil_type: soilType },
+      timeout: 60000,
+    }),
+  // Módulo 5: 5.1 capacidad futura (CMIP6) y 5.3 degradación A/T
+  getCapabilityFuture: (lat: number, lon: number, cropId?: string, soilType?: string) =>
+    erosionService.get('/api/v1/erosion/capability-future', {
+      params: { lat, lon, crop_id: cropId, soil_type: soilType },
+      timeout: 120000,
+    }),
+  getDegradation: (lat: number, lon: number, cropId?: string, soilType?: string) =>
+    erosionService.get('/api/v1/erosion/degradation', {
       params: { lat, lon, crop_id: cropId, soil_type: soilType },
       timeout: 60000,
     }),
