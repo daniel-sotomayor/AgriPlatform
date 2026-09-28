@@ -40,7 +40,7 @@ export const authAPI = {
 
 // Parcels API
 export const parcelsAPI = {
-  getAll: () => api.get('/parcels'),
+  getAll: () => api.get('/parcels', { timeout: 20000 }),
   getById: (id: string) => api.get(`/parcels/${id}`),
   create: (data: any) => api.post('/parcels', data),
   update: (id: string, data: any) => api.put(`/parcels/${id}`, data),

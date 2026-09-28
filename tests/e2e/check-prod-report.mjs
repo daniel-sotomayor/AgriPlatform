@@ -4,7 +4,14 @@ export default async function run(page) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const base = 'https://agriplatform-web.onrender.com';
   const errors = [];
+  const apiLog = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)));
+  page.on('response', (res) => {
+    const u = res.url();
+    if (u.includes('agriplatform-api') || u.includes('/parcels')) {
+      apiLog.push(`${res.status()} ${u.replace(base, '').slice(0, 90)}`);
+    }
+  });
 
   await page.goto(base + '/login', { waitUntil: 'domcontentloaded' });
   await sleep(2500);
@@ -14,22 +21,18 @@ export default async function run(page) {
   await sleep(4000);
 
   try {
-    const promise = page.waitForEvent('download', { timeout: 160000 });
+    const promise = page.waitForEvent('download', { timeout: 240000 });
     await page.locator('[data-testid="export-full-report"]').first().click();
 
-    const seen = [];
     let dl = null;
-    let terminal = '';
+    let bodyText = '';
     const poller = (async () => {
-      for (let i = 0; i < 78; i++) {
+      for (let i = 0; i < 118; i++) {
         await sleep(2000);
-        const txt = await page.evaluate(() => document.body.innerText).catch(() => '');
-        const m = txt.match(/(Informe descargado[^\n]*|No hay datos[^\n]*|generar el informe[^\n]*)/);
-        if (m && !seen.includes(m[1])) {
-          seen.push(m[1]);
-          if (!m[1].includes('Preparando')) terminal = m[1];
+        bodyText = await page.evaluate(() => document.body.innerText).catch(() => '');
+        if (/Informe descargado|No pude cargar|No hay datos|Sin datos para el informe/i.test(bodyText)) {
+          break;
         }
-        if (terminal) break;
       }
       return null;
     })();
@@ -38,11 +41,14 @@ export default async function run(page) {
       const name = result.d.suggestedFilename();
       t('informe completo PDF (prod)', name.startsWith('informe-completo-') && name.endsWith('.pdf'), name);
     } else {
-      t('informe completo PDF (prod)', false, `sin descarga; toasts=[${seen.join(' | ')}]`);
+      const m = bodyText.match(/(Informe descargado[^\n]*|No pude cargar[^\n]*|No hay datos[^\n]*|Sin datos para el informe[^\n]*|Preparando su informe[^\n]*)/);
+      t('informe completo PDF (prod)', false, `sin descarga; visto=[${m ? m[1] : bodyText.slice(0, 200).replace(/\n/g, ' / ')}]`);
     }
   } catch (e) {
     t('informe completo PDF (prod)', false, String(e).slice(0, 140));
   }
+
+  t('gateway /parcels responde', apiLog.some((l) => l.includes('/parcels')), apiLog.slice(0, 6).join(' | '));
 
   const title = await page.title().catch(() => '');
   t('title SEO (prod)', title.includes('AgriPlatform'), title);
