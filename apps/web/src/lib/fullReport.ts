@@ -116,15 +116,20 @@ function shortMonth(m: string): string {
 }
 
 async function buildFullReportSections(): Promise<PDFSection[]> {
-  const state = useParcelStore.getState();
-  if (!state.parcels.length) await state.fetchParcels().catch(() => undefined);
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  if (!useParcelStore.getState().parcels.length) {
+    for (let i = 0; i < 3 && !useParcelStore.getState().parcels.length; i++) {
+      await guard(useParcelStore.getState().fetchParcels() as Promise<unknown>, 25000);
+      if (i < 2 && !useParcelStore.getState().parcels.length) await sleep(6000);
+    }
+  }
   const parcels = useParcelStore.getState().parcels;
-  if (!parcels.length) return [];
+  if (!parcels.length) throw new Error('parcelas');
 
-  await useAlertStore
-    .getState()
-    .refreshAlerts()
-    .catch(() => undefined);
+  await guard(
+    Promise.resolve(useAlertStore.getState().refreshAlerts()) as Promise<unknown>,
+    15000
+  );
   const alerts = useAlertStore.getState().alerts;
 
   const p0 = parcels[0];
@@ -576,7 +581,17 @@ async function buildFullReportSections(): Promise<PDFSection[]> {
  * Devuelve la cantidad de secciones generadas (0 = sin datos).
  */
 export async function downloadFullReport(): Promise<number> {
-  const sections = await buildFullReportSections();
+  let sections: PDFSection[] = [];
+  try {
+    sections = await buildFullReportSections();
+  } catch (e) {
+    if (e instanceof Error && e.message === 'parcelas') {
+      throw new Error(
+        'No pude cargar sus parcelas (servidor ocupado). Espere unos segundos y intente de nuevo.'
+      );
+    }
+    throw e;
+  }
   if (!sections.length) throw new Error('Sin datos para el informe');
   downloadPDFReport(
     'Informe completo de mi finca',

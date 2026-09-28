@@ -40,8 +40,11 @@ export default function DashboardPage() {
     try {
       const n = await downloadFullReport();
       toast.success(`Informe descargado: ${n} secciones con gráficas`, { id: tid });
-    } catch {
-      toast.error('No hay datos suficientes para generar el informe', { id: tid });
+    } catch (e) {
+      toast.error(
+        e instanceof Error && e.message ? e.message : 'No hay datos suficientes para el informe',
+        { id: tid }
+      );
     } finally {
       setReporting(false);
     }
