@@ -40,6 +40,7 @@ export const authAPI = {
     api.post('/auth/change-password', data),
   deleteAccount: (password?: string) => api.delete('/auth/account', { data: { password } }),
   updatePlan: (plan: 'free' | 'pro' | 'business') => api.patch('/auth/plan', { plan }),
+  updateProfile: (data: { full_name?: string; phone?: string }) => api.patch('/auth/profile', data),
 };
 
 // Payment methods API (modo demo: sólo marca + últimos 4 dígitos se guardan)

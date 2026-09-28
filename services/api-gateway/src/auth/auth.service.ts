@@ -325,6 +325,7 @@ export class AuthService implements OnModuleInit {
         email: user.email,
         full_name: user.full_name,
         role: user.role,
+        phone: user.phone,
         plan: user.plan || 'free',
         has_password: Boolean(user.password_hash),
       },
@@ -346,12 +347,35 @@ export class AuthService implements OnModuleInit {
     return { id: user.id, plan: user.plan };
   }
 
-  async validateUser(
+  async updateProfile(
     userId: string,
-  ): Promise<{
+    data: { full_name?: string; phone?: string },
+  ) {
+    const user = await this.usersRepo.findOne({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('Usuario no encontrado');
+    if (data.full_name !== undefined) user.full_name = data.full_name.trim();
+    if (data.phone !== undefined) {
+      const digits = data.phone.replace(/[\s\-()]/g, '');
+      user.phone = digits === '' ? null : digits;
+    }
+    await this.usersRepo.save(user);
+    return {
+      id: user.id,
+      email: user.email,
+      full_name: user.full_name,
+      role: user.role,
+      phone: user.phone,
+      plan: user.plan || 'free',
+      has_password: Boolean(user.password_hash),
+    };
+  }
+
+  async validateUser(userId: string): Promise<{
     id: string;
     email: string;
+    full_name: string;
     role: string;
+    phone: string | null;
     plan?: string;
     has_password?: boolean;
   } | null> {
@@ -360,7 +384,9 @@ export class AuthService implements OnModuleInit {
     return {
       id: user.id,
       email: user.email,
+      full_name: user.full_name,
       role: user.role,
+      phone: user.phone,
       plan: user.plan || 'free',
       has_password: Boolean(user.password_hash),
     };

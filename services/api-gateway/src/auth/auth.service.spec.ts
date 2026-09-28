@@ -459,4 +459,46 @@ describe('AuthService', () => {
       expect(profile?.plan).toBe('free');
     });
   });
+
+  describe('updateProfile (nombre y teléfono)', () => {
+    const daniel = () => repo.users.find((u) => u.email === 'daniel@agriplatform.com')!;
+
+    it('actualiza nombre y teléfono normalizando espacios/guiones', async () => {
+      const res: any = await service.updateProfile(daniel().id, {
+        full_name: '  Daniel Nuevo  ',
+        phone: '+57 (300) 123-4567',
+      });
+      expect(res.full_name).toBe('Daniel Nuevo');
+      expect(res.phone).toBe('+573001234567');
+      expect(daniel().full_name).toBe('Daniel Nuevo');
+      expect(daniel().phone).toBe('+573001234567');
+      // el siguiente login y el perfil lo reflejan
+      const login: any = await service.login('daniel@agriplatform.com', 'Daniel.123');
+      expect(login.user.phone).toBe('+573001234567');
+      const profile = await service.validateUser(daniel().id);
+      expect(profile?.phone).toBe('+573001234567');
+      expect(profile?.full_name).toBe('Daniel Nuevo');
+    });
+
+    it('teléfono vacío lo elimina (null)', async () => {
+      await service.updateProfile(daniel().id, { phone: '+584121234567' });
+      expect(daniel().phone).toBe('+584121234567');
+      const res: any = await service.updateProfile(daniel().id, { phone: '' });
+      expect(res.phone).toBeNull();
+      expect(daniel().phone).toBeNull();
+    });
+
+    it('solo full_name no toca el teléfono', async () => {
+      await service.updateProfile(daniel().id, { phone: '+573009998877' });
+      const res: any = await service.updateProfile(daniel().id, { full_name: 'Otro Nombre' });
+      expect(res.full_name).toBe('Otro Nombre');
+      expect(res.phone).toBe('+573009998877');
+    });
+
+    it('rechaza ids de usuario inexistentes', async () => {
+      await expect(service.updateProfile('no-existe', { full_name: 'X' })).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+  });
 });
