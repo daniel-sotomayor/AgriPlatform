@@ -338,6 +338,41 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Selección de plan antes del pago en el registro (`dev`)
+
+- **Concepto**: el registro ahora pide **primero elegir plan** (Gratuito /
+  Pro / Empresarial) **y sólo después los datos de pago**. El plan elegido se
+  **guarda en el perfil** (`users.plan`, columna nueva con `default: 'free'`,
+  la sincroniza `synchronize: true`). Plan **Gratuito → se omite el paso de
+  pago** y el usuario entra directo; Pro/Empresarial → paso de pago.
+- **Backend (gateway)**: columna `plan` en `user.entity.ts`; nuevo
+  `PATCH /auth/plan` (`auth.controller.ts`, DTO con `@IsIn(['free','pro',
+  'business'])` → 400 si el plan no existe, 401 sin token) respaldado por
+  `AuthService.updatePlan`; `buildAuthResponse` y `validateUser` ahora
+  devuelven `plan` (login, registro, Google y perfil).
+- **Frontend**: nuevo `lib/plans.ts` (3 planes con precio/features) y
+  `components/plans/PlanPicker.tsx` (testids `plan-step`,
+  `plan-card-free|pro|business`); etapas de registro `account → plan →
+  payment` en `RegisterPage` **y** `LoginPage`/`GoogleSetupPanel`
+  (`onSetupDone`): crear cuenta → plan → (si paga) payment → `/`.
+  `authAPI.updatePlan` en `services/api.ts`; `User.plan` en tipos.
+- **Configuración**: la tarjeta "Plan Actual" deja el texto hardcodeado y
+  muestra el **plan real del usuario** (nombre, precio, features, badge
+  GRATIS/ACTIVO, testids `current-plan-name|badge|price`) con botón real
+  de upgrade (`upgrade-plan-btn`) que llama a `PATCH /auth/plan`.
+- **Fix (importante)**: el panel Google se **desmontaba** al completarse el
+  setup (`googleSetup` pasa a `null` en el store) perdiendo su etapa interna;
+  la etapa ahora vive en la página padre vía `onSetupDone` (afectaba también
+  al pago post-Google, bug preexistente).
+- **Verificación**: jest gateway **35/35** (+4 tests de `updatePlan`:
+  guarda/persiste, acepta free/pro/business, rechaza `gold`/id inexistente,
+  usuarios nuevos arrancan en free); `tsc` ✓ `nest build` ✓ `vite build` ✓;
+  QA local `qa-register-plan.mjs` **10/10** (registro→plan→pago Pro,
+  registro→free→entra directo, Google→plan Empresarial→pago, PATCH con
+  bodies correctos, 0 pageerror). E2E prod
+  `tests/e2e/check-prod-register-plan.mjs` (pendiente de ejecutar tras
+  deploy).
+
 ### 2026-09-28 — Selector de país con banderas SVG y dropdown con buscador (`dev` → `main`)
 
 - **Frontend**: `PhoneInput` deja el `<select>` nativo (texto largo, aspecto

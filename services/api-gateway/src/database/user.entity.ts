@@ -32,6 +32,9 @@ export class User {
   @Column({ name: 'phone', type: 'varchar', length: 30, nullable: true })
   phone: string | null;
 
+  @Column({ type: 'varchar', length: 20, default: 'free' })
+  plan: string;
+
   @Column({ type: 'varchar', length: 512, nullable: true })
   avatar: string | null;
 

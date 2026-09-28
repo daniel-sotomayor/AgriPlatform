@@ -325,20 +325,43 @@ export class AuthService implements OnModuleInit {
         email: user.email,
         full_name: user.full_name,
         role: user.role,
+        plan: user.plan || 'free',
         has_password: Boolean(user.password_hash),
       },
     };
   }
 
+  static readonly VALID_PLANS = ['free', 'pro', 'business'];
+
+  async updatePlan(userId: string, plan: string) {
+    if (!AuthService.VALID_PLANS.includes(plan)) {
+      throw new BadRequestException(
+        `Plan inválido: use uno de ${AuthService.VALID_PLANS.join(', ')}`,
+      );
+    }
+    const user = await this.usersRepo.findOne({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('Usuario no encontrado');
+    user.plan = plan;
+    await this.usersRepo.save(user);
+    return { id: user.id, plan: user.plan };
+  }
+
   async validateUser(
     userId: string,
-  ): Promise<{ id: string; email: string; role: string; has_password?: boolean } | null> {
+  ): Promise<{
+    id: string;
+    email: string;
+    role: string;
+    plan?: string;
+    has_password?: boolean;
+  } | null> {
     const user = await this.usersRepo.findOne({ where: { id: userId } });
     if (!user) return null;
     return {
       id: user.id,
       email: user.email,
       role: user.role,
+      plan: user.plan || 'free',
       has_password: Boolean(user.password_hash),
     };
   }

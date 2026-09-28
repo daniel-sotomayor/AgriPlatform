@@ -423,4 +423,40 @@ describe('AuthService', () => {
       await expect(service.deleteAccount('no-existe')).rejects.toThrow(UnauthorizedException);
     });
   });
+
+  describe('updatePlan (planes del registro)', () => {
+    const daniel = () => repo.users.find((u) => u.email === 'daniel@agriplatform.com')!;
+
+    it('guarda el plan elegido y el siguiente login lo devuelve', async () => {
+      const res = await service.updatePlan(daniel().id, 'pro');
+      expect(res.plan).toBe('pro');
+      expect(daniel().plan).toBe('pro');
+      const login: any = await service.login('daniel@agriplatform.com', 'Daniel.123');
+      expect(login.user.plan).toBe('pro');
+    });
+
+    it('acepta los tres planes: free, pro y business', async () => {
+      await service.updatePlan(daniel().id, 'business');
+      expect(daniel().plan).toBe('business');
+      await service.updatePlan(daniel().id, 'free');
+      expect(daniel().plan).toBe('free');
+    });
+
+    it('rechaza planes inválidos y usuarios inexistentes', async () => {
+      await expect(service.updatePlan(daniel().id, 'gold')).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.updatePlan('no-existe', 'pro')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(daniel().plan || 'free').toBe('free');
+    });
+
+    it('usuarios nuevos empiezan en free y el profile expone el plan', async () => {
+      const reg: any = await service.register('nuevo-plan@x.com', 'Secret123', 'Nuevo');
+      expect(reg.user.plan).toBe('free');
+      const profile = await service.validateUser(reg.user.id);
+      expect(profile?.plan).toBe('free');
+    });
+  });
 });

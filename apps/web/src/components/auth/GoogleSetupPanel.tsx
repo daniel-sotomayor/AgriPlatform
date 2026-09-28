@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowLeft, Mail } from 'lucide-react';
-import { useAuthStore, GoogleSetupPending } from '@/stores/authStore';
+import { useAuthStore } from '@/stores/authStore';
 import PhoneInput, { E164_REGEX } from '@/components/auth/PhoneInput';
-import PaymentStep from '@/components/payment/PaymentStep';
 import toast from 'react-hot-toast';
 
 function axiosMessage(error: unknown, fallback: string): string {
@@ -14,19 +12,20 @@ function axiosMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-export default function GoogleSetupPanel() {
+interface GoogleSetupPanelProps {
+  /** Se dispara cuando la cuenta Google queda creada (siguiente paso: elegir plan). */
+  onSetupDone?: () => void;
+}
+
+export default function GoogleSetupPanel({ onSetupDone }: GoogleSetupPanelProps) {
   const { googleSetup, completeGoogleSetup, cancelGoogleSetup, isLoading } = useAuthStore();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [stage, setStage] = useState<'setup' | 'payment'>('setup');
-  const [savedProfile, setSavedProfile] = useState<GoogleSetupPending['profile'] | null>(null);
-  const navigate = useNavigate();
 
-  if (stage === 'setup' && !googleSetup) return null;
-  const profile = savedProfile || googleSetup?.profile || null;
-  if (!profile) return null;
+  if (!googleSetup) return null;
+  const profile = googleSetup.profile;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,20 +42,13 @@ export default function GoogleSetupPanel() {
       return;
     }
     try {
-      const pending = googleSetup;
       await completeGoogleSetup(password, phone);
       toast.success('¡Cuenta creada!');
-      // Siguiente paso: método de pago opcional
-      if (pending) setSavedProfile(pending.profile);
-      setStage('payment');
+      onSetupDone?.();
     } catch (error) {
       toast.error(axiosMessage(error, 'No se pudo completar el registro'));
     }
   };
-
-  if (stage === 'payment') {
-    return <PaymentStep onDone={() => navigate('/')} />;
-  }
 
   const initials = (profile.full_name || profile.email || '?')
     .trim()

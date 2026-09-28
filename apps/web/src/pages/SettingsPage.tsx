@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { authAPI, paymentAPI } from '@/services/api';
 import PaymentMethodForm from '@/components/payment/PaymentMethodForm';
+import { planDef } from '@/lib/plans';
 import {
   User,
   Bell,
@@ -16,6 +17,7 @@ import {
   CheckCircle,
   Trash2,
   Plus,
+  Sparkles,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -96,6 +98,7 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [userPlan, setUserPlan] = useState<string>(user?.plan || 'free');
 
   const loadPaymentMethods = () => {
     paymentAPI
@@ -123,10 +126,21 @@ export default function SettingsPage() {
       .getProfile()
       .then((r) => {
         if (typeof r.data?.has_password === 'boolean') setHasPassword(r.data.has_password);
+        if (r.data?.plan) setUserPlan(r.data.plan);
       })
       .catch(() => {});
     loadPaymentMethods();
   }, [user]);
+
+  const upgradePlan = async (plan: 'free' | 'pro' | 'business') => {
+    try {
+      await authAPI.updatePlan(plan);
+      setUserPlan(plan);
+      toast.success(`Plan actualizado: ${planDef(plan).name}`);
+    } catch (error) {
+      toast.error('No se pudo cambiar el plan');
+    }
+  };
 
   const saveSettings = () => {
     try {
@@ -483,25 +497,57 @@ export default function SettingsPage() {
             )}
           </div>
 
-          <div className="card">
+          <div className="card" data-testid="plan-card">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <CreditCard className="w-5 h-5" />
+              <Sparkles className="w-5 h-5" />
               Plan Actual
             </h2>
             <div className="bg-primary-50 rounded-xl p-4">
-              <p className="text-primary-800 font-semibold">Plan Gratuito</p>
-              <p className="text-primary-600 text-sm mt-1">3 parcelas · Datos básicos</p>
+              <div className="flex items-center justify-between">
+                <p className="text-primary-800 font-semibold" data-testid="current-plan-name">
+                  Plan {planDef(userPlan).name}
+                </p>
+                <span
+                  data-testid="current-plan-badge"
+                  className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                    userPlan === 'free'
+                      ? 'bg-gray-200 text-gray-600'
+                      : 'bg-primary-600 text-white'
+                  }`}
+                >
+                  {userPlan === 'free' ? 'GRATIS' : 'ACTIVO'}
+                </span>
+              </div>
+              <p className="text-primary-600 text-sm mt-1" data-testid="current-plan-price">
+                {planDef(userPlan).price}
+                {planDef(userPlan).period} · {planDef(userPlan).tagline}
+              </p>
               <ul className="text-sm text-primary-700 mt-3 space-y-1">
-                <li>✓ Hasta 3 parcelas</li>
-                <li>✓ Pronóstico a 7 días</li>
-                <li>✓ Cálculo de riego FAO-56</li>
-                <li>✓ Alertas básicas</li>
-                <li className="text-primary-400">✗ Exportación de reportes</li>
-                <li className="text-primary-400">✗ Análisis avanzado</li>
+                {planDef(userPlan).features.map((f) => (
+                  <li key={f}>✓ {f}</li>
+                ))}
               </ul>
-              <button className="btn-primary w-full mt-4" onClick={() => toast.success('Próximamente')}>
-                Actualizar a Pro
-              </button>
+              {userPlan === 'free' ? (
+                <button
+                  className="btn-primary w-full mt-4"
+                  data-testid="upgrade-plan-btn"
+                  onClick={() => upgradePlan('pro')}
+                >
+                  Actualizar a Pro
+                </button>
+              ) : userPlan === 'pro' ? (
+                <button
+                  className="btn-primary w-full mt-4"
+                  data-testid="upgrade-plan-btn"
+                  onClick={() => upgradePlan('business')}
+                >
+                  Pasar a Empresarial
+                </button>
+              ) : (
+                <p className="text-xs text-primary-500 text-center mt-4" data-testid="upgrade-plan-btn">
+                  Tu plan Empresarial está activo ✓
+                </p>
+              )}
             </div>
           </div>
 
