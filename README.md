@@ -365,13 +365,16 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   sólo marca/last4; rechaza Luhn, marca desconocida, vencida, CVV y
   titular cortos; listado propio; aislamiento entre usuarios; borrado);
   `tsc --noEmit` ✓; `vite build` ✓; `nest build` ✓.
-- **Despliegue y verificación en producción** (main `__PAY_COMMIT__`):
-  `check-prod-payment.mjs` **__PAY_N__/__PAY_N__** (ciclo API con dos
-  cuentas desechables: registro, 401 sin token, alta Visa 201 sin
-  PAN/CVV en la respuesta, 400 de Luhn/marca/vencida/titular, listado
-  propio=1 y ajeno=0, limpieza; UI: tarjeta visible, formulario,
-  validación en tiempo real, alta y borrado) + `check-prod` **7/7** y
-  `check-prod-account` **10/10** de regresión.
+- **Despliegue y verificación en producción** (main `11c7a27`):
+  `check-prod-payment.mjs` **19/19** (fase API con dos cuentas
+  desechables: registro 201, 401 sin token, alta Visa 201 respondiendo
+  sólo `brand+last4` — sin PAN/CVV en la respuesta —, 400 de Luhn,
+  marca desconocida, vencida y titular corto, listado propio=1 y ajeno=0,
+  borrado de ambas cuentas 200 con cascade; fase UI en Configuración:
+  tarjeta visible, formulario abre, validación en tiempo real
+  "✓ VISA válida", alta → aparece en la lista, borrado vía UI → lista
+  vacía, sin pageerror) + `check-prod` **7/7** y `check-prod-account`
+  **10/10** de regresión.
 
 ### 2026-09-28 — Cierre de cuenta: eliminar mi cuenta (`dev` → `main`)
 
