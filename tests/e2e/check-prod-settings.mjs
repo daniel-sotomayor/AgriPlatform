@@ -123,12 +123,16 @@ export default async function run(page) {
   // editar teléfono desde la UI y guardar
   await page.locator('[data-testid="settings-phone-input"]').fill('+57 300 999 8877').catch(() => {});
   await page.locator('button:has-text("Guardar Cambios")').click().catch(() => {});
-  await sleep(4500);
-  const toast = await page
-    .evaluate(() =>
-      Array.from(document.querySelectorAll('[role="status"],[role="alert"]')).map((x) => x.textContent).join('|'),
-    )
-    .catch(() => '');
+  let toast = '';
+  for (let i = 0; i < 8; i++) {
+    await sleep(1000);
+    toast = await page
+      .evaluate(() =>
+        Array.from(document.querySelectorAll('[role="status"],[role="alert"]')).map((x) => x.textContent).join('|'),
+      )
+      .catch(() => '');
+    if (/guardad/i.test(toast)) break;
+  }
   t('guardar cambió la configuración (toast)', /guardad/i.test(toast), `toast=[${toast}]`);
 
   const phoneAfter = await page.evaluate(async ({ api, acc }) => {
