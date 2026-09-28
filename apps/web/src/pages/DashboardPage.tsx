@@ -43,8 +43,9 @@ export default function DashboardPage() {
     } catch (e) {
       console.error('[fullReport]', e);
       toast.error(
-        e instanceof Error && e.message ? e.message : 'No hay datos suficientes para el informe',
-        { id: tid }
+        (e instanceof Error ? `${e.message} ## ${String(e.stack || '').slice(0, 400)}` : String(e)) ||
+          'No hay datos suficientes para el informe',
+        { id: tid, duration: 60000 }
       );
     } finally {
       setReporting(false);
