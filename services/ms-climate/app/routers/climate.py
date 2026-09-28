@@ -6,6 +6,7 @@ from app.schemas.climate import (
     WeatherResponse,
     ForecastResponse,
     HistoricalResponse,
+    SoilMoistureResponse,
     WeatherData,
 )
 from app.services.nasa_power import NASAPowerService
@@ -78,6 +79,26 @@ async def get_historical(
         return HistoricalResponse(**_to_dict(data), cached=False)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching historical data: {str(e)}")
+
+
+@router.get("/soil-moisture", response_model=SoilMoistureResponse)
+async def get_soil_moisture(
+    lat: float = Query(..., ge=-90, le=90, description="Latitude"),
+    lon: float = Query(..., ge=-180, le=180, description="Longitude"),
+    days: int = Query(7, ge=1, le=16, description="Días de pronóstico"),
+):
+    """4.4 - Monitoreo de humedad superficial (capas0-1,1-3,3-9 cm)."""
+    cache_key = f"weather:soil-moisture:{lat}:{lon}:{days}"
+    cached = await cache.get(cache_key)
+    if cached:
+        return SoilMoistureResponse(**cached, cached=True)
+
+    try:
+        data = await open_meteo.get_soil_moisture(lat, lon, days)
+        await cache.set(cache_key, data, ttl_seconds=10800)
+        return SoilMoistureResponse(**data, cached=False)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error fetching soil moisture: {str(e)}")
 
 
 @router.get("/et0")

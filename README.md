@@ -338,6 +338,60 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Fase C: Módulo 4 Monitoreo de cultivos (productos 4.2/4.4/4.5/4.6, `dev`)
+
+**ms-climate (DINT-001)** — nuevo endpoint
+`GET /api/v1/weather/soil-moisture?lat&lon&days`:
+
+- **4.4 Humedad superficial** en capas 0–1 / 1–3 / 3–9 cm. Open-Meteo solo
+  expone `soil_moisture_*` en series **horarias** (los parámetros diarios
+  devuelven error), así que `get_soil_moisture()` promedia las horas por día
+  y devuelve además el último valor horario (`current_pct`). Cache 3 h,
+  502 si Open-Meteo falla. Esquema `SoilMoistureResponse`.
+- Tests `tests/test_soil_moisture.py` (endpoint / 422 / 502) → **pytest 10/10**.
+
+**ms-hydrology (DINT-004)** — nuevo router `app/routers/products.py`
+(prefix `/api/v1/hydrology`, registrado en `main.py`):
+
+- **4.6 / 5.4 Escurrimiento superficial** `GET /runoff?lat&lon&soil_type&days&cn`:
+  método **SCS-CN (USDA-NRCS)** con `S = 25400/CN − 254` y
+  `Q = (P − 0.2S)²/(P + 0.8S)`; CN de cultivo en hileras (A:60, B:72,
+  C:81, D:88) según grupo hidrológico derivado de la textura USDA
+  (`water_products.HSG_BY_TEXTURE`); clasificación Bajo/Moderado/Alto/
+  Muy alto (<2/<10/<25/≥25 mm) y recomendaciones por intensidad.
+- **4.5 Embalses** `GET /reservoir/balance?lat&lon`: balance
+  **precipitación − ET0** sobre 30 días pasados (archivo Open-Meteo) y 7
+  pronosticados; ET0 por **Hargreaves (FAO-56)** con radiación
+  extraterrestre Ra calculada en `water_products.extraterrestrial_radiation`
+  (modelo propio, documentado como no-medido en `sources`).
+- Nuevos módulos `app/services/met_client.py` (cliente Open-Meteo con
+  reintentos ante 429) y `app/services/water_products.py` (matemática
+  SCS-CN / Hargreaves / balance).
+- Tests `tests/test_products.py` (7 unidades + 6 API con clima simulado:
+  Q de P=50/CN=70 ≈ 5.81 mm, tendencias Subiendo/Bajando, 502/422) →
+  **pytest 27/27**.
+
+**Frontend (`apps/web`)** — sección **"Monitoreo ambiental (Módulo 4)"**
+en `CropHealthPage` con 4 tarjetas reales (centroid de la parcela,
+`climateAPI.getSoilMoisture` / `hydrologyAPI.getRunoff` /
+`hydrologyAPI.getReservoirBalance`, CORS `*` en ambos servicios):
+
+- **4.2 Nutrientes** (`n-def-card`/`n-status`): estado de N por índice
+  NDVI vs `optimalNdvi` del cultivo (Δ < −0.15 ⇒ deficiencia,
+  Δ > +0.10 ⇒ exceso), etiquetado como *proxy satelital*.
+- **4.4** (`sm-card`/`sm-pct`/`sm-source`/`sm-offline`): humedad actual
+  % + capas del último día.
+- **4.5** (`reservoir-card`/`reservoir-trend`): tendencia Subiendo/
+  Estable/Bajando + balances 30d/7d, badge "modelo".
+- **4.6** (`runoff-card`/`runoff-max`/`runoff-class`): Q máx. 7 d,
+  clase, CN y grupo hidrológico, badge SCS-CN.
+
+**Verificación**: `tsc --noEmit` limpio ·
+`check-env.mjs` **9/9** con datos reales (N=Deficiencia, humedad 16.6 %,
+tendencia Bajando, Q=0 Clase Bajo) · **E2E 92/92**.
+
+---
+
 ### 2026-09-28 — Fase B: Módulo 2 Conservación de Suelos (productos 2.1–2.4, `dev`)
 
 **Servicio ms-erosion (SCIP-002)** — nuevo endpoint

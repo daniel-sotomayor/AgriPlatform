@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { cropHealthAPI } from '../services/api';
+import { climateAPI, cropHealthAPI, hydrologyAPI } from '../services/api';
 import {
   Sprout,
   Leaf,
@@ -12,6 +12,9 @@ import {
   Calendar,
   Droplets,
   Sun,
+  FlaskConical,
+  CloudRain,
+  Waves,
 } from 'lucide-react';
 import {
   LineChart,
@@ -79,6 +82,9 @@ export default function CropHealthPage() {
   const [ndviHistory, setNdviHistory] = useState<{ date: string; ndvi: number; ndwi: number }[]>([]);
   const [dataSource, setDataSource] = useState<'loading' | 'sentinel' | 'simulated'>('loading');
   const [sceneInfo, setSceneInfo] = useState<{ scene_date?: string; cloud_cover?: number } | null>(null);
+  const [soilMoisture, setSoilMoisture] = useState<any>(null);
+  const [runoffData, setRunoffData] = useState<any>(null);
+  const [reservoirData, setReservoirData] = useState<any>(null);
 
   useEffect(() => {
     fetchParcels();
@@ -140,6 +146,41 @@ export default function CropHealthPage() {
     };
   }, [selectedParcel, parcels]);
 
+  // 4.2-4.6 - Datos ambientales (ms-climate + ms-hydrology) por centroide
+  useEffect(() => {
+    const p = parcels.find((par) => par.id === selectedParcel);
+    const ring = p?.geometry?.coordinates?.[0];
+    if (!p || !ring || ring.length < 3) {
+      setSoilMoisture(null);
+      setRunoffData(null);
+      setReservoirData(null);
+      return;
+    }
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    for (const [lng, lat] of ring) {
+      minx = Math.min(minx, lng); maxx = Math.max(maxx, lng);
+      miny = Math.min(miny, lat); maxy = Math.max(maxy, lat);
+    }
+    const lat = (miny + maxy) / 2;
+    const lon = (minx + maxx) / 2;
+    let cancelled = false;
+    climateAPI
+      .getSoilMoisture(lat, lon, 7)
+      .then((r) => { if (!cancelled) setSoilMoisture(r.data); })
+      .catch(() => { if (!cancelled) setSoilMoisture(null); });
+    hydrologyAPI
+      .getRunoff(lat, lon, p.soil_type || 'loam', 7)
+      .then((r) => { if (!cancelled) setRunoffData(r.data); })
+      .catch(() => { if (!cancelled) setRunoffData(null); });
+    hydrologyAPI
+      .getReservoirBalance(lat, lon)
+      .then((r) => { if (!cancelled) setReservoirData(r.data); })
+      .catch(() => { if (!cancelled) setReservoirData(null); });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedParcel, parcels]);
+
   const parcel = parcels.find((p) => p.id === selectedParcel);
   const crop = parcel ? CROPS.find((c) => c.id === parcel.crop_id) : null;
   const currentData = ndviHistory.length > 0 ? ndviHistory[ndviHistory.length - 1] : null;
@@ -160,6 +201,22 @@ export default function CropHealthPage() {
   const maxNdvi = ndviHistory.length > 0
     ? Math.max(...ndviHistory.map((d) => d.ndvi))
     : 0;
+
+  const nDelta = currentData && crop ? currentData.ndvi - crop.optimalNdvi : 0;
+  const nStatus =
+    nDelta < -0.15
+      ? { label: 'Deficiencia de N (posible)', cls: 'bg-red-100 text-red-700' }
+      : nDelta > 0.1
+        ? { label: 'Exceso de N (posible)', cls: 'bg-yellow-100 text-yellow-700' }
+        : { label: 'N suficiente', cls: 'bg-green-100 text-green-700' };
+
+  const smLastDay = soilMoisture?.days?.length ? soilMoisture.days[soilMoisture.days.length - 1] : null;
+  const trendCls =
+    reservoirData?.trend === 'Subiendo'
+      ? 'text-blue-600'
+      : reservoirData?.trend === 'Bajando'
+        ? 'text-orange-600'
+        : 'text-gray-700';
 
   const getRecommendations = (): string[] => {
     const recs: string[] = [];
@@ -271,6 +328,113 @@ export default function CropHealthPage() {
               <p className="text-sm text-gray-600">Última imagen</p>
               <p className="text-2xl font-bold text-gray-900">Hoy</p>
               <p className="text-sm text-purple-600">Resolución: 10m</p>
+            </div>
+          </div>
+
+          <div className="space-y-3" data-testid="env-section">
+            <p className="text-sm font-semibold text-gray-700">
+              Monitoreo ambiental (Módulo 4)
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="card border-2 border-indigo-200 bg-indigo-50" data-testid="n-def-card">
+                <div className="flex items-center justify-between mb-2">
+                  <FlaskConical className="w-8 h-8 text-indigo-600" />
+                  <span className="badge-success text-xs">4.2 Nutrientes</span>
+                </div>
+                <p className="text-sm text-gray-600">Nitrógeno (índice NDVI)</p>
+                <p className="text-4xl font-bold text-gray-900">{currentData.ndvi.toFixed(2)}</p>
+                <span
+                  data-testid="n-status"
+                  className={`inline-block mt-1 px-2 py-1 rounded-full text-xs font-medium ${nStatus.cls}`}
+                >
+                  {nStatus.label}
+                </span>
+                <p className="text-xs text-gray-500 mt-1">
+                  Óptimo {crop.optimalNdvi} · Δ {nDelta >= 0 ? '+' : ''}
+                  {nDelta.toFixed(2)} · proxy NDVI
+                </p>
+              </div>
+
+              <div className="card border-2 border-sky-200 bg-sky-50" data-testid="sm-card">
+                <div className="flex items-center justify-between mb-2">
+                  <Droplets className="w-8 h-8 text-sky-600" />
+                  <span className="badge-success text-xs">4.4 Humedad</span>
+                </div>
+                <p className="text-sm text-gray-600">Humedad superficial (0–1 cm)</p>
+                <p className="text-4xl font-bold text-gray-900">
+                  <span data-testid="sm-pct">{soilMoisture?.current_pct ?? '—'}</span>%
+                </p>
+                <p className="text-xs text-gray-500">
+                  {soilMoisture?.current_time ? `Última hora: ${soilMoisture.current_time}` : 'Sin datos de humedad'}
+                </p>
+                {smLastDay && (
+                  <p className="text-xs text-gray-600 mt-1 font-mono">
+                    0–1cm {smLastDay.sm_0_1cm_pct}% · 1–3cm {smLastDay.sm_1_3cm_pct}% · 3–9cm {smLastDay.sm_3_9cm_pct}%
+                  </p>
+                )}
+                <span
+                  data-testid={soilMoisture ? 'sm-source' : 'sm-offline'}
+                  className={`inline-block mt-2 text-xs ${soilMoisture ? 'badge-success' : 'badge-critical'}`}
+                >
+                  {soilMoisture ? 'Open-Meteo · ms-climate' : 'Sin datos de humedad'}
+                </span>
+              </div>
+
+              <div className="card border-2 border-teal-200 bg-teal-50" data-testid="reservoir-card">
+                <div className="flex items-center justify-between mb-2">
+                  <Waves className="w-8 h-8 text-teal-600" />
+                  <span className="badge-success text-xs">4.5 Embalses</span>
+                </div>
+                <p className="text-sm text-gray-600">Balance hídrico (P − ET0)</p>
+                <p className="text-3xl font-bold text-gray-900" data-testid="reservoir-trend">
+                  {reservoirData?.trend ?? '—'}
+                </p>
+                {reservoirData ? (
+                  <p className="text-xs text-gray-600 mt-1 font-mono">
+                    30d {reservoirData.past30.balance_mm > 0 ? '+' : ''}
+                    {reservoirData.past30.balance_mm} mm · próx7d {reservoirData.next7.balance_mm > 0 ? '+' : ''}
+                    {reservoirData.next7.balance_mm} mm
+                  </p>
+                ) : (
+                  <p className="text-xs text-gray-500 mt-1">Sin datos de balance</p>
+                )}
+                <span
+                  data-testid={reservoirData ? 'reservoir-source' : 'reservoir-offline'}
+                  className={`inline-block mt-2 text-xs ${reservoirData ? 'badge-success' : 'badge-critical'}`}
+                >
+                  {reservoirData ? 'Balance P−ET0 (modelo)' : 'Sin datos de embalses'}
+                </span>
+              </div>
+
+              <div className="card border-2 border-amber-200 bg-amber-50" data-testid="runoff-card">
+                <div className="flex items-center justify-between mb-2">
+                  <CloudRain className="w-8 h-8 text-amber-600" />
+                  <span className="badge-success text-xs">4.6 Escurrimiento</span>
+                </div>
+                <p className="text-sm text-gray-600">Escurrimiento máximo (7d)</p>
+                <p className="text-4xl font-bold text-gray-900">
+                  <span data-testid="runoff-max">{runoffData?.max_runoff_mm ?? '—'}</span>
+                  <span className="text-xl"> mm</span>
+                </p>
+                <p
+                  data-testid="runoff-class"
+                  className={`text-sm font-medium ${runoffData?.max_runoff_mm >= 10 ? 'text-red-600' : 'text-gray-700'}`}
+                >
+                  {runoffData ? `Clase: ${runoffData.days?.[runoffData.days.length - 1]?.classification ?? '—'}` : 'Sin datos de escurrimiento'}
+                </p>
+                {runoffData && (
+                  <p className="text-xs text-gray-600 mt-1 font-mono">
+                    CN {runoffData.curve_number} · Grupo {runoffData.hydrologic_group} · total{' '}
+                    {runoffData.total_runoff_mm} mm
+                  </p>
+                )}
+                <span
+                  data-testid={runoffData ? 'runoff-source' : 'runoff-offline'}
+                  className={`inline-block mt-2 text-xs ${runoffData ? 'badge-success' : 'badge-critical'}`}
+                >
+                  {runoffData ? 'SCS-CN · ms-hydrology' : 'Sin datos de escurrimiento'}
+                </span>
+              </div>
             </div>
           </div>
 

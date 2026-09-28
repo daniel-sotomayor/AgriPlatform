@@ -78,6 +78,8 @@ export const climateAPI = {
     climateService.get(`/api/v1/weather/historical?lat=${lat}&lon=${lon}&start_date=${start}&end_date=${end}`),
   getET0: (lat: number, lon: number) =>
     climateService.get(`/api/v1/weather/et0?lat=${lat}&lon=${lon}`),
+  getSoilMoisture: (lat: number, lon: number, days = 7) =>
+    climateService.get(`/api/v1/weather/soil-moisture?lat=${lat}&lon=${lon}&days=${days}`),
 };
 
 // Evapotranspiration API
@@ -106,6 +108,10 @@ export const hydrologyAPI = {
     hydrologyService.post(`/api/v1/sites/${siteId}/projections`, data),
   getIrrigationClassification: (siteId: string) =>
     hydrologyService.get(`/api/v1/sites/${siteId}/irrigation-classification`),
+  getRunoff: (lat: number, lon: number, soilType = 'loam', days = 7) =>
+    hydrologyService.get(`/api/v1/hydrology/runoff?lat=${lat}&lon=${lon}&soil_type=${soilType}&days=${days}`),
+  getReservoirBalance: (lat: number, lon: number) =>
+    hydrologyService.get(`/api/v1/hydrology/reservoir/balance?lat=${lat}&lon=${lon}`),
 };
 
 // Soil API (DINT-003): SoilGrids + Open-Meteo, con fallback pedotransfer

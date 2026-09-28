@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
 
-from app.routers import river_flow, health
+from app.routers import river_flow, health, products
 from app.services.usgs_client import USGSClient
 from app.services.hydrology_engine import HydrologyEngine
 from app.services.cache import CacheService
@@ -43,6 +43,7 @@ app.add_middleware(
 
 app.include_router(health.router, tags=["health"])
 app.include_router(river_flow.router, prefix="/api/v1", tags=["river-flow"])
+app.include_router(products.router, prefix="/api/v1/hydrology", tags=["products"])
 
 @app.get("/")
 async def root():
