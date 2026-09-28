@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { useParcelStore } from '@/stores/parcelStore';
 import MapView from '@/components/maps/MapView';
 import PolygonDrawMap from '@/components/maps/PolygonDrawMap';
-import { downloadCSV, downloadGeoJSON, today } from '@/lib/exporters';
+import { downloadCSV, downloadGeoJSON, downloadXLSX, today } from '@/lib/exporters';
 
 const CROPS = [
   { id: 'maiz', name: 'Maíz', emoji: '🌽' },
@@ -38,6 +38,25 @@ export default function ParcelsPage() {
     return CROPS.find((c) => c.id === cropId)?.name || cropId;
   };
 
+  const toParcelRows = () =>
+    parcels.map((p) => ({
+      id: p.id,
+      nombre: p.name,
+      cultivo: p.crop_id,
+      area_ha: p.area_ha,
+      suelo: p.soil_type,
+      riego: p.irrigation_method,
+      siembra: p.planting_date || '',
+      lat:
+        p.geometry?.coordinates?.[0]?.length > 0
+          ? ((p.geometry.coordinates[0][0][1] + p.geometry.coordinates[0][2][1]) / 2).toFixed(6)
+          : '',
+      lon:
+        p.geometry?.coordinates?.[0]?.length > 0
+          ? ((p.geometry.coordinates[0][0][0] + p.geometry.coordinates[0][2][0]) / 2).toFixed(6)
+          : '',
+    }));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -48,41 +67,21 @@ export default function ParcelsPage() {
         <div className="flex flex-wrap gap-2 justify-end">
           <button
             data-testid="export-csv"
-            onClick={() =>
-              downloadCSV(
-                parcels.map((p) => ({
-                  id: p.id,
-                  nombre: p.name,
-                  cultivo: p.crop_id,
-                  area_ha: p.area_ha,
-                  suelo: p.soil_type,
-                  riego: p.irrigation_method,
-                  siembra: p.planting_date || '',
-                  lat:
-                    p.geometry?.coordinates?.[0]?.length > 0
-                      ? (
-                          (p.geometry.coordinates[0][0][1] +
-                            p.geometry.coordinates[0][2][1]) /
-                          2
-                        ).toFixed(6)
-                      : '',
-                  lon:
-                    p.geometry?.coordinates?.[0]?.length > 0
-                      ? (
-                          (p.geometry.coordinates[0][0][0] +
-                            p.geometry.coordinates[0][2][0]) /
-                          2
-                        ).toFixed(6)
-                      : '',
-                })),
-                `parcelas-${today()}`
-              )
-            }
+            onClick={() => downloadCSV(toParcelRows(), `parcelas-${today()}`)}
             className="btn-secondary flex items-center gap-2 text-sm"
             title="Descargar parcelas en CSV"
           >
             <Download className="w-4 h-4" />
             CSV
+          </button>
+          <button
+            data-testid="export-xlsx"
+            onClick={() => downloadXLSX([{ name: 'Parcelas', rows: toParcelRows() }], `parcelas-${today()}`)}
+            className="btn-secondary flex items-center gap-2 text-sm"
+            title="Descargar parcelas en Excel"
+          >
+            <Download className="w-4 h-4" />
+            Excel
           </button>
           <button
             data-testid="export-geojson"

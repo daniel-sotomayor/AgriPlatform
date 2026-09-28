@@ -2,15 +2,80 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Plataforma de Servicios de Información Agrícola - Sistema Multi-Agente" />
-    <title>AgriPlatform - Servicios Agrícolas Inteligentes</title>
+    <title>AgriPlatform - Servicios Agrícolas Inteligentes | Datos y Pronósticos para el Campo</title>
+    <meta
+      name="description"
+      content="AgriPlatform: plataforma de datos agrícolas inteligentes. Pronósticos de precipitación y temperatura, riego de precisión, conservación de suelos (RUSLE, capacidad de uso), monitoreo NDVI, alertas y planificación territorial. Informes exportables en PDF, Excel y GeoJSON."
+    />
+    <meta
+      name="keywords"
+      content="agricultura de precisión, datos agrícolas, pronóstico agrícola, clima para agricultura, riego inteligente, conservación de suelos, erosión RUSLE, NDVI, SPI sequía, embalses, escurrimiento, nicho agroclimático, informes agrícolas, plataforma agroclimática"
+    />
+    <meta name="author" content="AgriPlatform" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#10b981" />
+    <link rel="canonical" href="https://agriplatform-web.onrender.com/" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AgriPlatform" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:url" content="https://agriplatform-web.onrender.com/" />
+    <meta property="og:title" content="AgriPlatform - Servicios Agrícolas Inteligentes" />
+    <meta
+      property="og:description"
+      content="Pronósticos, riego, conservación de suelos, salud de cultivos y planificación territorial con datos abiertos. Exporta tus informes en PDF, Excel y GeoJSON."
+    />
+    <meta property="og:image" content="https://agriplatform-web.onrender.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AgriPlatform - Servicios Agrícolas Inteligentes" />
+    <meta
+      name="twitter:description"
+      content="Pronósticos, riego, conservación de suelos, salud de cultivos y planificación territorial con datos abiertos."
+    />
+    <meta name="twitter:image" content="https://agriplatform-web.onrender.com/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "AgriPlatform",
+        "alternateName": "Plataforma de Servicios de Información Agrícola",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "es",
+        "url": "https://agriplatform-web.onrender.com/",
+        "description": "Plataforma multi-agente de datos agrícolas: pronósticos de precipitación y temperatura, cálculo de necesidades de riego, conservación de suelos, monitoreo de salud de cultivos por satélite, alertas y planificación territorial.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "featureList": [
+          "Pronósticos de precipitación y temperatura (corto, mediano y largo plazo)",
+          "Necesidades y volumen de riego (FAO-56)",
+          "Conservación de suelos: capacidad de uso, RUSLE, degradación",
+          "Monitoreo NDVI/NDWI con Sentinel-2",
+          "Alertas agroclimáticas en tiempo real",
+          "Planificación territorial y zonificación de riesgos"
+        ]
+      }
+    </script>
+
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
   </head>
   <body class="bg-gray-50">
     <div id="root"></div>
+    <noscript>
+      AgriPlatform es una plataforma de datos agrícolas inteligentes: pronósticos de precipitación y
+      temperatura a corto, mediano y largo plazo, cálculo de necesidades de riego, conservación de
+      suelos (capacidad de uso, RUSLE, degradación), monitoreo de salud de cultivos por satélite
+      (NDVI/NDWI), alertas agroclimáticas, zonificación de inundaciones, nicho agroclimático y
+      planificación territorial. Los informes se exportan en PDF, Excel y GeoJSON.
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

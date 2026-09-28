@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import {
   Droplets,
   Map,
@@ -10,11 +11,13 @@ import {
   Wind,
   Eye,
   RefreshCw,
+  Download,
 } from 'lucide-react';
 import { useParcelStore } from '@/stores/parcelStore';
 import { useAlertStore } from '@/stores/alertStore';
 import { weatherAPI, getWeatherIcon, CurrentWeather, DailyForecast } from '@/services/weather';
 import { resolveLocation } from '@/lib/parcelLocation';
+import { downloadFullReport } from '@/lib/fullReport';
 
 export default function DashboardPage() {
   const { parcels, fetchParcels } = useParcelStore();
@@ -23,11 +26,26 @@ export default function DashboardPage() {
   const [forecast, setForecast] = useState<DailyForecast[]>([]);
   const [loadingWeather, setLoadingWeather] = useState(true);
   const [locationLabel, setLocationLabel] = useState('');
+  const [reporting, setReporting] = useState(false);
 
   useEffect(() => {
     fetchParcels().then(() => loadWeather());
     refreshAlerts();
   }, [fetchParcels, refreshAlerts]);
+
+  const handleFullReport = async () => {
+    if (reporting) return;
+    setReporting(true);
+    const tid = toast.loading('Preparando su informe completo… (reúne todos los servicios)');
+    try {
+      const n = await downloadFullReport();
+      toast.success(`Informe descargado: ${n} secciones con gráficas`, { id: tid });
+    } catch {
+      toast.error('No hay datos suficientes para generar el informe', { id: tid });
+    } finally {
+      setReporting(false);
+    }
+  };
 
   const loadWeather = async () => {
     setLoadingWeather(true);
@@ -69,10 +87,21 @@ export default function DashboardPage() {
             Resumen de tu actividad agrícola{locationLabel && <> • 📍 {locationLabel}</>}
           </p>
         </div>
-        <button onClick={loadWeather} className="btn-secondary flex items-center gap-2 text-sm">
-          <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
-          Actualizar
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            data-testid="export-full-report"
+            onClick={handleFullReport}
+            disabled={reporting}
+            className="btn-primary flex items-center gap-2 text-sm disabled:opacity-60"
+          >
+            <Download className={`w-4 h-4 ${reporting ? 'animate-pulse' : ''}`} />
+            Informe completo (PDF)
+          </button>
+          <button onClick={loadWeather} className="btn-secondary flex items-center gap-2 text-sm">
+            <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
+            Actualizar
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

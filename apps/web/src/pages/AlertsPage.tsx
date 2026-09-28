@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAlertStore } from '@/stores/alertStore';
 import { useParcelStore } from '@/stores/parcelStore';
-import { downloadCSV, today } from '@/lib/exporters';
+import { downloadCSV, downloadXLSX, today } from '@/lib/exporters';
 
 export default function AlertsPage() {
   const {
@@ -42,20 +42,37 @@ export default function AlertsPage() {
 
   const filteredAlerts = filter === 'all' ? alerts : alerts.filter((a) => a.severity === filter);
 
+  const alertRows = () =>
+    alerts.map((a) => ({
+      id: a.id,
+      tipo: a.type,
+      severidad: a.severity,
+      titulo: a.title,
+      mensaje: a.message,
+      parcela: a.parcel_id || '',
+      timestamp: a.timestamp,
+      requiere_accion: a.action_required ? 'si' : 'no',
+      recomendacion: a.recommendation,
+    }));
+
   const exportAlertsCSV = () => {
     if (!alerts.length) return;
-    downloadCSV(
-      alerts.map((a) => ({
-        id: a.id,
-        tipo: a.type,
-        severidad: a.severity,
-        titulo: a.title,
-        mensaje: a.message,
-        parcela: a.parcel_id || '',
-        timestamp: a.timestamp,
-        requiere_accion: a.action_required ? 'si' : 'no',
-        recomendacion: a.recommendation,
-      })),
+    downloadCSV(alertRows(), `alertas-${today()}`);
+  };
+
+  const exportAlertsXLSX = () => {
+    if (!alerts.length) return;
+    downloadXLSX(
+      [
+        { name: 'Alertas', rows: alertRows() },
+        {
+          name: 'Resumen',
+          rows: ['critical', 'warning', 'info'].map((sev) => ({
+            severidad: sev,
+            cantidad: alerts.filter((a) => a.severity === sev).length,
+          })),
+        },
+      ],
       `alertas-${today()}`
     );
   };
@@ -87,7 +104,7 @@ export default function AlertsPage() {
             Monitoreo en tiempo real • Última actualización: {lastUpdate.toLocaleTimeString('es')}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button onClick={refreshAlerts} disabled={loading} className="btn-secondary flex items-center gap-2">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Verificar
@@ -100,6 +117,16 @@ export default function AlertsPage() {
             >
               <Download className="w-4 h-4" />
               CSV
+            </button>
+          )}
+          {alerts.length > 0 && (
+            <button
+              data-testid="export-alerts-xlsx"
+              onClick={exportAlertsXLSX}
+              className="btn-secondary flex items-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              Excel
             </button>
           )}
           {alerts.length > 0 && (

@@ -338,6 +338,49 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Fase 0: Exportación Excel, PDF visual con gráficas, informe completo y SEO (`dev`)
+
+**Exportación Excel (SheetJS `xlsx` 0.18.5)** — `apps/web/src/lib/exporters.ts`
+nuevo `downloadXLSX(sheets, filename)` (hojas múltiples con anchos de
+columna). Botones nuevos con testid: `export-xlsx` (parcelas),
+`export-xlsx-detail` (ficha de parcela), `export-alerts-xlsx` (alertas) y
+`export-analytics-xlsx` (análisis, bloques por hoja). CSV/GeoJSON siguen
+igual.
+
+**PDF visual rediseñado** — `downloadPDFReport` ahora tiene cabecera con
+marca, títulos de sección con marcador verde, tablas rayadas, gráficas de
+barras (`drawBarChart`, admite valores negativos con barras rojas — SPI) y
+**gráficas de línea** (`kind: 'line'`, polilínea con marcadores: NDVI),
+pie de paginación `páginas` y cajas **"QUE SIGNIFICA ESTO"** (`plain`):
+explicación en lenguaje sencillo pensado para campesinos (qué significa el
+número, qué hacer). Gráficas nuevas en ficha de parcela (textura; pérdida
+vs. tolerable) y en análisis (SPI histórico, precipitación, rendimiento).
+
+**Informe completo `informe-completo-YYYY-MM-DD.pdf`** — nuevo
+`apps/web/src/lib/fullReport.ts` + botón `export-full-report` en el
+Dashboard. Recorre **todos los servicios en paralelo** (con `guard` de
+timeout y degradación: cada sección se omite si su servicio no responde):
+parcelas, clima hoy, pronóstico 7 días, SPI/GDD/CMIP6, satélite NDVI
+(línea), RUSLE + capacidad USDA, humedad por capas (4.4), escurrimiento +
+balance de embalses (4.5/4.6), estadísticas FAO/Banco Mundial, alertas
+activas, aptitud territorial (planificación AHP), noticias (knowledge) y
+plan de acción de la semana. **10 gráficas + cajas de interpretación** en
+lenguaje llano; cubre así los seis bloques de servicios del PDF oficial.
+
+**SEO** — `index.html`: title/description/keywords, canonical, robots,
+Open Graph (+ `og:image`), Twitter Card, JSON-LD `SoftwareApplication`,
+`noscript`. Archivos nuevos `public/robots.txt`, `public/sitemap.xml`
+(8 URLs), `public/og-image.png` (46 KB, PIL) y `public/favicon.svg`.
+
+**Responsive** — `AlertsPage`: cabecera con `flex-wrap` (390 px dejaba
+`scrollWidth=436` con el botón Excel nuevo).
+
+**Tests** — `check-export.mjs` **12/12** (incluye
+`informe-completo-*.pdf`), nuevo `check-seo.mjs` **11/11**, E2E **92/92**,
+`tsc --noEmit` limpio. Pendiente (pospuesto a petición): renombrar marca a
+*DatoT* y Fase F (planes de servicio, hasta definir pagos).
+
+
 ### 2026-09-28 — Fase C: Módulo 4 Monitoreo de cultivos (productos 4.2/4.4/4.5/4.6, `dev`)
 
 **ms-climate (DINT-001)** — nuevo endpoint
