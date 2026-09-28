@@ -36,6 +36,23 @@ class RusleResponse(BaseModel):
     cached: bool = False
 
 
+class CapabilityResponse(BaseModel):
+    latitude: float
+    longitude: float
+    land_capability_class: str = Field(..., description="Clase USDA I–VIII")
+    subclasses: List[str] = Field(..., description="Limitaciones: e=erosión, s=suelo, c=clima")
+    soil_loss_t_ha_yr: float
+    tolerable_t_ha_yr: float
+    slope_pct: Optional[float] = None
+    annual_precip_mm: Optional[float] = None
+    permitted_uses: str
+    measures: List[str] = Field(..., description="2.1 medidas prácticas de conservación")
+    limitations: List[str] = Field(..., description="2.4 limitantes y condiciones de manejo")
+    factors: RusleFactors
+    sources: Dict[str, str]
+    cached: bool = False
+
+
 class HealthResponse(BaseModel):
     status: str
     agent: str

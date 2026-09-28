@@ -338,6 +338,36 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Fase B: Módulo 2 Conservación de Suelos (productos 2.1–2.4, `dev`)
+
+**Servicio ms-erosion (SCIP-002)** — nuevo endpoint
+`GET /api/v1/erosion/capability?lat&lon&crop_id&soil_type`:
+
+- **2.2 Clasificación de capacidad de uso** clase I–VIII según metodología
+  USDA (Handbook 210), con reglas documentadas en
+  `app/services/capability.py`: matriz pendiente × erosión (A vs tolerable
+  T=10), piso climático (<500 mm ⇒ mínimo III), VIII si A>5·T,
+  VII si precip<200 mm; subclases **e** (erosión), **s** (suelo),
+  **c** (clima).
+- **2.1 Medidas prácticas** (`conservation_measures`): catálogo que crece
+  con la clase (cobertura, contorno, barreras, terrazas, siembra directa,
+  reforestación, enmiendas según limitaciones).
+- **2.4 Limitantes y manejo** (`limitations_text` + `USES` por clase).
+- Reutiliza el pipeline RUSLE real (R=archivo, K=SoilGrids, LS=elevación).
+- **pytest30/30** (16 nuevos: clases límite, subclases, medidas
+  crecientes, endpoint mockeado, 502/422).
+
+**Frontend** — nueva pestaña **"Conservación de Suelos"**
+(`/soil-conservation`, ruta en App.tsx, ícono Mountain en Sidebar tras
+Agua y Riego): selector de parcela + 4 tarjetas numeradas como el PDF
+(`capability-card` 2.2 con clase USDA y chips de subclase, `measures-card`
+2.1, `loss-card` 2.3 RUSLE con factores R/K/LS/C/P, `limitations-card`
+2.4), badges `soilcap-source`/`soilcap-offline`/`soilcap-loading`,
+`erosionAPI.getCapability` en api.ts.
+
+**Tests**: navegador `check-soilcap.mjs` **8/8** (clase III real para
+Parcela SinWebGL,4 medidas,2 limitantes, A=11.04), tsc 0, E2E **92/92**.
+
 ### 2026-09-28 — Fase A: Exportación CSV/PDF/GeoJSON (PDF requisito 12, rama `dev`)
 
 **Nuevo módulo `apps/web/src/lib/exporters.ts`** con `rowsToCSV`,

@@ -177,6 +177,11 @@ export const erosionAPI = {
       params: { lat, lon, crop_id: cropId, soil_type: soilType, practice },
       timeout: 60000,
     }),
+  getCapability: (lat: number, lon: number, cropId?: string, soilType?: string) =>
+    erosionService.get('/api/v1/erosion/capability', {
+      params: { lat, lon, crop_id: cropId, soil_type: soilType },
+      timeout: 60000,
+    }),
 };
 
 // Stats API (DINT-005): estadísticas agrícolas World Bank (tendencia + anomalías)

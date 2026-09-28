@@ -17,6 +17,7 @@ import AnalyticsPage from '@/pages/AnalyticsPage';
 import NewsPage from '@/pages/NewsPage';
 import HelpPage from '@/pages/HelpPage';
 import TerritorialPlanningPage from '@/pages/TerritorialPlanningPage';
+import SoilConservationPage from '@/pages/SoilConservationPage';
 import { useEffect } from 'react';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="parcels" element={<ParcelsPage />} />
           <Route path="parcels/:id" element={<ParcelDetailPage />} />
           <Route path="irrigation" element={<IrrigationPage />} />
+          <Route path="soil-conservation" element={<SoilConservationPage />} />
           <Route path="weather" element={<WeatherPage />} />
           <Route path="alerts" element={<AlertsPage />} />
           <Route path="settings" element={<SettingsPage />} />
