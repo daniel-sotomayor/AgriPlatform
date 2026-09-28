@@ -338,6 +338,38 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Cierre de cuenta: eliminar mi cuenta (`dev` → `main`)
+
+- **api-gateway**: nuevo `DELETE /auth/account` (requiere JWT). Para
+  cuentas con contraseña local exige la contraseña actual (400 si falta,
+  401 si es incorrecta) y borra primero las parcelas del usuario y luego
+  la cuenta (eliminación dura, sin datos residuales); las cuentas
+  creadas solo con Google (sin contraseña) se eliminan con el token de
+  sesión. `has_password` se agrega a las respuestas de
+  login/register/google-complete y a `GET /auth/profile` (vía
+  `validateUser`) para que la UI sepa qué confirmación pedir. Tras el
+  borrado el JWT queda inválido (la estrategia no encuentra el usuario
+  → 401 → la app cierra sesión).
+- **Frontend**: **"Zona de Peligro"** en Configuración
+  (`data-testid="delete-account-card"`) con advertencia de
+  irreversible; pide la contraseña actual (o escribir **ELIMINAR** si la
+  cuenta es solo Google, según `has_password` del profile), confirmación
+  nativa del navegador y tras éxito hace `logout()` + navegación a
+  `/login`. `User.has_password` y `authAPI.deleteAccount()`.
+- **Verificación local**: jest **23/23** (4 nuevos: contraseña
+  requerida; borrado correcto con parcelas — sólo las del usuario,
+  quedan las ajenas — y login posterior 401; cuenta Google sin
+  contraseña sin password; id inexistente); pytest **168/168**; `tsc
+  --noEmit` ✓; `nest build` ✓; `vite build` ✓.
+- **Despliegue y verificación en producción** (main `2a53216`): ciclo
+  completo con cuenta desechable vía curl: registro 201 → sin contraseña
+  400 "Se requiere la contraseña" → clave incorrecta 401 → clave correcta
+  200 `{"success":true,"message":"Cuenta eliminada"}` → login posterior
+  401 (cuenta borrada); `check-prod-account.mjs` **10/10** (tarjeta
+  visible, Daniel ve campo de contraseña, `has_password=true`,
+  401/400/401 de la API, cuenta de Daniel intacta, sin pageerror) +
+  `check-prod` **7/7** de regresión.
+
 ### 2026-09-28 — Registro Google de primera vez: contraseña + teléfono (`dev` → `main`)
 
 - **api-gateway**: `POST /auth/google` ya **no crea la cuenta en la primera
