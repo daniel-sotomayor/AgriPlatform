@@ -338,6 +338,38 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Configuración más cómoda: teléfono real, sin rol, contraseña plegada (`dev` → `main`)
+
+- **Informe del usuario**: en *Información Personal* no se veía el teléfono
+  (el perfil no lo traía y `saveSettings` no persistía nada), sobraba el
+  campo *Rol* y el formulario de *Cambiar Contraseña* estaba siempre a la
+  vista.
+- **Backend**: nuevo `PATCH /auth/profile` (`full_name` opcional ≥2, `phone`
+  opcional con patrón E.164 **o vacío para eliminarlo**; normaliza
+  espacios/guiones/paréntesis y guarda `null` si se vacía); 400 con teléfono
+  inválido, 401 sin token. `buildAuthResponse` (login/registro/Google) y
+  `validateUser` (perfil) ahora incluyen **`full_name` y `phone`**, así el
+  teléfono del usuario llega al frontend. jest **39/39** (+4 tests de
+  `updateProfile`: normalización, vacío→null, parcial, id inexistente).
+- **Frontend (`SettingsPage`)**:
+  - *Información Personal*: **teléfono precargado desde el perfil** y
+    **persiste al guardar** (PATCH al backend + actualiza store/localStorage);
+    nombre y teléfono en **2 columnas** en desktop; **campo Rol eliminado**;
+    correo **solo lectura** con nota (no hay endpoint de cambio de email).
+  - *Cambiar Contraseña*: **plegado** — sólo aparece al pulsar el toggle
+    "Mostrar/Ocultar" (chevron), testids `password-toggle`/`password-form`.
+  - Guardar es **real** (antes sólo escribía en localStorage).
+- **Verificación**: `tsc` ✓ `nest build` ✓ `vite build` ✓; QA local
+  `qa-settings.mjs` **9/9** (teléfono precargado, sin Rol, oculto→toggle→
+  oculta, email readonly, PATCH con body correcto, toast, 0 pageerror).
+- **Producción**: e2e `tests/e2e/check-prod-settings.mjs` **18/18**
+  (API: perfil con nombre, PATCH normaliza `+57 (300) 111-2233` →
+  `+573001112233`, persistencia tras login, 400 inválido, 401 sin token,
+  vacío→null; UI: teléfono visible, sin Rol, contraseña plegada con toggle,
+  guardar desde la UI persiste `+573009998877`, limpieza 200) ·
+  regresión **check-prod 7/7 · check-prod-payment 19/19 · check-prod-account
+  10/10 · check-prod-register-plan 17/17**.
+
 ### 2026-09-28 — Selección de plan antes del pago en el registro (`dev`)
 
 - **Concepto**: el registro ahora pide **primero elegir plan** (Gratuito /
