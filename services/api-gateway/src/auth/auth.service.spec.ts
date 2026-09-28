@@ -242,7 +242,7 @@ describe('AuthService', () => {
       expect(res.user.full_name).toBe('Nuevo Usuario');
 
       const user = repo.users.find((u) => u.email === 'nuevo@gmail.com')!;
-      expect(user.phone).toBe('+506 8888-7777');
+      expect(user.phone).toBe('+50688887777');
       expect(user.google_id).toBe('g-new');
       expect(user.email_verified).toBe(true);
       expect(user.role).toBe('farmer');
@@ -256,20 +256,38 @@ describe('AuthService', () => {
 
     it('rechaza un setup_token inválido o expirado', async () => {
       await expect(
-        service.completeGoogleSetup('token-falso-xyz', 'Secret123', '88887777'),
+        service.completeGoogleSetup('token-falso-xyz', 'Secret123', '+584242987214'),
       ).rejects.toThrow(BadRequestException);
       expect(repo.users.filter((u) => u.email !== 'daniel@agriplatform.com')).toHaveLength(0);
     });
 
     it('valida longitud de contraseña y formato de teléfono', async () => {
       const token = await requestSetup('valida@gmail.com', 'g-val');
-      await expect(service.completeGoogleSetup(token, '123', '88887777')).rejects.toThrow(
+      await expect(service.completeGoogleSetup(token, '123', '+584242987214')).rejects.toThrow(
         BadRequestException,
       );
       await expect(service.completeGoogleSetup(token, 'Secret123', 'no-tel')).rejects.toThrow(
         BadRequestException,
       );
+      // Sin código de país (número nacional a secas) no es E.164 válido
+      await expect(service.completeGoogleSetup(token, 'Secret123', '4242987214')).rejects.toThrow(
+        BadRequestException,
+      );
       expect(repo.users.find((u) => u.email === 'valida@gmail.com')).toBeUndefined();
+    });
+
+    it('normaliza a E.164 sin espacios/guiones/paréntesis (+58 → +584242987214)', async () => {
+      const token = await requestSetup('venezuela@gmail.com', 'g-ve');
+
+      const res: any = await service.completeGoogleSetup(
+        token,
+        'Secret123',
+        '+58 (424) 298-7214',
+      );
+      expect(res.access_token).toBe('signed-jwt');
+
+      const user = repo.users.find((u) => u.email === 'venezuela@gmail.com')!;
+      expect(user.phone).toBe('+584242987214');
     });
 
     it('no duplica la cuenta si otra pestaña ya la creó (conserva clave existente)', async () => {
@@ -287,12 +305,12 @@ describe('AuthService', () => {
         email_verified: true,
       });
 
-      const res: any = await service.completeGoogleSetup(token, 'NuevaClave1', '88887777');
+      const res: any = await service.completeGoogleSetup(token, 'NuevaClave1', '+18095551234');
       expect(res.access_token).toBe('signed-jwt');
 
       const users = repo.users.filter((u) => u.email === 'carrera@gmail.com');
       expect(users).toHaveLength(1);
-      expect(users[0].phone).toBe('88887777');
+      expect(users[0].phone).toBe('+18095551234');
       expect(await bcrypt.compare('OtraClave.1', users[0].password_hash)).toBe(true);
       expect(await bcrypt.compare('NuevaClave1', users[0].password_hash)).toBe(false);
     });

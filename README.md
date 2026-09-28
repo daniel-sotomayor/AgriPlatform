@@ -347,8 +347,11 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   (vínculo Google sin duplicar, igual que antes). Nuevo
   `POST /auth/google/complete` (`setup_token`, `password` ≥6, `phone`):
   crea la cuenta con hash bcrypt + teléfono y devuelve el JWT normal.
-  Valida teléfono (`^\+?[0-9][0-9\s\-()]{6,19}$`), rechaza token
-  inválido/expirado y no duplica si otra pestaña ya creó la cuenta
+  El teléfono se **normaliza a E.164** (quita espacios/guiones/paréntesis)
+  y exige `^\+[1-9]\d{6,14}$` con código de país, p. ej.
+  `+58 (424) 298-7214` → se guarda `+584242987214` (listo para enviar
+  códigos de verificación por SMS/WhatsApp si olvida la clave); rechaza
+  token inválido/expirado y no duplica si otra pestaña ya creó la cuenta
   (conserva la contraseña existente y solo completa lo que falte).
   Columna `users.phone` (varchar 30, `synchronize` la agrega en arranque).
 - **Frontend**: componente `GoogleSetupPanel` (contraseña + confirmar +
@@ -357,11 +360,20 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   en `/login` y `/register` cuando `authStore.googleSetup` está pendiente;
   `authStore.loginWithGoogle` guarda el estado y `completeGoogleSetup`
   cierra el registro guardando sesión (`localStorage` + navegación `/`).
-- **Verificación**: api-gateway jest **18/18** (flujo setup completo:
-  creación con bcrypt, token inválido, validaciones, carrera entre
-  pestañas, cuenta existente sin setup); pytest **168/168** (sin cambios
-  Python); `tsc --noEmit` ✓; `nest build` ✓; `vite build` ✓; e2e
-  `06-google-auth.mjs` ampliado con chequeo de
+- **Campo de teléfono con selector de país**: componente `PhoneInput`
+  con catálogo de **192 países** (códigos de marcación internacional
+  ITU E.164, los mismos que usa WhatsApp; banderas y nombre en español;
+  longitud exacta para países conocidos como VE 10, CO 10, MX 10,
+  BR 11…), detección automática del país por `navigator.language`
+  (fallback VE), campo nacional **sólo dígitos en tiempo real** (las
+  letras ni se capturan, se elimina el 0 inicial de marcación local),
+  estado ✅/✗ en vivo con longitud por país y vista previa del E.164 que
+  se guardará; al cambiar de país se recorta si excede el máximo.
+- **Verificación**: api-gateway jest **19/19** (flujo setup completo:
+  creación con bcrypt, token inválido, validaciones, normalización
+  E.164, carrera entre pestañas, cuenta existente sin setup); pytest
+  **168/168** (sin cambios Python); `tsc --noEmit` ✓; `nest build` ✓;
+  `vite build` ✓; e2e `06-google-auth.mjs` ampliado con chequeo de
   `POST /auth/google/complete` → 400 con `setup_token` inválido.
 - **Despliegue y verificación en producción** (main `0eb8c24`):
   `check-prod-google.mjs` **9/9** (login/register renderizan, botón
