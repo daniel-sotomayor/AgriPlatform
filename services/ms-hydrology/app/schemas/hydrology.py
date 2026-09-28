@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import Dict, List, Optional
 from datetime import date
 
 
@@ -63,3 +63,44 @@ class SiteInfoResponse(BaseModel):
     site_name: str
     coordinates: dict
     drainage_area_sq_mi: Optional[float]
+
+
+# --- Productos del PDF: 4.5/4.6/5.4 ---
+
+class RunoffDay(BaseModel):
+    date: str
+    precip_mm: float
+    runoff_mm: float
+    classification: str
+
+
+class RunoffResponse(BaseModel):
+    """4.6/5.4 - Escurrimiento superficial SCS-CN."""
+    latitude: float
+    longitude: float
+    curve_number: float
+    hydrologic_group: str
+    method: str
+    days: List[RunoffDay]
+    max_runoff_mm: float
+    total_runoff_mm: float
+    recommendations: List[str]
+    sources: Dict[str, str]
+
+
+class BalancePeriod(BaseModel):
+    precip_mm: float
+    et0_mm: float
+    balance_mm: float
+
+
+class ReservoirBalanceResponse(BaseModel):
+    """4.5 - Balance precipitación-ET0 y tendencia de nivel."""
+    latitude: float
+    longitude: float
+    past30: BalancePeriod
+    next7: BalancePeriod
+    trend: str
+    interpretation: str
+    method: str
+    sources: Dict[str, str]

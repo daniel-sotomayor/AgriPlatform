@@ -9,7 +9,9 @@ import {
   RefreshCw,
   Gauge,
   Thermometer,
+  Download,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import {
   BarChart,
   Bar,
@@ -28,6 +30,7 @@ import { useParcelStore } from '@/stores/parcelStore';
 import { weatherAPI, DailyForecast } from '@/services/weather';
 import { forecastAPI, statsAPI } from '@/services/api';
 import { resolveLocation, getLocationFromParcels } from '@/lib/parcelLocation';
+import { downloadCSV, today } from '@/lib/exporters';
 
 interface ForecastIndices {
   spi: number | null;
@@ -207,6 +210,42 @@ export default function AnalyticsPage() {
     }
   };
 
+  const exportAnalyticsCSV = () => {
+    const rows: Record<string, unknown>[] = [];
+    if (indices) {
+      rows.push(
+        { bloque: 'Indicadores_climaticos', concepto: 'SPI-1', valor: indices.spi ?? '', detalle: indices.spiLabel },
+        { bloque: 'Indicadores_climaticos', concepto: 'GDD_7d_base10', valor: indices.gdd ?? '', detalle: 'grados-dia acumulados' },
+        { bloque: 'Indicadores_climaticos', concepto: 'Delta_Tmax_2040', valor: indices.deltaTmax ?? '', detalle: 'CMIP6 vs 2015-2024' },
+        { bloque: 'Indicadores_climaticos', concepto: 'Delta_precip_2040_pct', valor: indices.deltaPrecipPct ?? '', detalle: 'CMIP6 vs 2015-2024' }
+      );
+    }
+    if (yields) {
+      for (const y of yields) {
+        rows.push({
+          bloque: 'Rendimiento_cereales',
+          concepto: y.name,
+          valor: y.latest_value ?? '',
+          detalle: `${y.latest_year ?? ''} kg/ha | tendencia ${y.trend_pct_per_year ?? ''} %/anio | z=${y.anomaly_z ?? ''}`,
+        });
+      }
+    }
+    forecast.forEach((d) =>
+      rows.push({
+        bloque: 'Clima_7_dias',
+        concepto: d.date,
+        valor: d.tempMax,
+        detalle: `max C, min ${d.tempMin} C, precip ${d.precipitation} mm, uv ${d.uvIndex}`,
+      })
+    );
+    if (!rows.length) {
+      toast.error('No hay datos para exportar todavía');
+      return;
+    }
+    downloadCSV(rows, `analisis-${today()}`);
+    toast.success('CSV de análisis descargado');
+  };
+
   const totalArea = parcels.reduce((sum, p) => sum + (p.area_ha || 0), 0);
 
   const cropDistribution = Object.entries(
@@ -267,10 +306,20 @@ export default function AnalyticsPage() {
           <h1 className="text-2xl font-bold text-gray-900">Análisis</h1>
           <p className="text-gray-600">Estadísticas y tendencias de tu actividad</p>
         </div>
-        <button onClick={loadWeather} className="btn-secondary flex items-center gap-2 text-sm">
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          Actualizar
-        </button>
+        <div className="flex flex-wrap gap-2 justify-end">
+          <button
+            data-testid="export-analytics-csv"
+            onClick={exportAnalyticsCSV}
+            className="btn-secondary flex items-center gap-2 text-sm"
+          >
+            <Download className="w-4 h-4" />
+            Exportar CSV
+          </button>
+          <button onClick={loadWeather} className="btn-secondary flex items-center gap-2 text-sm">
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualizar
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

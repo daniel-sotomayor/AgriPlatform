@@ -11,6 +11,7 @@ import {
   BookOpen,
   HelpCircle,
   Globe,
+  Mountain,
 } from 'lucide-react';
 import { useAlertStore } from '@/stores/alertStore';
 
@@ -18,6 +19,7 @@ const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Mis Parcelas', href: '/parcels', icon: Map },
   { name: 'Agua y Riego', href: '/irrigation', icon: Droplets },
+  { name: 'Conservación de Suelos', href: '/soil-conservation', icon: Mountain },
   { name: 'Pronósticos', href: '/weather', icon: Cloud },
   { name: 'Salud Cultivos', href: '/crop-health', icon: Sprout },
   { name: 'Análisis', href: '/analytics', icon: BarChart3 },

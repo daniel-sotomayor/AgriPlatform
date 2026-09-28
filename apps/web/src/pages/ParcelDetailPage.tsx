@@ -14,11 +14,13 @@ import {
   Cloud,
   TrendingUp,
   Mountain,
+  Download,
 } from 'lucide-react';
 import { useParcelStore } from '@/stores/parcelStore';
 import MapView from '@/components/maps/MapView';
 import { weatherAPI, getWeatherIcon, CurrentWeather } from '@/services/weather';
 import { soilAPI, erosionAPI } from '@/services/api';
+import { downloadCSV, downloadPDFReport, today } from '@/lib/exporters';
 
 const EROSION_COLORS: Record<string, string> = {
   Leve: 'bg-green-100 text-green-700',
@@ -155,6 +157,135 @@ export default function ParcelDetailPage() {
     : daysSincePlanting < crop.cycle * 0.8 ? 'Desarrollo/Medio'
     : 'Final'
     : '—';
+
+  const exportParcelPDF = () => {
+    downloadPDFReport(
+      `Ficha de Parcela: ${parcel.name}`,
+      `AgriPlatform - Reporte ${today()}`,
+      [
+        {
+          heading: 'Parcela',
+          rows: [
+            ['Cultivo', crop?.name || parcel.crop_id],
+            ['Area', `${parcel.area_ha} ha`],
+            ['Tipo de suelo', soil?.name || form.soil_type],
+            [
+              'Metodo de riego',
+              `${method?.name || form.irrigation_method}${method ? ` (eficiencia ${method.efficiency}%)` : ''}`,
+            ],
+            ['Fecha de siembra', form.planting_date || 'No definida'],
+            [
+              'Dias desde siembra',
+              daysSincePlanting !== null ? String(daysSincePlanting) : 'No definida',
+            ],
+            ['Etapa del cultivo', growthStage],
+          ],
+        },
+        {
+          heading: 'Clima actual',
+          rows: weather
+            ? [
+                ['Temperatura', `${weather.temperature} °C`],
+                ['Sensacion termica', `${weather.apparentTemperature} °C`],
+                ['Humedad relativa', `${weather.humidity}%`],
+                ['Viento', `${weather.windSpeed} km/h`],
+                ['Precipitacion', `${weather.precipitation} mm`],
+                ['Condicion', weather.weatherDescription],
+              ]
+            : [['Estado', 'No disponible']],
+        },
+        {
+          heading: 'Propiedades del suelo (SoilGrids)',
+          rows: soilProps
+            ? [
+                ['Textura USDA', soilProps.texture?.label_es ?? '—'],
+                ['pH', soilProps.ph != null ? String(soilProps.ph) : '—'],
+                [
+                  'Materia organica',
+                  soilProps.organic_carbon_pct != null
+                    ? `${soilProps.organic_carbon_pct}%`
+                    : '—',
+                ],
+                ['Arena', soilProps.sand_pct != null ? `${soilProps.sand_pct}%` : '—'],
+                ['Limo', soilProps.silt_pct != null ? `${soilProps.silt_pct}%` : '—'],
+                ['Arcilla', soilProps.clay_pct != null ? `${soilProps.clay_pct}%` : '—'],
+                [
+                  'Agua disponible',
+                  soilProps.available_water_mm_per_m != null
+                    ? `${soilProps.available_water_mm_per_m} mm/m`
+                    : '—',
+                ],
+              ]
+            : [['Estado', 'No disponible']],
+        },
+        {
+          heading: 'Perdida de suelo - RUSLE',
+          rows: erosion
+            ? [
+                ['Perdida estimada', `${erosion.soil_loss_t_ha_yr} t/ha/anio`],
+                ['Clasificacion', erosion.classification],
+                ['Tolerable', `${erosion.tolerable_t_ha_yr} t/ha/anio`],
+                ['Factor R (erosividad)', String(erosion.factors.R)],
+                ['Factor K (erodabilidad)', String(erosion.factors.K)],
+                ['Factor LS (topografia)', String(erosion.factors.LS)],
+                ['Factor C (cobertura)', String(erosion.factors.C)],
+                ['Factor P (practicas)', String(erosion.factors.P)],
+                ...(erosion.recommendations || [])
+                  .slice(0, 4)
+                  .map((r: string, i: number): [string, string] => [
+                    `Recomendacion ${i + 1}`,
+                    r,
+                  ]),
+              ]
+            : [['Estado', erosionSource === 'offline' ? 'Servicio no disponible' : 'No cargado']],
+        },
+      ],
+      `parcela-${parcel.name}-${today()}`
+    );
+    toast.success('Ficha PDF descargada');
+  };
+
+  const exportParcelCSV = () => {
+    const rows: Record<string, unknown>[] = [
+      { seccion: 'Parcela', campo: 'Nombre', valor: parcel.name },
+      { seccion: 'Parcela', campo: 'Cultivo', valor: crop?.name || parcel.crop_id },
+      { seccion: 'Parcela', campo: 'Area_ha', valor: parcel.area_ha },
+      { seccion: 'Parcela', campo: 'Suelo', valor: soil?.name || form.soil_type },
+      { seccion: 'Parcela', campo: 'Riego', valor: method?.name || form.irrigation_method },
+      { seccion: 'Parcela', campo: 'Siembra', valor: form.planting_date || '' },
+      ...(weather
+        ? ([
+            { seccion: 'Clima', campo: 'Temperatura_C', valor: weather.temperature },
+            { seccion: 'Clima', campo: 'Humedad_pct', valor: weather.humidity },
+            { seccion: 'Clima', campo: 'Viento_kmh', valor: weather.windSpeed },
+            { seccion: 'Clima', campo: 'Precipitacion_mm', valor: weather.precipitation },
+          ] as Record<string, unknown>[])
+        : []),
+      ...(soilProps
+        ? ([
+            { seccion: 'Suelo', campo: 'Textura_USDA', valor: soilProps.texture?.label_es ?? '' },
+            { seccion: 'Suelo', campo: 'pH', valor: soilProps.ph ?? '' },
+            { seccion: 'Suelo', campo: 'Materia_organica_pct', valor: soilProps.organic_carbon_pct ?? '' },
+            { seccion: 'Suelo', campo: 'Arena_pct', valor: soilProps.sand_pct ?? '' },
+            { seccion: 'Suelo', campo: 'Arcilla_pct', valor: soilProps.clay_pct ?? '' },
+          ] as Record<string, unknown>[])
+        : []),
+      ...(erosion
+        ? ([
+            { seccion: 'Erosion_RUSLE', campo: 'Perdida_t_ha_anio', valor: erosion.soil_loss_t_ha_yr },
+            { seccion: 'Erosion_RUSLE', campo: 'Clasificacion', valor: erosion.classification },
+            { seccion: 'Erosion_RUSLE', campo: 'Tolerable_t_ha_anio', valor: erosion.tolerable_t_ha_yr },
+            { seccion: 'Erosion_RUSLE', campo: 'Factor_R', valor: erosion.factors.R },
+            { seccion: 'Erosion_RUSLE', campo: 'Factor_K', valor: erosion.factors.K },
+            { seccion: 'Erosion_RUSLE', campo: 'Factor_LS', valor: erosion.factors.LS },
+            { seccion: 'Erosion_RUSLE', campo: 'Factor_C', valor: erosion.factors.C },
+            { seccion: 'Erosion_RUSLE', campo: 'Factor_P', valor: erosion.factors.P },
+          ] as Record<string, unknown>[])
+        : []),
+    ];
+    downloadCSV(rows, `parcela-${parcel.name}-${today()}`);
+    toast.success('CSV descargado');
+  };
 
   const handleSave = async () => {
     try {
@@ -454,6 +585,22 @@ export default function ParcelDetailPage() {
               <Droplets className="w-5 h-5 text-water-500" /> Acciones Rápidas
             </h2>
             <div className="space-y-2">
+              <button
+                data-testid="export-pdf"
+                onClick={exportParcelPDF}
+                className="block w-full btn-primary text-center py-2"
+              >
+                <Download className="w-4 h-4 inline mr-2" />
+                Descargar Ficha (PDF)
+              </button>
+              <button
+                data-testid="export-csv-detail"
+                onClick={exportParcelCSV}
+                className="block w-full btn-secondary text-center py-2"
+              >
+                <Download className="w-4 h-4 inline mr-2" />
+                Exportar Datos (CSV)
+              </button>
               <Link
                 to={`/irrigation?parcel=${parcel.id}`}
                 className="block w-full btn-water text-center py-2"

@@ -62,3 +62,21 @@ class HistoricalResponse(BaseModel):
     source: str = "nasa_power"
     cached: bool = False
     timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+
+class SoilMoistureDay(BaseModel):
+    """4.4 - Humedad volumétrica diaria promedio por capa (%)."""
+    date: str
+    sm_0_1cm_pct: Optional[float] = None
+    sm_1_3cm_pct: Optional[float] = None
+    sm_3_9cm_pct: Optional[float] = None
+
+
+class SoilMoistureResponse(BaseModel):
+    latitude: float
+    longitude: float
+    current_pct: Optional[float] = None
+    current_time: Optional[str] = None
+    days: List[SoilMoistureDay]
+    source: str = "open-meteo"
+    cached: bool = False

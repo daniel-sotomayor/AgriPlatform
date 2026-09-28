@@ -159,3 +159,65 @@ class OpenMeteoService:
         except httpx.HTTPError as e:
             logger.error(f"Open-Meteo historical error: {e}")
             raise
+
+    async def get_soil_moisture(self, lat: float, lon: float, days: int = 7) -> Dict[str, Any]:
+        """4.4 - Humedad superficial horaria (Open-Meteo, capas0-1/1-3/3-9 cm).
+
+        Open-Meteo solo expone soil_moisture_* en series HORARIAS; se promedia
+        por día y se devuelve además el último valor horario como 'actual'.
+        """
+        params = {
+            "latitude": lat,
+            "longitude": lon,
+            "hourly": "soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm",
+            "past_days": 3,
+            "forecast_days": days,
+            "timezone": "auto",
+        }
+        response = await self._get_with_retry(OPEN_METEO_BASE_URL, params)
+        data = response.json()
+        hourly = data.get("hourly", {})
+        times = hourly.get("time", [])
+        layers = {
+            "0_1": hourly.get("soil_moisture_0_to_1cm", []),
+            "1_3": hourly.get("soil_moisture_1_to_3cm", []),
+            "3_9": hourly.get("soil_moisture_3_to_9cm", []),
+        }
+
+        per_day: Dict[str, Dict[str, List[float]]] = {}
+        for i, iso in enumerate(times):
+            bucket = per_day.setdefault(iso[:10], {"0_1": [], "1_3": [], "3_9": []})
+            for key, values in layers.items():
+                if i < len(values) and values[i] is not None:
+                    bucket[key].append(float(values[i]))
+
+        def _avg(vals: List[float]) -> float | None:
+            return round(sum(vals) / len(vals) * 100, 1) if vals else None
+
+        out_days = [
+            {
+                "date": day,
+                "sm_0_1cm_pct": _avg(b["0_1"]),
+                "sm_1_3cm_pct": _avg(b["1_3"]),
+                "sm_3_9cm_pct": _avg(b["3_9"]),
+            }
+            for day, b in sorted(per_day.items())
+        ]
+
+        current_pct: float | None = None
+        current_time: str | None = None
+        for i in range(len(times) - 1, -1, -1):
+            vals = layers["0_1"]
+            if i < len(vals) and vals[i] is not None:
+                current_pct = round(float(vals[i]) * 100, 1)
+                current_time = times[i]
+                break
+
+        return {
+            "latitude": lat,
+            "longitude": lon,
+            "current_pct": current_pct,
+            "current_time": current_time,
+            "days": out_days,
+            "source": "open-meteo",
+        }

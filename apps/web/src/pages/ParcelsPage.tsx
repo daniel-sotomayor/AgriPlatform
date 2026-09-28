@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MapPin, Plus, Trash2, Edit, Droplets, Leaf, Map as MapIcon, LayoutGrid } from 'lucide-react';
+import { MapPin, Plus, Trash2, Edit, Droplets, Leaf, Map as MapIcon, LayoutGrid, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useParcelStore } from '@/stores/parcelStore';
 import MapView from '@/components/maps/MapView';
 import PolygonDrawMap from '@/components/maps/PolygonDrawMap';
+import { downloadCSV, downloadGeoJSON, today } from '@/lib/exporters';
 
 const CROPS = [
   { id: 'maiz', name: 'Maíz', emoji: '🌽' },
@@ -44,7 +45,54 @@ export default function ParcelsPage() {
           <h1 className="text-2xl font-bold text-gray-900">Mis Parcelas</h1>
           <p className="text-gray-600">Gestiona tus terrenos agrícolas</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 justify-end">
+          <button
+            data-testid="export-csv"
+            onClick={() =>
+              downloadCSV(
+                parcels.map((p) => ({
+                  id: p.id,
+                  nombre: p.name,
+                  cultivo: p.crop_id,
+                  area_ha: p.area_ha,
+                  suelo: p.soil_type,
+                  riego: p.irrigation_method,
+                  siembra: p.planting_date || '',
+                  lat:
+                    p.geometry?.coordinates?.[0]?.length > 0
+                      ? (
+                          (p.geometry.coordinates[0][0][1] +
+                            p.geometry.coordinates[0][2][1]) /
+                          2
+                        ).toFixed(6)
+                      : '',
+                  lon:
+                    p.geometry?.coordinates?.[0]?.length > 0
+                      ? (
+                          (p.geometry.coordinates[0][0][0] +
+                            p.geometry.coordinates[0][2][0]) /
+                          2
+                        ).toFixed(6)
+                      : '',
+                })),
+                `parcelas-${today()}`
+              )
+            }
+            className="btn-secondary flex items-center gap-2 text-sm"
+            title="Descargar parcelas en CSV"
+          >
+            <Download className="w-4 h-4" />
+            CSV
+          </button>
+          <button
+            data-testid="export-geojson"
+            onClick={() => downloadGeoJSON(parcels, `parcelas-${today()}`)}
+            className="btn-secondary flex items-center gap-2 text-sm"
+            title="Descargar polígonos en GeoJSON"
+          >
+            <Download className="w-4 h-4" />
+            GeoJSON
+          </button>
           <div className="flex bg-gray-100 rounded-lg p-1">
             <button
               onClick={() => setViewMode('grid')}
