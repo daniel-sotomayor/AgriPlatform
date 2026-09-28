@@ -63,10 +63,22 @@ class FakeParcelsRepo {
   });
 }
 
+class FakePaymentMethodsRepo {
+  methods: any[] = [];
+  delete = jest.fn(async (criteria: any) => {
+    const before = this.methods.length;
+    this.methods = this.methods.filter(
+      (m) => !Object.entries(criteria).every(([k, v]) => m[k] === v),
+    );
+    return { affected: before - this.methods.length };
+  });
+}
+
 describe('AuthService', () => {
   let service: AuthService;
   let repo: FakeUserRepo;
   let parcelsRepo: FakeParcelsRepo;
+  let paymentsRepo: FakePaymentMethodsRepo;
   // Round-trip JWT simulado: sign() registra el payload y verify() lo devuelve,
   // igual que el JwtService real (mismo secreto para firma y verificación).
   const setupTokenStore = new Map<string, any>();
@@ -100,6 +112,7 @@ describe('AuthService', () => {
   beforeEach(async () => {
     repo = new FakeUserRepo();
     parcelsRepo = new FakeParcelsRepo();
+    paymentsRepo = new FakePaymentMethodsRepo();
     setupTokenStore.clear();
     repo.users.push({
       id: randomUUID(),
@@ -113,7 +126,7 @@ describe('AuthService', () => {
       is_active: true,
       email_verified: true,
     });
-    service = new AuthService(jwtService as any, repo as any, parcelsRepo as any);
+    service = new AuthService(jwtService as any, repo as any, parcelsRepo as any, paymentsRepo as any);
     setGoogleConfig('test-client-id.apps.googleusercontent.com');
   });
 
@@ -360,19 +373,25 @@ describe('AuthService', () => {
       expect(repo.users.find((u) => u.id === daniel().id)).toBeTruthy();
     });
 
-    it('elimina la cuenta y sus parcelas con la contraseña correcta', async () => {
+    it('elimina la cuenta, sus parcelas y sus métodos de pago', async () => {
       parcelsRepo.parcels.push(
         { id: 'p1', user_id: daniel().id },
         { id: 'p2', user_id: daniel().id },
         { id: 'p3', user_id: 'otro-usuario' },
       );
+      paymentsRepo.methods.push(
+        { id: 'pm1', user_id: daniel().id },
+        { id: 'pm2', user_id: 'otro-usuario' },
+      );
 
       const res: any = await service.deleteAccount(daniel().id, 'Daniel.123');
       expect(res.success).toBe(true);
       expect(repo.users.find((u) => u.id === daniel().id)).toBeUndefined();
-      // Se eliminan sólo las parcelas del usuario
+      // Se eliminan sólo las parcelas y métodos de pago del usuario
       expect(parcelsRepo.parcels).toHaveLength(1);
       expect(parcelsRepo.parcels[0].id).toBe('p3');
+      expect(paymentsRepo.methods).toHaveLength(1);
+      expect(paymentsRepo.methods[0].id).toBe('pm2');
 
       // La sesión ya no sirve: el login con esa cuenta falla
       await expect(service.login('daniel@agriplatform.com', 'Daniel.123')).rejects.toThrow(

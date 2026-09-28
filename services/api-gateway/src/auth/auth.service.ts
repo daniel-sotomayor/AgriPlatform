@@ -12,6 +12,7 @@ import * as bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import { User } from '../database/user.entity';
 import { Parcel } from '../database/parcel.entity';
+import { PaymentMethod } from '../payments/payment-method.entity';
 
 export interface UserPayload {
   sub: string;
@@ -29,6 +30,7 @@ export class AuthService implements OnModuleInit {
     private jwtService: JwtService,
     @InjectRepository(User) private usersRepo: Repository<User>,
     @InjectRepository(Parcel) private parcelsRepo: Repository<Parcel>,
+    @InjectRepository(PaymentMethod) private paymentMethodsRepo: Repository<PaymentMethod>,
   ) {}
 
   async onModuleInit() {
@@ -140,6 +142,7 @@ export class AuthService implements OnModuleInit {
     }
 
     await this.parcelsRepo.delete({ user_id: userId });
+    await this.paymentMethodsRepo.delete({ user_id: userId });
     await this.usersRepo.delete({ id: userId });
 
     return { success: true, message: 'Cuenta eliminada' };

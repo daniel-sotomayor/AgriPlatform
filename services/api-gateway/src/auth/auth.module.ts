@@ -8,10 +8,11 @@ import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
 import { User } from '../database/user.entity';
 import { Parcel } from '../database/parcel.entity';
+import { PaymentMethod } from '../payments/payment-method.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Parcel]),
+    TypeOrmModule.forFeature([User, Parcel, PaymentMethod]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
-import { authAPI } from '@/services/api';
+import { authAPI, paymentAPI } from '@/services/api';
+import PaymentMethodForm from '@/components/payment/PaymentMethodForm';
 import {
   User,
   Bell,
@@ -14,8 +15,19 @@ import {
   EyeOff,
   CheckCircle,
   Trash2,
+  Plus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+interface PaymentMethod {
+  id: string;
+  brand: string;
+  last4: string;
+  exp_month: number;
+  exp_year: number;
+  holder: string;
+  is_default: boolean;
+}
 
 interface Settings {
   fullName: string;
@@ -82,6 +94,25 @@ export default function SettingsPage() {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+
+  const loadPaymentMethods = () => {
+    paymentAPI
+      .list()
+      .then((r) => setPaymentMethods(r.data || []))
+      .catch(() => {});
+  };
+
+  const removePaymentMethod = async (id: string) => {
+    try {
+      await paymentAPI.remove(id);
+      toast.success('Método de pago eliminado');
+      loadPaymentMethods();
+    } catch (error) {
+      toast.error('No se pudo eliminar el método de pago');
+    }
+  };
 
   useEffect(() => {
     setSettings(loadSettings(user));
@@ -94,6 +125,7 @@ export default function SettingsPage() {
         if (typeof r.data?.has_password === 'boolean') setHasPassword(r.data.has_password);
       })
       .catch(() => {});
+    loadPaymentMethods();
   }, [user]);
 
   const saveSettings = () => {
@@ -379,6 +411,78 @@ export default function SettingsPage() {
         </div>
 
         <div className="space-y-4">
+          <div className="card" data-testid="payment-methods-card">
+            <h2 className="text-lg font-semibold mb-1 flex items-center gap-2">
+              <CreditCard className="w-5 h-5" />
+              Métodos de pago
+            </h2>
+            <p className="text-xs text-gray-500 mb-4">
+              Modo demostración · sin cobros reales · sólo se guarda la marca y los últimos 4
+              dígitos
+            </p>
+
+            {paymentMethods.length === 0 && !showPaymentForm && (
+              <p className="text-sm text-gray-500 mb-4" data-testid="payment-methods-empty">
+                No hay métodos de pago guardados.
+              </p>
+            )}
+
+            <div className="space-y-2 mb-4">
+              {paymentMethods.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg"
+                  data-testid="payment-method-item"
+                >
+                  <span className="text-[10px] font-bold bg-gray-900 text-white px-2 py-1 rounded uppercase">
+                    {m.brand}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900">
+                      •••• {m.last4}
+                      <span className="ml-2 text-xs text-gray-500">
+                        {String(m.exp_month).padStart(2, '0')}/{m.exp_year}
+                      </span>
+                    </p>
+                    <p className="text-xs text-gray-500 truncate">{m.holder}</p>
+                  </div>
+                  {m.is_default && (
+                    <span className="text-[10px] font-semibold text-primary-700 bg-primary-50 px-2 py-1 rounded">
+                      Principal
+                    </span>
+                  )}
+                  <button
+                    onClick={() => removePaymentMethod(m.id)}
+                    className="text-gray-400 hover:text-red-500"
+                    aria-label="Eliminar método de pago"
+                    data-testid="payment-method-delete"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {!showPaymentForm ? (
+              <button
+                onClick={() => setShowPaymentForm(true)}
+                className="w-full py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-600 hover:border-primary-400 hover:text-primary-600 flex items-center justify-center gap-2"
+                data-testid="payment-add-toggle"
+              >
+                <Plus className="w-4 h-4" />
+                Agregar método de pago
+              </button>
+            ) : (
+              <PaymentMethodForm
+                onSuccess={() => {
+                  setShowPaymentForm(false);
+                  loadPaymentMethods();
+                }}
+                testIdPrefix="setcard"
+              />
+            )}
+          </div>
+
           <div className="card">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <CreditCard className="w-5 h-5" />
