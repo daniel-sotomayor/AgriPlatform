@@ -65,11 +65,11 @@ const DEFAULT_WEIGHTS: CriteriaWeights = {
 };
 
 const SUITABILITY_LEVELS: Record<string, { color: string; bg: string }> = {
-  Excelente: { color: 'text-green-700', bg: 'bg-green-100' },
-  Buena: { color: 'text-green-600', bg: 'bg-green-50' },
-  Moderada: { color: 'text-yellow-600', bg: 'bg-yellow-50' },
-  Limitada: { color: 'text-orange-600', bg: 'bg-orange-50' },
-  'No apta': { color: 'text-red-600', bg: 'bg-red-50' },
+  Excelente: { color: 'text-green-700 dark:text-green-300', bg: 'bg-green-100 dark:bg-green-900/40' },
+  Buena: { color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/30' },
+  Moderada: { color: 'text-yellow-600', bg: 'bg-yellow-50 dark:bg-yellow-900/30' },
+  Limitada: { color: 'text-orange-600', bg: 'bg-orange-50 dark:bg-orange-900/30' },
+  'No apta': { color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-900/30' },
 };
 
 function getSuitability(score: number): ZoneResult['suitability'] {
@@ -217,22 +217,22 @@ function parcelInput(p: Parcel) {
 }
 
 const CLASS_CHIP: Record<string, string> = {
-  Leve: 'bg-green-100 text-green-700',
-  Moderada: 'bg-yellow-100 text-yellow-700',
-  Fuerte: 'bg-orange-100 text-orange-700',
-  Severa: 'bg-red-100 text-red-700',
-  Baja: 'bg-green-100 text-green-700',
-  Media: 'bg-yellow-100 text-yellow-700',
-  Alta: 'bg-orange-100 text-orange-700',
-  'Muy alta': 'bg-red-100 text-red-700',
-  'Muy adecuado': 'bg-green-100 text-green-700',
+  Leve: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300',
+  Moderada: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300',
+  Fuerte: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
+  Severa: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
+  Baja: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300',
+  Media: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300',
+  Alta: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
+  'Muy alta': 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
+  'Muy adecuado': 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300',
   Adecuado: 'bg-lime-100 text-lime-700',
-  Limitado: 'bg-yellow-100 text-yellow-700',
-  'No adecuado': 'bg-red-100 text-red-700',
+  Limitado: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300',
+  'No adecuado': 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
 };
 
 function chipClass(value: string): string {
-  return CLASS_CHIP[value] || 'bg-gray-100 text-gray-600';
+  return CLASS_CHIP[value] || 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400';
 }
 
 /** Tarjeta del Módulo 5: carga → datos; falto → badge n-def. */
@@ -259,7 +259,7 @@ function M5Card({
           {title}
         </h3>
         {!loading && !ok && (
-          <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded" data-testid={`${testId}-nodef`}>
+          <span className="text-[10px] bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-1.5 py-0.5 rounded" data-testid={`${testId}-nodef`}>
             n-def
           </span>
         )}
@@ -269,7 +269,7 @@ function M5Card({
       ) : ok ? (
         children
       ) : (
-        <p className="text-xs text-gray-500">Servicio no disponible (servicio caído o sin red).</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">Servicio no disponible (servicio caído o sin red).</p>
       )}
     </div>
   );
@@ -390,7 +390,7 @@ export default function TerritorialPlanningPage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-bold text-gray-900">Planificación Territorial</h1>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Planificación Territorial</h1>
             {!loading && offline && (
               <span className="badge-success text-xs" data-testid="planning-offline">
                 Zonificación de demostración (servicio no disponible)
@@ -402,7 +402,7 @@ export default function TerritorialPlanningPage() {
               </span>
             )}
           </div>
-          <p className="text-gray-600">Análisis multi-criterio para zonificación agrícola (SCIP-005)</p>
+          <p className="text-gray-600 dark:text-gray-400">Análisis multi-criterio para zonificación agrícola (SCIP-005)</p>
         </div>
         <button onClick={resetWeights} className="btn-secondary">
           Restablecer Pesos
@@ -411,22 +411,22 @@ export default function TerritorialPlanningPage() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Puntuación promedio</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Puntuación promedio</p>
           <p className="text-2xl font-bold">{avgScore.toFixed(1)}</p>
           <p className="text-xs text-gray-400">de 100</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Zona óptima</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Zona óptima</p>
           <p className="text-2xl font-bold text-green-600 truncate">{bestZone?.name.split(' - ')[0]}</p>
           <p className="text-xs text-gray-400">{bestZone?.score} pts</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Zonas analizadas</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Zonas analizadas</p>
           <p className="text-2xl font-bold">{zones.length}</p>
           <p className="text-xs text-gray-400">5 criterios</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Suma de pesos</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Suma de pesos</p>
           <p className={`text-2xl font-bold ${weightSum === 100 ? 'text-green-600' : 'text-red-500'}`}>
             {weightSum}%
           </p>
@@ -440,7 +440,7 @@ export default function TerritorialPlanningPage() {
             <Calculator className="w-5 h-5 text-primary-500" />
             Pesos de Criterios
           </h2>
-          <p className="text-sm text-gray-500 mb-4">
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
             Ajusta la importancia de cada criterio para la evaluación
           </p>
           <div className="space-y-4">
@@ -448,7 +448,7 @@ export default function TerritorialPlanningPage() {
               { key: 'water' as const, label: 'Disponibilidad de Agua', icon: Droplets, color: 'text-blue-500' },
               { key: 'soil' as const, label: 'Calidad de Suelo', icon: Mountain, color: 'text-amber-600' },
               { key: 'climate' as const, label: 'Clima Favorable', icon: Sun, color: 'text-orange-500' },
-              { key: 'slope' as const, label: 'Pendiente Terreno', icon: Wind, color: 'text-gray-500' },
+              { key: 'slope' as const, label: 'Pendiente Terreno', icon: Wind, color: 'text-gray-500 dark:text-gray-400' },
               { key: 'market' as const, label: 'Acceso a Mercado', icon: TrendingUp, color: 'text-green-500' },
             ].map((item) => (
               <div key={item.key}>
@@ -465,14 +465,14 @@ export default function TerritorialPlanningPage() {
                   max="60"
                   value={weights[item.key]}
                   onChange={(e) => updateWeight(item.key, +e.target.value)}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-500"
+                  className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-primary-500"
                 />
               </div>
             ))}
           </div>
 
-          <div className="mt-6 p-4 bg-primary-50 rounded-xl">
-            <p className="text-sm font-medium text-primary-800 flex items-center gap-1">
+          <div className="mt-6 p-4 bg-primary-50 dark:bg-primary-900/30 rounded-xl">
+            <p className="text-sm font-medium text-primary-800 dark:text-primary-200 flex items-center gap-1">
               <Info className="w-4 h-4" /> Método AHP simplificado
             </p>
             <p className="text-xs text-primary-600 mt-1">
@@ -490,12 +490,12 @@ export default function TerritorialPlanningPage() {
             </h2>
             <div className="space-y-3">
               {loading && (
-                <p className="text-sm text-gray-500 animate-pulse" data-testid="planning-loading">
+                <p className="text-sm text-gray-500 dark:text-gray-400 animate-pulse" data-testid="planning-loading">
                   Evaluando aptitud de tus parcelas con datos reales...
                 </p>
               )}
               {!loading && zones.length === 0 && (
-                <p className="text-sm text-gray-500" data-testid="planning-empty">
+                <p className="text-sm text-gray-500 dark:text-gray-400" data-testid="planning-empty">
                   Aún no tienes parcelas. Crea una parcela para ver su aptitud multi-criterio.
                 </p>
               )}
@@ -507,8 +507,8 @@ export default function TerritorialPlanningPage() {
                     onClick={() => setSelectedZone(selectedZone === z.id ? null : z.id)}
                     className={`w-full p-4 rounded-xl border-2 transition-all text-left ${
                       selectedZone === z.id
-                        ? 'border-primary-400 bg-primary-50'
-                        : 'border-gray-100 hover:border-gray-200 bg-white'
+                        ? 'border-primary-400 bg-primary-50 dark:bg-primary-900/30'
+                        : 'border-gray-100 dark:border-gray-700 hover:border-gray-200 dark:hover:border-gray-600 bg-white dark:bg-gray-800'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -521,7 +521,7 @@ export default function TerritorialPlanningPage() {
                           <p className="font-semibold">{z.name}</p>
                           <div className="flex flex-wrap gap-1 mt-1">
                             {z.crops.map((c) => (
-                              <span key={c} className="text-xs bg-gray-100 px-2 py-0.5 rounded-full">
+                              <span key={c} className="text-xs bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">
                                 {c}
                               </span>
                             ))}
@@ -537,7 +537,7 @@ export default function TerritorialPlanningPage() {
                         </span>
                       </div>
                     </div>
-                    <div className="mt-3 h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="mt-3 h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{ width: `${z.score}%`, backgroundColor: z.color }}
@@ -557,7 +557,7 @@ export default function TerritorialPlanningPage() {
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 mb-3">Perfil de Criterios</h3>
+                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Perfil de Criterios</h3>
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <RadarChart data={radarData(zone)}>
@@ -577,12 +577,12 @@ export default function TerritorialPlanningPage() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-2 text-sm">
                     {Object.entries(zone.criteria).map(([key, val]) => (
-                      <div key={key} className="p-2 bg-gray-50 rounded-lg">
-                        <p className="text-xs text-gray-500 capitalize">
+                      <div key={key} className="p-2 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                        <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">
                           {key === 'water' ? 'Agua' : key === 'soil' ? 'Suelo' : key === 'climate' ? 'Clima' : key === 'slope' ? 'Pendiente' : 'Mercado'}
                         </p>
                         <p className="font-bold">{val}/100</p>
-                        <div className="h-1.5 bg-gray-200 rounded-full mt-1">
+                        <div className="h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full mt-1">
                           <div
                             className="h-full rounded-full"
                             style={{ width: `${val}%`, backgroundColor: zone.color }}
@@ -591,15 +591,15 @@ export default function TerritorialPlanningPage() {
                       </div>
                     ))}
                   </div>
-                  <div className="p-3 bg-blue-50 rounded-lg">
-                    <p className="text-sm font-medium text-blue-800 mb-1">Recomendación</p>
-                    <p className="text-sm text-blue-700">{zone.recommendation}</p>
+                  <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+                    <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-1">Recomendación</p>
+                    <p className="text-sm text-blue-700 dark:text-blue-300">{zone.recommendation}</p>
                   </div>
-                  <div className="p-3 bg-green-50 rounded-lg">
-                    <p className="text-sm font-medium text-green-800 mb-1">Cultivos Sugeridos</p>
+                  <div className="p-3 bg-green-50 dark:bg-green-900/30 rounded-lg">
+                    <p className="text-sm font-medium text-green-800 dark:text-green-200 mb-1">Cultivos Sugeridos</p>
                     <div className="flex flex-wrap gap-1">
                       {zone.crops.map((c) => (
-                        <span key={c} className="text-xs bg-green-100 px-2 py-0.5 rounded-full">
+                        <span key={c} className="text-xs bg-green-100 dark:bg-green-900/40 px-2 py-0.5 rounded-full">
                           {c}
                         </span>
                       ))}
@@ -649,7 +649,7 @@ export default function TerritorialPlanningPage() {
             </span>
           )}
         </div>
-        <p className="text-sm text-gray-500 mb-4">
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
           5.1 capacidad futura · 5.2 inundaciones · 5.3 degradación · 5.4 escurrimiento · 5.5 nicho · 5.6 caudal futuro
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -667,7 +667,7 @@ export default function TerritorialPlanningPage() {
                   <span className="text-gray-400 mx-1">→</span>
                   {m5.capFuture.future.land_capability_class}
                 </p>
-                <p className="text-xs text-gray-500">clase de capacidad · horizonte {m5.capFuture.horizon}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">clase de capacidad · horizonte {m5.capFuture.horizon}</p>
                 <p className="text-sm">
                   Pérdida:{' '}
                   <b>{m5.capFuture.current.soil_loss_t_ha_yr}</b>
@@ -697,7 +697,7 @@ export default function TerritorialPlanningPage() {
                     {m5.flood.classification}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   P95 {m5.flood.p95_precip_mm} mm · {(m5.flood.wet_days_frac * 100).toFixed(0)}% días con lluvia · pendiente{' '}
                   {m5.flood.slope_pct}%
                 </p>
@@ -723,7 +723,7 @@ export default function TerritorialPlanningPage() {
                     {m5.degradation.degradation}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   {m5.degradation.soil_loss_t_ha_yr} t/ha/año vs tolerable {m5.degradation.tolerable_t_ha_yr} t/ha/año
                 </p>
                 <p className="text-xs text-gray-400">{m5.degradation.recommendations?.[0]}</p>
@@ -746,7 +746,7 @@ export default function TerritorialPlanningPage() {
                     ['AMC II', m5.runoffMod.cn_ii],
                     ['AMC III', m5.runoffMod.cn_iii],
                   ].map(([label, cn]) => (
-                    <span key={label as string} className="text-xs bg-gray-100 px-2 py-0.5 rounded-full">
+                    <span key={label as string} className="text-xs bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">
                       {label}: CN {cn}
                     </span>
                   ))}
@@ -756,7 +756,7 @@ export default function TerritorialPlanningPage() {
                     b.runoff_ii_mm > a.runoff_ii_mm ? b : a,
                   );
                   return (
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
                       Mayor escurrimiento: <b>{wettest.label}</b> {wettest.runoff_ii_mm} mm (AMC II) sobre{' '}
                       {wettest.precip_mm} mm de lluvia
                     </p>
@@ -808,7 +808,7 @@ export default function TerritorialPlanningPage() {
                   <span className="text-gray-400 mx-1">→</span>
                   {m5.futureFlow.future.specific_l_s_km2} l/s/km²
                 </p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   horizonte {m5.futureFlow.horizon} · lluvia {m5.futureFlow.precip_delta_pct}% · T{' '}
                   +{m5.futureFlow.tmax_delta_c} °C
                 </p>

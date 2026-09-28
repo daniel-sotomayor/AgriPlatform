@@ -107,9 +107,9 @@ export default function GoogleLoginButton({ onSuccess, mode = 'continue' }: Goog
   return (
     <div className="my-5" data-testid="google-login-button">
       <div className="relative flex items-center mb-4">
-        <div className="flex-1 border-t border-gray-200" />
-        <span className="px-3 text-sm text-gray-500">o continúa con</span>
-        <div className="flex-1 border-t border-gray-200" />
+        <div className="flex-1 border-t border-gray-200 dark:border-gray-700" />
+        <span className="px-3 text-sm text-gray-500 dark:text-gray-400">o continúa con</span>
+        <div className="flex-1 border-t border-gray-200 dark:border-gray-700" />
       </div>
       <div className="flex justify-center">
         <div ref={buttonRef} />

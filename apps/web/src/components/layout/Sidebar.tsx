@@ -50,17 +50,17 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
         />
       )}
       <aside
-        className={`fixed left-0 top-0 z-40 w-64 h-screen bg-white border-r border-gray-200 transition-transform duration-200 ease-out md:translate-x-0 ${
+        className={`fixed left-0 top-0 z-40 w-64 h-screen bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transition-transform duration-200 ease-out md:translate-x-0 ${
           open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
-      <div className="flex items-center gap-2 px-6 py-5 border-b border-gray-200">
+      <div className="flex items-center gap-2 px-6 py-5 border-b border-gray-200 dark:border-gray-700">
         <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
           <Droplets className="w-5 h-5 text-white" />
         </div>
         <div>
-          <h1 className="text-lg font-bold text-gray-900">AgriPlatform</h1>
-          <p className="text-xs text-gray-500">Servicios Agrícolas</p>
+          <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">AgriPlatform</h1>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Servicios Agrícolas</p>
         </div>
       </div>
 
@@ -79,7 +79,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
               <item.icon className="w-5 h-5" />
               <span>{item.name}</span>
               {item.name === 'Alertas' && unreadCount > 0 && (
-                <span className="ml-auto bg-red-100 text-red-600 text-xs font-medium px-2 py-0.5 rounded-full">
+                <span className="ml-auto bg-red-100 dark:bg-red-900/40 text-red-600 text-xs font-medium px-2 py-0.5 rounded-full">
                   {unreadCount}
                 </span>
               )}
@@ -87,7 +87,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
           ))}
         </div>
 
-        <div className="border-t border-gray-200 pt-4 mt-4 space-y-1">
+        <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4 space-y-1">
           {secondaryNav.map((item) => (
             <NavLink
               key={item.name}
@@ -103,8 +103,8 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
           ))}
         </div>
 
-        <div className="mt-4 p-4 bg-primary-50 rounded-xl">
-          <p className="text-sm font-medium text-primary-800">Plan Gratuito</p>
+        <div className="mt-4 p-4 bg-primary-50 dark:bg-primary-900/30 rounded-xl">
+          <p className="text-sm font-medium text-primary-800 dark:text-primary-200">Plan Gratuito</p>
           <p className="text-xs text-primary-600 mt-1">
             3 parcelas, datos básicos
           </p>

@@ -20,7 +20,11 @@ import {
   Sparkles,
   ChevronDown,
   ChevronUp,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
+import { useThemeStore } from '@/stores/themeStore';
 import toast from 'react-hot-toast';
 
 interface PaymentMethod {
@@ -86,6 +90,7 @@ function loadSettings(user: any): Settings {
 
 export default function SettingsPage() {
   const { user, logout } = useAuthStore();
+  const { mode: themeMode, setMode: setThemeMode } = useThemeStore();
   const navigate = useNavigate();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [saved, setSaved] = useState(false);
@@ -247,8 +252,8 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Configuración</h1>
-          <p className="text-gray-600">Administra tu cuenta y preferencias</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Configuración</h1>
+          <p className="text-gray-600 dark:text-gray-400">Administra tu cuenta y preferencias</p>
         </div>
         <button onClick={saveSettings} className="btn-primary flex items-center gap-2">
           {saved ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
@@ -293,7 +298,7 @@ export default function SettingsPage() {
                   type="email"
                   value={settings.email}
                   readOnly
-                  className="input-field bg-gray-50 cursor-not-allowed"
+                  className="input-field bg-gray-50 dark:bg-gray-900 cursor-not-allowed"
                   title="El correo no se puede cambiar"
                   data-testid="settings-email-input"
                 />
@@ -316,7 +321,7 @@ export default function SettingsPage() {
                 <Key className="w-5 h-5" />
                 Cambiar Contraseña
               </h2>
-              <span className="text-sm text-primary-600 flex items-center gap-1 group-hover:text-primary-700">
+              <span className="text-sm text-primary-600 flex items-center gap-1 group-hover:text-primary-700 dark:text-primary-300">
                 {showPasswordForm ? 'Ocultar' : 'Mostrar'}
                 {showPasswordForm ? (
                   <ChevronUp className="w-4 h-4" />
@@ -399,7 +404,7 @@ export default function SettingsPage() {
               ].map((item) => (
                 <label
                   key={item.key}
-                  className="flex items-start gap-3 p-3 hover:bg-gray-50 rounded-lg cursor-pointer"
+                  className="flex items-start gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg cursor-pointer"
                 >
                   <input
                     type="checkbox"
@@ -409,19 +414,19 @@ export default function SettingsPage() {
                   />
                   <div>
                     <p className="font-medium">{item.label}</p>
-                    <p className="text-sm text-gray-500">{item.description}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{item.description}</p>
                   </div>
                 </label>
               ))}
             </div>
           </div>
 
-          <div className="card border border-red-200" data-testid="delete-account-card">
+          <div className="card border border-red-200 dark:border-red-800" data-testid="delete-account-card">
             <h2 className="text-lg font-semibold mb-2 flex items-center gap-2 text-red-600">
               <Trash2 className="w-5 h-5" />
               Zona de Peligro
             </h2>
-            <p className="text-sm text-gray-600 mb-4">
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
               Eliminar tu cuenta borra permanentemente tu usuario, tus parcelas y todos tus
               datos asociados. <span className="font-medium text-red-600">Esta acción no se puede deshacer.</span>
             </p>
@@ -467,18 +472,62 @@ export default function SettingsPage() {
         </div>
 
         <div className="space-y-4">
+          <div className="card" data-testid="appearance-card">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              {themeMode === 'dark' ? (
+                <Moon className="w-5 h-5" />
+              ) : themeMode === 'light' ? (
+                <Sun className="w-5 h-5" />
+              ) : (
+                <Monitor className="w-5 h-5" />
+              )}
+              Apariencia
+            </h2>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'light', label: 'Claro', icon: Sun },
+                  { id: 'dark', label: 'Oscuro', icon: Moon },
+                  { id: 'system', label: 'Sistema', icon: Monitor },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setThemeMode(opt.id)}
+                  data-testid={`theme-option-${opt.id}`}
+                  className={`flex flex-col items-center gap-1.5 py-3 rounded-lg border-2 text-sm font-medium transition-colors ${
+                    themeMode === opt.id
+                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 dark:bg-primary-900/30 dark:text-primary-300'
+                      : 'border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:border-gray-600 dark:hover:bg-gray-800'
+                  }`}
+                >
+                  <opt.icon className="w-5 h-5" />
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-3" data-testid="theme-hint">
+              {themeMode === 'system'
+                ? 'Sigue la preferencia de tu sistema operativo.'
+                : themeMode === 'dark'
+                  ? 'Modo oscuro activado.'
+                  : 'Modo claro activado.'}
+            </p>
+          </div>
+
           <div className="card" data-testid="payment-methods-card">
             <h2 className="text-lg font-semibold mb-1 flex items-center gap-2">
               <CreditCard className="w-5 h-5" />
               Métodos de pago
             </h2>
-            <p className="text-xs text-gray-500 mb-4">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
               Modo demostración · sin cobros reales · sólo se guarda la marca y los últimos 4
               dígitos
             </p>
 
             {paymentMethods.length === 0 && !showPaymentForm && (
-              <p className="text-sm text-gray-500 mb-4" data-testid="payment-methods-empty">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4" data-testid="payment-methods-empty">
                 No hay métodos de pago guardados.
               </p>
             )}
@@ -487,23 +536,23 @@ export default function SettingsPage() {
               {paymentMethods.map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg"
+                  className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg"
                   data-testid="payment-method-item"
                 >
                   <span className="text-[10px] font-bold bg-gray-900 text-white px-2 py-1 rounded uppercase">
                     {m.brand}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900">
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
                       •••• {m.last4}
-                      <span className="ml-2 text-xs text-gray-500">
+                      <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
                         {String(m.exp_month).padStart(2, '0')}/{m.exp_year}
                       </span>
                     </p>
-                    <p className="text-xs text-gray-500 truncate">{m.holder}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{m.holder}</p>
                   </div>
                   {m.is_default && (
-                    <span className="text-[10px] font-semibold text-primary-700 bg-primary-50 px-2 py-1 rounded">
+                    <span className="text-[10px] font-semibold text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-900/30 px-2 py-1 rounded">
                       Principal
                     </span>
                   )}
@@ -522,7 +571,7 @@ export default function SettingsPage() {
             {!showPaymentForm ? (
               <button
                 onClick={() => setShowPaymentForm(true)}
-                className="w-full py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-600 hover:border-primary-400 hover:text-primary-600 flex items-center justify-center gap-2"
+                className="w-full py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-600 dark:text-gray-400 hover:border-primary-400 hover:text-primary-600 flex items-center justify-center gap-2"
                 data-testid="payment-add-toggle"
               >
                 <Plus className="w-4 h-4" />
@@ -544,16 +593,16 @@ export default function SettingsPage() {
               <Sparkles className="w-5 h-5" />
               Plan Actual
             </h2>
-            <div className="bg-primary-50 rounded-xl p-4">
+            <div className="bg-primary-50 dark:bg-primary-900/30 rounded-xl p-4">
               <div className="flex items-center justify-between">
-                <p className="text-primary-800 font-semibold" data-testid="current-plan-name">
+                <p className="text-primary-800 dark:text-primary-200 font-semibold" data-testid="current-plan-name">
                   Plan {planDef(userPlan).name}
                 </p>
                 <span
                   data-testid="current-plan-badge"
                   className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                     userPlan === 'free'
-                      ? 'bg-gray-200 text-gray-600'
+                      ? 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400'
                       : 'bg-primary-600 text-white'
                   }`}
                 >
@@ -564,7 +613,7 @@ export default function SettingsPage() {
                 {planDef(userPlan).price}
                 {planDef(userPlan).period} · {planDef(userPlan).tagline}
               </p>
-              <ul className="text-sm text-primary-700 mt-3 space-y-1">
+              <ul className="text-sm text-primary-700 dark:text-primary-300 mt-3 space-y-1">
                 {planDef(userPlan).features.map((f) => (
                   <li key={f}>✓ {f}</li>
                 ))}
@@ -631,16 +680,16 @@ export default function SettingsPage() {
               Seguridad
             </h2>
             <div className="space-y-3 text-sm">
-              <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                <span className="text-gray-600">Autenticación</span>
+              <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                <span className="text-gray-600 dark:text-gray-400">Autenticación</span>
                 <span className="font-medium text-green-600">JWT Activa</span>
               </div>
-              <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                <span className="text-gray-600">Último acceso</span>
+              <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                <span className="text-gray-600 dark:text-gray-400">Último acceso</span>
                 <span className="font-medium">{new Date().toLocaleDateString('es')}</span>
               </div>
-              <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                <span className="text-gray-600">Sesión</span>
+              <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                <span className="text-gray-600 dark:text-gray-400">Sesión</span>
                 <span className="font-medium text-green-600">Activa</span>
               </div>
             </div>

@@ -80,17 +80,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-water-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-water-50 dark:from-gray-900 dark:to-gray-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-primary-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <Droplets className="w-10 h-10 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">AgriPlatform</h1>
-          <p className="text-gray-600 mt-2">Servicios Agrícolas Inteligentes</p>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">AgriPlatform</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">Servicios Agrícolas Inteligentes</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-xl p-8">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
           {stage === 'plan' ? (
             <PlanPicker onSelect={handlePlan} loading={savingPlan} />
           ) : stage === 'payment' ? (
@@ -99,7 +99,7 @@ export default function LoginPage() {
             <GoogleSetupPanel onSetupDone={() => setStage('plan')} />
           ) : (
             <>
-              <h2 className="text-xl font-semibold text-gray-900 mb-6">Iniciar Sesión</h2>
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-6">Iniciar Sesión</h2>
 
               <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -128,7 +128,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -147,7 +147,7 @@ export default function LoginPage() {
           <GoogleLoginButton onSuccess={handleGoogleLogin} mode="continue" />
 
           <div className="mt-6">
-            <p className="text-sm text-gray-500 text-center mb-3">Acceso rápido de demostración</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 text-center mb-3">Acceso rápido de demostración</p>
             <div className="grid grid-cols-2 gap-2 mb-2">
               <button
                 onClick={() => demoLogin('daniel')}
@@ -157,7 +157,7 @@ export default function LoginPage() {
               </button>
               <button
                 onClick={() => demoLogin('farmer')}
-                className="px-3 py-2 bg-primary-50 text-primary-700 rounded-lg text-sm font-medium hover:bg-primary-100"
+                className="px-3 py-2 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded-lg text-sm font-medium hover:bg-primary-100 dark:hover:bg-primary-900/40 dark:bg-primary-900/40"
               >
                 Juan (Agricultor)
               </button>
@@ -165,22 +165,22 @@ export default function LoginPage() {
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => demoLogin('government')}
-                className="px-3 py-2 bg-water-50 text-water-700 rounded-lg text-sm font-medium hover:bg-water-100"
+                className="px-3 py-2 bg-water-50 dark:bg-water-900/30 text-water-700 dark:text-water-300 rounded-lg text-sm font-medium hover:bg-water-100 dark:hover:bg-water-900/40 dark:bg-water-900/40"
               >
                 Gobierno
               </button>
               <button
                 onClick={() => demoLogin('admin')}
-                className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200"
+                className="px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-600"
               >
                 Admin
               </button>
             </div>
           </div>
 
-          <p className="mt-6 text-center text-sm text-gray-500">
+          <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
             ¿No tienes cuenta?{' '}
-            <Link to="/register" className="text-primary-600 hover:text-primary-700 font-medium">
+            <Link to="/register" className="text-primary-600 hover:text-primary-700 dark:hover:text-primary-300 dark:text-primary-300 font-medium">
               Regístrate
             </Link>
           </p>

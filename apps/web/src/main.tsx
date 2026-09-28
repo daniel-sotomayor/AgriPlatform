@@ -3,7 +3,11 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useAuthStore } from './stores/authStore';
+import { useThemeStore, applyTheme } from './stores/themeStore';
 import './styles/index.css';
+
+// Sincroniza el tema (el script de index.html ya evitó el flash blanco)
+applyTheme(useThemeStore.getState().mode);
 
 // QA local: abre el panel de registro Google sin backend
 // (sólo existe en `npm run dev`, no se compila en producción)
