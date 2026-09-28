@@ -4,14 +4,14 @@ export default async function run(page) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const grabDownload = async (selector, timeout = 20000) => {
+    const promise = page.waitForEvent('download', { timeout }).catch(() => null);
     try {
-      const promise = page.waitForEvent('download', { timeout });
-      await page.locator(selector).first().click();
-      const dl = await promise;
-      return dl.suggestedFilename();
+      await page.locator(selector).first().click({ timeout: 12000 });
     } catch (e) {
       return null;
     }
+    const dl = await promise;
+    return dl ? dl.suggestedFilename() : null;
   };
 
   await page.goto('http://localhost:5173/login', { waitUntil: 'domcontentloaded' });

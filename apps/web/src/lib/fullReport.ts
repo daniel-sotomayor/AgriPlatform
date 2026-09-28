@@ -58,18 +58,32 @@ function n1(v: number): number {
 }
 
 function centroid(p: Parcel): { lat: number; lon: number } {
-  const ring = p.geometry?.coordinates?.[0];
-  if (!ring || ring.length === 0) return { lat: 4.71, lon: -74.07 };
+  const fallback = { lat: 4.71, lon: -74.07 };
+  const coords: unknown = p.geometry?.coordinates;
+  let ring: unknown = null;
+  if (Array.isArray(coords)) {
+    const first: unknown = coords[0];
+    if (Array.isArray(first) && Array.isArray((first as unknown[])[0])) {
+      ring = first; // GeoJSON correcto: coordinates = [ring]
+    } else if (Array.isArray(first) && typeof (first as unknown[])[0] === 'number') {
+      ring = coords; // geometría mal anidada: coordinates = ring plano
+    }
+  }
+  if (!Array.isArray(ring) || ring.length === 0) return fallback;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (const [x, y] of ring as [number, number][]) {
+  for (const pt of ring as unknown[]) {
+    if (!Array.isArray(pt) || pt.length < 2) continue;
+    const [x, y] = pt as [unknown, unknown];
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) continue;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
     if (y > maxY) maxY = y;
   }
+  if (minX === Infinity) return fallback;
   return { lat: (minY + maxY) / 2, lon: (minX + maxX) / 2 };
 }
 
