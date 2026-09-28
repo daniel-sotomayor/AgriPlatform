@@ -28,13 +28,13 @@ export default class ErrorBoundary extends Component<Props, State> {
       const msg = String(this.state.error.message || this.state.error);
       const webgl = /webgl|WebGL/i.test(msg);
       return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-6">
           <div className="max-w-lg text-center space-y-4">
             <div className="text-4xl">⚠️</div>
-            <h1 className="text-xl font-semibold text-gray-800">
+            <h1 className="text-xl font-semibold text-gray-800 dark:text-gray-100">
               La aplicación encontró un error
             </h1>
-            <p className="text-sm text-gray-600 break-words">{msg}</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400 break-words">{msg}</p>
             {webgl && (
               <div className="text-left text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
                 <p>
@@ -57,7 +57,7 @@ export default class ErrorBoundary extends Component<Props, State> {
               </button>
               <button
                 onClick={() => window.location.reload()}
-                className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100"
+                className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
               >
                 Recargar página
               </button>

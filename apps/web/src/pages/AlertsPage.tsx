@@ -98,8 +98,8 @@ export default function AlertsPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Alertas</h1>
-          <p className="text-gray-600">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Alertas</h1>
+          <p className="text-gray-600 dark:text-gray-400">
             {locationLabel && <>📍 {locationLabel} • </>}
             Monitoreo en tiempo real • Última actualización: {lastUpdate.toLocaleTimeString('es')}
           </p>
@@ -145,17 +145,17 @@ export default function AlertsPage() {
             className={`p-3 rounded-xl text-center transition-colors ${
               filter === f
                 ? f === 'critical'
-                  ? 'bg-red-100 border-2 border-red-300'
+                  ? 'bg-red-100 dark:bg-red-900/40 border-2 border-red-300'
                   : f === 'warning'
-                  ? 'bg-yellow-100 border-2 border-yellow-300'
+                  ? 'bg-yellow-100 dark:bg-yellow-900/40 border-2 border-yellow-300'
                   : f === 'info'
-                  ? 'bg-blue-100 border-2 border-blue-300'
-                  : 'bg-primary-100 border-2 border-primary-300'
-                : 'bg-gray-50 border-2 border-transparent hover:bg-gray-100'
+                  ? 'bg-blue-100 dark:bg-blue-900/40 border-2 border-blue-300'
+                  : 'bg-primary-100 dark:bg-primary-900/40 border-2 border-primary-300'
+                : 'bg-gray-50 dark:bg-gray-900 border-2 border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'
             }`}
           >
             <p className="text-2xl font-bold">{counts[f]}</p>
-            <p className="text-xs text-gray-600">
+            <p className="text-xs text-gray-600 dark:text-gray-400">
               {f === 'all' ? 'Todas' : f === 'critical' ? 'Críticas' : f === 'warning' ? 'Advertencias' : 'Info'}
             </p>
           </button>
@@ -165,13 +165,13 @@ export default function AlertsPage() {
       {loading && alerts.length === 0 ? (
         <div className="card text-center py-12">
           <div className="animate-spin w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full mx-auto" />
-          <p className="text-gray-500 mt-4">Verificando condiciones...</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-4">Verificando condiciones...</p>
         </div>
       ) : filteredAlerts.length === 0 ? (
         <div className="card text-center py-12">
           <Bell className="w-16 h-16 text-gray-300 mx-auto" />
-          <h3 className="text-lg font-medium text-gray-700 mt-4">No hay alertas</h3>
-          <p className="text-gray-500 mt-2">Todo está funcionando correctamente</p>
+          <h3 className="text-lg font-medium text-gray-700 dark:text-gray-300 mt-4">No hay alertas</h3>
+          <p className="text-gray-500 dark:text-gray-400 mt-2">Todo está funcionando correctamente</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -180,10 +180,10 @@ export default function AlertsPage() {
               key={alert.id}
               className={`card border-l-4 transition-all ${
                 alert.severity === 'critical'
-                  ? 'border-l-red-500 bg-red-50/50'
+                  ? 'border-l-red-500 bg-red-50 dark:bg-red-900/30/50'
                   : alert.severity === 'warning'
-                  ? 'border-l-yellow-500 bg-yellow-50/50'
-                  : 'border-l-blue-500 bg-blue-50/50'
+                  ? 'border-l-yellow-500 bg-yellow-50 dark:bg-yellow-900/30/50'
+                  : 'border-l-blue-500 bg-blue-50 dark:bg-blue-900/30/50'
               }`}
             >
               <div className="flex items-start justify-between">
@@ -205,17 +205,17 @@ export default function AlertsPage() {
                       <span
                         className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                           alert.severity === 'critical'
-                            ? 'bg-red-100 text-red-700'
+                            ? 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
                             : alert.severity === 'warning'
-                            ? 'bg-yellow-100 text-yellow-700'
-                            : 'bg-blue-100 text-blue-700'
+                            ? 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300'
+                            : 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                         }`}
                       >
                         {alert.severity === 'critical' ? 'Crítico' : alert.severity === 'warning' ? 'Advertencia' : 'Info'}
                       </span>
                     </div>
-                    <p className="text-sm text-gray-600 mt-1">{alert.message}</p>
-                    <p className="text-sm text-gray-500 mt-2 italic flex items-start gap-1">
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{alert.message}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 italic flex items-start gap-1">
                       <span>💡</span>
                       <span>{alert.recommendation}</span>
                     </p>
@@ -227,14 +227,14 @@ export default function AlertsPage() {
                 <div className="flex gap-1">
                   <button
                     onClick={() => markAsRead(alert.id)}
-                    className="p-1.5 hover:bg-gray-100 rounded-lg"
+                    className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
                     title="Marcar como leída"
                   >
-                    <Check className="w-4 h-4 text-gray-500" />
+                    <Check className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                   </button>
                   <button
                     onClick={() => dismissAlert(alert.id)}
-                    className="p-1.5 hover:bg-red-50 rounded-lg"
+                    className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/40 dark:bg-red-900/30 rounded-lg"
                     title="Descartar"
                   >
                     <X className="w-4 h-4 text-red-500" />

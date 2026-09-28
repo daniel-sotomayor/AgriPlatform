@@ -61,8 +61,8 @@ export default function ParcelsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Mis Parcelas</h1>
-          <p className="text-gray-600">Gestiona tus terrenos agrícolas</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Mis Parcelas</h1>
+          <p className="text-gray-600 dark:text-gray-400">Gestiona tus terrenos agrícolas</p>
         </div>
         <div className="flex flex-wrap gap-2 justify-end">
           <button
@@ -92,17 +92,17 @@ export default function ParcelsPage() {
             <Download className="w-4 h-4" />
             GeoJSON
           </button>
-          <div className="flex bg-gray-100 rounded-lg p-1">
+          <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
             <button
               onClick={() => setViewMode('grid')}
-              className={`p-2 rounded ${viewMode === 'grid' ? 'bg-white shadow-sm' : 'text-gray-500'}`}
+              className={`p-2 rounded ${viewMode === 'grid' ? 'bg-white dark:bg-gray-800 shadow-sm' : 'text-gray-500 dark:text-gray-400'}`}
               title="Vista cuadrícula"
             >
               <LayoutGrid className="w-4 h-4" />
             </button>
             <button
               onClick={() => setViewMode('map')}
-              className={`p-2 rounded ${viewMode === 'map' ? 'bg-white shadow-sm' : 'text-gray-500'}`}
+              className={`p-2 rounded ${viewMode === 'map' ? 'bg-white dark:bg-gray-800 shadow-sm' : 'text-gray-500 dark:text-gray-400'}`}
               title="Vista mapa"
             >
               <MapIcon className="w-4 h-4" />
@@ -121,13 +121,13 @@ export default function ParcelsPage() {
       {isLoading && parcels.length === 0 ? (
         <div className="card text-center py-12">
           <div className="animate-spin w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full mx-auto" />
-          <p className="text-gray-500 mt-4">Cargando parcelas...</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-4">Cargando parcelas...</p>
         </div>
       ) : parcels.length === 0 ? (
         <div className="card text-center py-12">
           <MapPin className="w-16 h-16 text-gray-300 mx-auto" />
-          <h3 className="text-lg font-medium text-gray-700 mt-4">No tienes parcelas</h3>
-          <p className="text-gray-500 mt-2">Crea tu primera parcela para comenzar</p>
+          <h3 className="text-lg font-medium text-gray-700 dark:text-gray-300 mt-4">No tienes parcelas</h3>
+          <p className="text-gray-500 dark:text-gray-400 mt-2">Crea tu primera parcela para comenzar</p>
           <button
             onClick={() => setShowCreateModal(true)}
             className="btn-primary mt-4"
@@ -153,21 +153,21 @@ export default function ParcelsPage() {
                 <div className="flex items-center gap-3">
                   <span className="text-3xl">{getCropEmoji(parcel.crop_id)}</span>
                   <div>
-                    <h3 className="font-semibold text-gray-900">{parcel.name}</h3>
-                    <p className="text-sm text-gray-500">{getCropName(parcel.crop_id)}</p>
+                    <h3 className="font-semibold text-gray-900 dark:text-gray-100">{parcel.name}</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{getCropName(parcel.crop_id)}</p>
                   </div>
                 </div>
                 <div className="flex gap-1">
                   <Link
                     to={`/parcels/${parcel.id}`}
-                    className="p-1.5 hover:bg-gray-100 rounded-lg"
+                    className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
                     title="Editar"
                   >
-                    <Edit className="w-4 h-4 text-gray-500" />
+                    <Edit className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                   </Link>
                   <button
                     onClick={() => deleteParcel(parcel.id).catch(() => {})}
-                    className="p-1.5 hover:bg-red-50 rounded-lg"
+                    className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/40 dark:bg-red-900/30 rounded-lg"
                     title="Eliminar"
                   >
                     <Trash2 className="w-4 h-4 text-red-500" />
@@ -177,15 +177,15 @@ export default function ParcelsPage() {
 
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Área</span>
+                  <span className="text-gray-500 dark:text-gray-400">Área</span>
                   <span className="font-medium">{parcel.area_ha?.toFixed(2) || '—'} ha</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Tipo de suelo</span>
+                  <span className="text-gray-500 dark:text-gray-400">Tipo de suelo</span>
                   <span className="font-medium capitalize">{parcel.soil_type || '—'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Riego</span>
+                  <span className="text-gray-500 dark:text-gray-400">Riego</span>
                   <span className="font-medium capitalize">{parcel.irrigation_method || '—'}</span>
                 </div>
               </div>
@@ -249,18 +249,18 @@ function CreateParcelModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-5xl p-4 md:p-6 max-h-[95vh] overflow-y-auto">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl w-full max-w-5xl p-4 md:p-6 max-h-[95vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-xl font-semibold">Nueva Parcela</h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
               Dibuja la polígono de tu terreno sobre el mapa
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg text-gray-500"
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg text-gray-500 dark:text-gray-400"
             title="Cerrar"
           >
             ✕
@@ -271,7 +271,7 @@ function CreateParcelModal({ onClose }: { onClose: () => void }) {
           <div className="space-y-3">
             <PolygonDrawMap onChange={setGeometry} height="380px" />
             {geometry ? (
-              <p className="text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
+              <p className="text-sm text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg px-3 py-2">
                 ✓ Polígono listo — la área se calculará automáticamente
               </p>
             ) : (

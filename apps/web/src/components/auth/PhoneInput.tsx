@@ -123,19 +123,19 @@ export default function PhoneInput({ initialE164 = '', onChange, label = 'Númer
             onClick={() => setOpen((o) => !o)}
             aria-label="Código de país"
             aria-expanded={open}
-            className="h-[42px] flex items-center gap-2 pl-2.5 pr-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all"
+            className="h-[42px] flex items-center gap-2 pl-2.5 pr-2 bg-white dark:bg-gray-800 border border-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-gray-400 dark:hover:border-gray-500 focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-all"
             data-testid="phone-country-select"
           >
             <Flag iso={country.i} className="text-2xl" />
-            <span className="text-sm font-semibold text-gray-700">+{country.d}</span>
+            <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">+{country.d}</span>
             <ChevronDown
               className={`w-4 h-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`}
             />
           </button>
 
           {open && (
-            <div className="absolute z-40 left-0 top-full mt-1.5 w-80 max-w-[85vw] bg-white border border-gray-200 rounded-xl shadow-2xl overflow-hidden">
-              <div className="p-2 border-b border-gray-100 bg-gray-50">
+            <div className="absolute z-40 left-0 top-full mt-1.5 w-80 max-w-[85vw] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl overflow-hidden">
+              <div className="p-2 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
                 <div className="relative">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <input
@@ -144,7 +144,7 @@ export default function PhoneInput({ initialE164 = '', onChange, label = 'Númer
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Buscar país o código…"
-                    className="w-full pl-8 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none"
+                    className="w-full pl-8 pr-3 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-1 focus:ring-primary-500 focus:border-primary-500 outline-none"
                     data-testid="phone-country-search"
                   />
                 </div>
@@ -158,17 +158,17 @@ export default function PhoneInput({ initialE164 = '', onChange, label = 'Númer
                       type="button"
                       onClick={() => selectCountry(c.i)}
                       className={`w-full flex items-center gap-3 px-3 py-2 text-left transition-colors ${
-                        selected ? 'bg-primary-50' : 'hover:bg-gray-50'
+                        selected ? 'bg-primary-50 dark:bg-primary-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-700'
                       }`}
                       data-testid="phone-country-option"
                     >
                       <span className="w-7 flex justify-center shrink-0">
                         <Flag iso={c.i} className="text-lg" />
                       </span>
-                      <span className={`text-sm flex-1 truncate ${selected ? 'text-primary-800 font-medium' : 'text-gray-800'}`}>
+                      <span className={`text-sm flex-1 truncate ${selected ? 'text-primary-800 dark:text-primary-200 font-medium' : 'text-gray-800 dark:text-gray-100'}`}>
                         {c.n}
                       </span>
-                      <span className="text-sm text-gray-500 font-semibold shrink-0">+{c.d}</span>
+                      <span className="text-sm text-gray-500 dark:text-gray-400 font-semibold shrink-0">+{c.d}</span>
                       {selected && <Check className="w-4 h-4 text-primary-600 shrink-0" />}
                     </button>
                   );

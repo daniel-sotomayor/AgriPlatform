@@ -18,6 +18,19 @@
     <meta name="theme-color" content="#10b981" />
     <link rel="canonical" href="https://agriplatform-web.onrender.com/" />
 
+    <!-- Aplica el tema guardado ANTES de pintar (evita el flash blanco) -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          var dark =
+            t === 'dark' ||
+            (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="AgriPlatform" />
@@ -67,7 +80,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
   </head>
-  <body class="bg-gray-50">
+  <body>
     <div id="root"></div>
     <noscript>
       AgriPlatform es una plataforma de datos agrícolas inteligentes: pronósticos de precipitación y

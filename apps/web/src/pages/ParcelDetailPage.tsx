@@ -23,10 +23,10 @@ import { soilAPI, erosionAPI } from '@/services/api';
 import { downloadCSV, downloadPDFReport, downloadXLSX, today } from '@/lib/exporters';
 
 const EROSION_COLORS: Record<string, string> = {
-  Leve: 'bg-green-100 text-green-700',
+  Leve: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300',
   Moderada: 'bg-amber-100 text-amber-700',
-  Severa: 'bg-orange-100 text-orange-700',
-  Extrema: 'bg-red-100 text-red-700',
+  Severa: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
+  Extrema: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
 };
 
 const CROPS = [
@@ -122,7 +122,7 @@ export default function ParcelDetailPage() {
     return (
       <div className="card text-center py-16">
         <div className="animate-spin w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full mx-auto" />
-        <p className="text-gray-500 mt-4">Cargando parcela...</p>
+        <p className="text-gray-500 dark:text-gray-400 mt-4">Cargando parcela...</p>
       </div>
     );
   }
@@ -131,7 +131,7 @@ export default function ParcelDetailPage() {
     return (
       <div className="card text-center py-16">
         <MapPin className="w-16 h-16 text-gray-300 mx-auto" />
-        <h3 className="text-lg font-medium text-gray-700 mt-4">Parcela no encontrada</h3>
+        <h3 className="text-lg font-medium text-gray-700 dark:text-gray-300 mt-4">Parcela no encontrada</h3>
         <Link to="/parcels" className="btn-primary mt-4 inline-block">
           Volver a Parcelas
         </Link>
@@ -346,14 +346,14 @@ export default function ParcelDetailPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/parcels')} className="p-2 hover:bg-gray-100 rounded-lg">
-            <ArrowLeft className="w-5 h-5 text-gray-500" />
+          <button onClick={() => navigate('/parcels')} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
+            <ArrowLeft className="w-5 h-5 text-gray-500 dark:text-gray-400" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
               {crop?.emoji} {parcel.name}
             </h1>
-            <p className="text-gray-600">{crop?.name} • {parcel.area_ha?.toFixed(2) || '—'} ha</p>
+            <p className="text-gray-600 dark:text-gray-400">{crop?.name} • {parcel.area_ha?.toFixed(2) || '—'} ha</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -469,16 +469,16 @@ export default function ParcelDetailPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div className="p-3 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Cultivo</p>
+                <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                  <p className="text-gray-500 dark:text-gray-400">Cultivo</p>
                   <p className="font-semibold text-lg">{crop?.emoji} {crop?.name || parcel.crop_id}</p>
                 </div>
-                <div className="p-3 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Área</p>
+                <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                  <p className="text-gray-500 dark:text-gray-400">Área</p>
                   <p className="font-semibold text-lg">{parcel.area_ha?.toFixed(2) || '—'} ha</p>
                 </div>
-                <div className="p-3 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Tipo de Suelo</p>
+                <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                  <p className="text-gray-500 dark:text-gray-400">Tipo de Suelo</p>
                   <p className="font-semibold">{soil?.name || parcel.soil_type || '—'}</p>
                   {soil && <p className="text-xs text-gray-400">PC: {soil.fc}% • PMP: {soil.wp}%</p>}
                   {soilProps && (
@@ -489,25 +489,25 @@ export default function ParcelDetailPage() {
                     </p>
                   )}
                 </div>
-                <div className="p-3 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Método de Riego</p>
+                <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                  <p className="text-gray-500 dark:text-gray-400">Método de Riego</p>
                   <p className="font-semibold">{method?.name || parcel.irrigation_method || '—'}</p>
                   {method && <p className="text-xs text-gray-400">Eficiencia: {method.efficiency}%</p>}
                 </div>
-                <div className="p-3 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Fecha de Siembra</p>
+                <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                  <p className="text-gray-500 dark:text-gray-400">Fecha de Siembra</p>
                   <p className="font-semibold">{form.planting_date || '—'}</p>
                 </div>
-                <div className="p-3 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Días desde siembra</p>
+                <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                  <p className="text-gray-500 dark:text-gray-400">Días desde siembra</p>
                   <p className="font-semibold">{daysSincePlanting !== null ? `${daysSincePlanting} días` : '—'}</p>
                 </div>
-                <div className="p-3 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Etapa de crecimiento</p>
+                <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                  <p className="text-gray-500 dark:text-gray-400">Etapa de crecimiento</p>
                   <p className="font-semibold">{growthStage}</p>
                 </div>
-                <div className="p-3 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Coeficiente Kc (medio)</p>
+                <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                  <p className="text-gray-500 dark:text-gray-400">Coeficiente Kc (medio)</p>
                   <p className="font-semibold">{crop?.kc || '—'}</p>
                 </div>
               </div>
@@ -524,23 +524,23 @@ export default function ParcelDetailPage() {
               <div className="text-center mb-4">
                 <span className="text-6xl">{getWeatherIcon(weather.weatherCode, weather.isDay)}</span>
                 <p className="text-3xl font-bold mt-2">{Math.round(weather.temperature)}°C</p>
-                <p className="text-gray-500">{weather.weatherDescription}</p>
+                <p className="text-gray-500 dark:text-gray-400">{weather.weatherDescription}</p>
               </div>
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Sensación</span>
+                  <span className="text-gray-500 dark:text-gray-400">Sensación</span>
                   <span className="font-semibold">{Math.round(weather.apparentTemperature)}°C</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Humedad</span>
+                  <span className="text-gray-500 dark:text-gray-400">Humedad</span>
                   <span className="font-semibold">{weather.humidity}%</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Viento</span>
+                  <span className="text-gray-500 dark:text-gray-400">Viento</span>
                   <span className="font-semibold">{Math.round(weather.windSpeed)} km/h</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Lluvia</span>
+                  <span className="text-gray-500 dark:text-gray-400">Lluvia</span>
                   <span className="font-semibold">{weather.precipitation} mm</span>
                 </div>
               </div>
@@ -555,11 +555,11 @@ export default function ParcelDetailPage() {
               <div className="text-center mb-3">
                 <p className="text-3xl font-bold">
                   {erosion.soil_loss_t_ha_yr}{' '}
-                  <span className="text-sm font-normal text-gray-500">t/ha/año</span>
+                  <span className="text-sm font-normal text-gray-500 dark:text-gray-400">t/ha/año</span>
                 </p>
                 <span
                   className={`mt-1 inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${
-                    EROSION_COLORS[erosion.classification] || 'bg-gray-100 text-gray-600'
+                    EROSION_COLORS[erosion.classification] || 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
                   }`}
                 >
                   {erosion.classification}
@@ -567,9 +567,9 @@ export default function ParcelDetailPage() {
               </div>
               <div className="grid grid-cols-5 gap-1 text-center text-xs mb-3">
                 {(['R', 'K', 'LS', 'C', 'P'] as const).map((f) => (
-                  <div key={f} className="bg-gray-50 rounded p-1">
-                    <p className="font-bold text-gray-700">{f}</p>
-                    <p className="text-gray-500">{erosion.factors[f]}</p>
+                  <div key={f} className="bg-gray-50 dark:bg-gray-900 rounded p-1">
+                    <p className="font-bold text-gray-700 dark:text-gray-300">{f}</p>
+                    <p className="text-gray-500 dark:text-gray-400">{erosion.factors[f]}</p>
                   </div>
                 ))}
               </div>
@@ -584,7 +584,7 @@ export default function ParcelDetailPage() {
                   ? `Supera el umbral tolerable (${erosion.tolerable_t_ha_yr} t/ha/año)`
                   : `Dentro del umbral tolerable (${erosion.tolerable_t_ha_yr} t/ha/año)`}
               </p>
-              <ul className="text-xs text-gray-600 space-y-1 list-disc list-inside">
+              <ul className="text-xs text-gray-600 dark:text-gray-400 space-y-1 list-disc list-inside">
                 {erosion.recommendations.slice(0, 2).map((rec: string) => (
                   <li key={rec}>{rec}</li>
                 ))}
@@ -602,7 +602,7 @@ export default function ParcelDetailPage() {
               <h2 className="text-lg font-semibold mb-2 flex items-center gap-2">
                 <Mountain className="w-5 h-5 text-amber-600" /> Erosión del Suelo
               </h2>
-              <p className="text-sm text-gray-500">Servicio de erosión no disponible</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Servicio de erosión no disponible</p>
             </div>
           )}
           {!erosion && erosionSource === null && (
@@ -670,19 +670,19 @@ export default function ParcelDetailPage() {
             </h2>
             <div className="space-y-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-500">Capacidad de campo</span>
+                <span className="text-gray-500 dark:text-gray-400">Capacidad de campo</span>
                 <span className="font-semibold">{soil?.fc || '—'}%</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Punto de marchitez</span>
+                <span className="text-gray-500 dark:text-gray-400">Punto de marchitez</span>
                 <span className="font-semibold">{soil?.wp || '—'}%</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Agua utilizable</span>
+                <span className="text-gray-500 dark:text-gray-400">Agua utilizable</span>
                 <span className="font-semibold">{soil ? soil.fc - soil.wp : '—'}%</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Eficiencia riego</span>
+                <span className="text-gray-500 dark:text-gray-400">Eficiencia riego</span>
                 <span className="font-semibold">{method?.efficiency || '—'}%</span>
               </div>
             </div>

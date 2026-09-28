@@ -80,12 +80,12 @@ const BASIS_LABELS: Record<string, string> = {
 };
 
 const SPI_COLORS: Record<string, string> = {
-  'Sequía extrema': 'text-red-700',
+  'Sequía extrema': 'text-red-700 dark:text-red-300',
   'Sequía severa': 'text-red-600',
   'Sequía moderada': 'text-orange-600',
   Normal: 'text-green-600',
   Húmedo: 'text-blue-600',
-  'Muy húmedo': 'text-blue-700',
+  'Muy húmedo': 'text-blue-700 dark:text-blue-300',
   'Extremadamente húmedo': 'text-indigo-700',
   'Sin datos': 'text-gray-400',
 };
@@ -480,8 +480,8 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Análisis</h1>
-          <p className="text-gray-600">Estadísticas y tendencias de tu actividad</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Análisis</h1>
+          <p className="text-gray-600 dark:text-gray-400">Estadísticas y tendencias de tu actividad</p>
         </div>
         <div className="flex flex-wrap gap-2 justify-end">
           <button
@@ -517,22 +517,22 @@ export default function AnalyticsPage() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Parcelas totales</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Parcelas totales</p>
           <p className="text-2xl font-bold">{parcels.length}</p>
           <p className="text-xs text-gray-400">{totalArea.toFixed(1)} ha</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Agua necesaria/semana</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Agua necesaria/semana</p>
           <p className="text-2xl font-bold text-blue-600">{Math.round(estimatedWaterNeed)} m³</p>
           <p className="text-xs text-gray-400">Estimado FAO-56</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Eficiencia promedio</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Eficiencia promedio</p>
           <p className="text-2xl font-bold text-green-600">{Math.round(avgEfficiency)}%</p>
           <p className="text-xs text-gray-400">Método de riego</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Costo estimado/semana</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Costo estimado/semana</p>
           <p className="text-2xl font-bold text-orange-600">${Math.round(estimatedCost)}</p>
           <p className="text-xs text-gray-400">USD</p>
         </div>
@@ -558,7 +558,7 @@ export default function AnalyticsPage() {
         {indicesSource === null && (
           <span
             data-testid="forecast-loading"
-            className="px-2 py-1 rounded-full bg-gray-100 text-gray-500 font-medium"
+            className="px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-medium"
           >
             Cargando índices climáticos…
           </span>
@@ -567,18 +567,18 @@ export default function AnalyticsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="stat-card" data-testid="forecast-spi">
-          <p className="text-sm text-gray-500 flex items-center gap-2">
+          <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
             <Gauge className="w-4 h-4" /> Sequía (SPI-1)
           </p>
           <p
-            className={`text-2xl font-bold ${SPI_COLORS[indices?.spiLabel || 'Sin datos'] || 'text-gray-800'}`}
+            className={`text-2xl font-bold ${SPI_COLORS[indices?.spiLabel || 'Sin datos'] || 'text-gray-800 dark:text-gray-100'}`}
           >
             {indices?.spi != null ? indices.spi.toFixed(2) : '—'}
           </p>
           <p className="text-xs text-gray-400">{indices?.spiLabel || 'Sin datos'}</p>
         </div>
         <div className="stat-card" data-testid="forecast-gdd">
-          <p className="text-sm text-gray-500 flex items-center gap-2">
+          <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
             <Thermometer className="w-4 h-4" /> GDD próxima semana
           </p>
           <p className="text-2xl font-bold text-orange-600">
@@ -587,7 +587,7 @@ export default function AnalyticsPage() {
           <p className="text-xs text-gray-400">Grados-día acumulados (base 10 °C)</p>
         </div>
         <div className="stat-card" data-testid="forecast-scenario">
-          <p className="text-sm text-gray-500 flex items-center gap-2">
+          <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
             <TrendingUp className="w-4 h-4" /> Clima ≈2040
           </p>
           <p className="text-2xl font-bold text-red-600">
@@ -627,18 +627,18 @@ export default function AnalyticsPage() {
         {yields && yields.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {yields.map((c) => (
-              <div key={c.code} className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm font-semibold text-gray-700">{c.name}</p>
+              <div key={c.code} className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
+                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">{c.name}</p>
                 <p className="text-2xl font-bold text-indigo-600">
                   {c.latest_value != null ? Math.round(c.latest_value).toLocaleString('es') : '—'}{' '}
-                  <span className="text-xs font-normal text-gray-500">kg/ha ({c.latest_year ?? '—'})</span>
+                  <span className="text-xs font-normal text-gray-500 dark:text-gray-400">kg/ha ({c.latest_year ?? '—'})</span>
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2 text-xs">
                   <span
                     className={`px-2 py-0.5 rounded-full font-medium ${
                       (c.trend_pct_per_year ?? 0) >= 0
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-red-100 text-red-700'
+                        ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300'
+                        : 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
                     }`}
                   >
                     {c.trend_pct_per_year != null
@@ -649,8 +649,8 @@ export default function AnalyticsPage() {
                     <span
                       className={`px-2 py-0.5 rounded-full font-medium ${
                         Math.abs(c.anomaly_z) >= 2
-                          ? 'bg-orange-100 text-orange-700'
-                          : 'bg-gray-100 text-gray-600'
+                          ? 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
                       }`}
                     >
                       {Math.abs(c.anomaly_z) >= 2 ? 'Anomalía' : 'Normal'} (z={c.anomaly_z})
@@ -675,7 +675,7 @@ export default function AnalyticsPage() {
             {locationLabel && (
               <span
                 data-testid="weather-location"
-                className="ml-auto text-xs font-normal text-gray-500"
+                className="ml-auto text-xs font-normal text-gray-500 dark:text-gray-400"
               >
                 {locationLabel}
               </span>
@@ -683,21 +683,21 @@ export default function AnalyticsPage() {
           </h3>
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-500">Lluvia total</span>
+              <span className="text-gray-500 dark:text-gray-400">Lluvia total</span>
               <span className="font-semibold text-blue-600">{totalRainWeek.toFixed(1)} mm</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Temp. promedio</span>
+              <span className="text-gray-500 dark:text-gray-400">Temp. promedio</span>
               <span className="font-semibold text-orange-500">{Math.round(avgTempWeek)}°C</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Días con lluvia</span>
+              <span className="text-gray-500 dark:text-gray-400">Días con lluvia</span>
               <span className="font-semibold">
                 {forecast.filter((d) => d.precipitation > 0).length} de {forecast.length}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">UV máximo</span>
+              <span className="text-gray-500 dark:text-gray-400">UV máximo</span>
               <span className="font-semibold">
                 {Math.max(...forecast.map((d) => d.uvIndex), 0).toFixed(0)}
               </span>
@@ -869,7 +869,7 @@ export default function AnalyticsPage() {
             </span>
           )}
         </div>
-        <div className="flex flex-wrap gap-3 mb-3 text-xs text-gray-600">
+        <div className="flex flex-wrap gap-3 mb-3 text-xs text-gray-600 dark:text-gray-400">
           {Object.entries(BASIS_LABELS).map(([basis, label]) => (
             <span key={basis} className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-sm inline-block" style={{ backgroundColor: BASIS_COLORS[basis] }} />
@@ -885,7 +885,7 @@ export default function AnalyticsPage() {
         {monthly && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-2">Precipitación mensual (mm)</p>
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Precipitación mensual (mm)</p>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={[...monthly.short, ...monthly.medium, ...monthly.long]}>
@@ -903,7 +903,7 @@ export default function AnalyticsPage() {
               </div>
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-2">Temperatura media (°C)</p>
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Temperatura media (°C)</p>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={[...monthly.short, ...monthly.medium, ...monthly.long]}>

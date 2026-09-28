@@ -27,25 +27,25 @@ export default function HelpPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Centro de Ayuda</h1>
-        <p className="text-gray-600">Encuentra respuestas a tus preguntas</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Centro de Ayuda</h1>
+        <p className="text-gray-600 dark:text-gray-400">Encuentra respuestas a tus preguntas</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="card text-center hover:shadow-md transition-shadow">
             <Mail className="w-10 h-10 text-blue-500 mx-auto" />
             <h3 className="font-semibold mt-3">Email</h3>
-            <p className="text-sm text-gray-500">soporte@agriplatform.com</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">soporte@agriplatform.com</p>
           </div>
           <div className="card text-center hover:shadow-md transition-shadow">
             <Phone className="w-10 h-10 text-green-500 mx-auto" />
             <h3 className="font-semibold mt-3">Teléfono</h3>
-            <p className="text-sm text-gray-500">+58 800-AGRI</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">+58 800-AGRI</p>
           </div>
           <div className="card text-center hover:shadow-md transition-shadow">
             <MessageCircle className="w-10 h-10 text-purple-500 mx-auto" />
             <h3 className="font-semibold mt-3">Chat en Vivo</h3>
-            <p className="text-sm text-gray-500">Lun-Vie 8am-6pm</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Lun-Vie 8am-6pm</p>
           </div>
       </div>
 
@@ -53,12 +53,12 @@ export default function HelpPage() {
         <h2 className="text-lg font-semibold mb-4">Preguntas Frecuentes</h2>
         <div className="space-y-4">
           {FAQ.map((item, i) => (
-            <details key={i} className="group border border-gray-200 rounded-lg">
-              <summary className="flex items-center justify-between p-4 cursor-pointer font-medium text-gray-900 hover:bg-gray-50">
+            <details key={i} className="group border border-gray-200 dark:border-gray-700 rounded-lg">
+              <summary className="flex items-center justify-between p-4 cursor-pointer font-medium text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700">
                 {item.question}
                 <span className="text-gray-400 group-open:rotate-180 transition-transform">▼</span>
               </summary>
-              <p className="px-4 pb-4 text-gray-600 text-sm">{item.answer}</p>
+              <p className="px-4 pb-4 text-gray-600 dark:text-gray-400 text-sm">{item.answer}</p>
             </details>
           ))}
         </div>
@@ -71,30 +71,30 @@ export default function HelpPage() {
             href="/QUICK_START.md"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg transition-colors"
+            className="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors"
           >
             <FileText className="w-5 h-5 text-gray-400" />
-            <span className="text-gray-700">Guía de inicio rápido</span>
+            <span className="text-gray-700 dark:text-gray-300">Guía de inicio rápido</span>
             <ExternalLink className="w-4 h-4 text-gray-400 ml-auto" />
           </a>
           <a
             href="http://localhost:3000/api/v1"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg transition-colors"
+            className="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors"
           >
             <ExternalLink className="w-5 h-5 text-gray-400" />
-            <span className="text-gray-700">Documentación API</span>
+            <span className="text-gray-700 dark:text-gray-300">Documentación API</span>
             <ExternalLink className="w-4 h-4 text-gray-400 ml-auto" />
           </a>
           <a
             href="https://open-meteo.com/"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg transition-colors"
+            className="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors"
           >
             <ExternalLink className="w-5 h-5 text-gray-400" />
-            <span className="text-gray-700">Fuente de datos climáticos (Open-Meteo)</span>
+            <span className="text-gray-700 dark:text-gray-300">Fuente de datos climáticos (Open-Meteo)</span>
             <ExternalLink className="w-4 h-4 text-gray-400 ml-auto" />
           </a>
         </div>

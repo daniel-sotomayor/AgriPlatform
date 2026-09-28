@@ -93,18 +93,18 @@ export default function NewsPage() {
     <div className="space-y-6">
       <div>
         <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="text-2xl font-bold text-gray-900">Noticias y Capacitación</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Noticias y Capacitación</h1>
           {offline && (
             <span className="badge-success text-xs" data-testid="news-offline">
               Fuente local (servicio no disponible)
             </span>
           )}
         </div>
-        <p className="text-gray-600">Artículos y guías para mejorar tu producción</p>
+        <p className="text-gray-600 dark:text-gray-400">Artículos y guías para mejorar tu producción</p>
       </div>
 
       {loading && (
-        <div className="card text-gray-500" data-testid="news-loading">
+        <div className="card text-gray-500 dark:text-gray-400" data-testid="news-loading">
           Cargando artículos...
         </div>
       )}
@@ -114,15 +114,15 @@ export default function NewsPage() {
           {articles.map((article) => (
             <div key={article.id} className="card hover:shadow-md transition-shadow cursor-pointer">
               <div className="flex items-start gap-4">
-                <div className="w-16 h-16 bg-primary-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                <div className="w-16 h-16 bg-primary-100 dark:bg-primary-900/40 rounded-xl flex items-center justify-center flex-shrink-0">
                   <BookOpen className="w-8 h-8 text-primary-600" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="badge-success text-xs">{article.category}</span>
                   </div>
-                  <h3 className="font-semibold text-gray-900">{article.title}</h3>
-                  <p className="text-sm text-gray-600 mt-1">{article.excerpt}</p>
+                  <h3 className="font-semibold text-gray-900 dark:text-gray-100">{article.title}</h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{article.excerpt}</p>
                   <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
                     <div className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />

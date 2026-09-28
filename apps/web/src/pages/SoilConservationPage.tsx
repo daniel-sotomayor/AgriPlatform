@@ -4,21 +4,21 @@ import { useParcelStore } from '@/stores/parcelStore';
 import { erosionAPI } from '@/services/api';
 
 const EROSION_COLORS: Record<string, string> = {
-  Leve: 'bg-green-100 text-green-700',
+  Leve: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300',
   Moderada: 'bg-amber-100 text-amber-700',
-  Severa: 'bg-orange-100 text-orange-700',
-  Extrema: 'bg-red-100 text-red-700',
+  Severa: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
+  Extrema: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
 };
 
 const CLASS_COLORS: Record<string, string> = {
-  I: 'bg-green-100 text-green-800',
-  II: 'bg-green-100 text-green-700',
-  III: 'bg-yellow-100 text-yellow-800',
-  IV: 'bg-orange-100 text-orange-700',
-  V: 'bg-orange-100 text-orange-800',
-  VI: 'bg-red-100 text-red-700',
-  VII: 'bg-red-100 text-red-800',
-  VIII: 'bg-gray-200 text-gray-800',
+  I: 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200',
+  II: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300',
+  III: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200',
+  IV: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
+  V: 'bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200',
+  VI: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
+  VII: 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200',
+  VIII: 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100',
 };
 
 const SUBCLASS_NAMES: Record<string, string> = {
@@ -77,8 +77,8 @@ export default function SoilConservationPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Conservación de Suelos</h1>
-          <p className="text-gray-600">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Conservación de Suelos</h1>
+          <p className="text-gray-600 dark:text-gray-400">
             Capacidad de uso de la tierra, medidas de conservación y pérdida de suelo
           </p>
         </div>
@@ -118,7 +118,7 @@ export default function SoilConservationPage() {
         {source === null && (
           <span
             data-testid="soilcap-loading"
-            className="px-2 py-1 rounded-full bg-gray-100 text-gray-500 font-medium flex items-center gap-1"
+            className="px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-medium flex items-center gap-1"
           >
             <Loader2 className="w-3 h-3 animate-spin" /> Clasificando terreno…
           </span>
@@ -126,7 +126,7 @@ export default function SoilConservationPage() {
       </div>
 
       {parcels.length === 0 && (
-        <div className="card text-center py-12 text-gray-500">
+        <div className="card text-center py-12 text-gray-500 dark:text-gray-400">
           No hay parcelas registradas. Crea una parcela para ver su capacidad de uso.
         </div>
       )}
@@ -144,7 +144,7 @@ export default function SoilConservationPage() {
                 <div className="flex items-center gap-3">
                   <span
                     className={`text-3xl font-bold px-4 py-1 rounded-lg ${
-                      CLASS_COLORS[cap.land_capability_class] || 'bg-gray-100'
+                      CLASS_COLORS[cap.land_capability_class] || 'bg-gray-100 dark:bg-gray-800'
                     }`}
                   >
                     {cap.land_capability_class}
@@ -154,35 +154,35 @@ export default function SoilConservationPage() {
                       <span
                         key={s}
                         data-testid={`subclass-${s}`}
-                        className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-medium"
+                        className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-medium"
                       >
                         {SUBCLASS_NAMES[s] || s}
                       </span>
                     ))}
                     {cap.subclasses.length === 0 && (
-                      <span className="text-xs text-gray-500">Sin limitaciones marcadas</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">Sin limitaciones marcadas</span>
                     )}
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center text-sm">
-                  <div className="bg-gray-50 rounded-lg p-2">
-                    <p className="text-gray-500 text-xs">Pérdida estimada</p>
+                  <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-2">
+                    <p className="text-gray-500 dark:text-gray-400 text-xs">Pérdida estimada</p>
                     <p className="font-semibold" data-testid="cap-loss">
                       {cap.soil_loss_t_ha_yr} t/ha/año
                     </p>
                   </div>
-                  <div className="bg-gray-50 rounded-lg p-2">
-                    <p className="text-gray-500 text-xs">Pendiente</p>
+                  <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-2">
+                    <p className="text-gray-500 dark:text-gray-400 text-xs">Pendiente</p>
                     <p className="font-semibold">{cap.slope_pct != null ? `${cap.slope_pct}%` : '—'}</p>
                   </div>
-                  <div className="bg-gray-50 rounded-lg p-2">
-                    <p className="text-gray-500 text-xs">Precipitación</p>
+                  <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-2">
+                    <p className="text-gray-500 dark:text-gray-400 text-xs">Precipitación</p>
                     <p className="font-semibold">
                       {cap.annual_precip_mm != null ? `${Math.round(cap.annual_precip_mm)} mm` : '—'}
                     </p>
                   </div>
                 </div>
-                <p className="text-sm text-gray-600" data-testid="cap-uses">
+                <p className="text-sm text-gray-600 dark:text-gray-400" data-testid="cap-uses">
                   {cap.permitted_uses}
                 </p>
               </div>
@@ -202,7 +202,7 @@ export default function SoilConservationPage() {
                 {cap.measures.map((m: string, i: number) => (
                   <li key={i} className="flex gap-2">
                     <span className="text-green-600 font-bold">✓</span>
-                    <span className="text-gray-700">{m}</span>
+                    <span className="text-gray-700 dark:text-gray-300">{m}</span>
                   </li>
                 ))}
               </ul>
@@ -220,13 +220,13 @@ export default function SoilConservationPage() {
             {rusle ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
-                  <span className="text-3xl font-bold text-gray-900">
+                  <span className="text-3xl font-bold text-gray-900 dark:text-gray-100">
                     {rusle.soil_loss_t_ha_yr}
                   </span>
-                  <span className="text-sm text-gray-500">t/ha/año</span>
+                  <span className="text-sm text-gray-500 dark:text-gray-400">t/ha/año</span>
                   <span
                     className={`px-2 py-1 rounded-full text-sm font-medium ${
-                      EROSION_COLORS[rusle.classification] || 'bg-gray-100'
+                      EROSION_COLORS[rusle.classification] || 'bg-gray-100 dark:bg-gray-800'
                     }`}
                     data-testid="loss-class"
                   >
@@ -235,13 +235,13 @@ export default function SoilConservationPage() {
                 </div>
                 <div className="grid grid-cols-5 gap-1 text-center text-xs">
                   {(['R', 'K', 'LS', 'C', 'P'] as const).map((f) => (
-                    <div key={f} className="bg-gray-50 rounded p-1.5">
-                      <p className="text-gray-500">{f}</p>
+                    <div key={f} className="bg-gray-50 dark:bg-gray-900 rounded p-1.5">
+                      <p className="text-gray-500 dark:text-gray-400">{f}</p>
                       <p className="font-semibold">{rusle.factors[f]}</p>
                     </div>
                   ))}
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   Pérdida tolerable de referencia: {rusle.tolerable_t_ha_yr} t/ha/año
                 </p>
               </div>
@@ -261,7 +261,7 @@ export default function SoilConservationPage() {
                 {cap.limitations.map((l: string, i: number) => (
                   <li key={i} className="flex gap-2">
                     <span className="text-red-400">•</span>
-                    <span className="text-gray-700">{l}</span>
+                    <span className="text-gray-700 dark:text-gray-300">{l}</span>
                   </li>
                 ))}
               </ul>

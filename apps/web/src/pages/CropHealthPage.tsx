@@ -41,11 +41,11 @@ const CROPS = [
 ];
 
 function getHealthStatus(ndvi: number): { label: string; color: string; bgColor: string } {
-  if (ndvi >= 0.7) return { label: 'Excelente', color: 'text-green-600', bgColor: 'bg-green-100' };
-  if (ndvi >= 0.5) return { label: 'Saludable', color: 'text-green-500', bgColor: 'bg-green-50' };
-  if (ndvi >= 0.3) return { label: 'Estrés moderado', color: 'text-yellow-600', bgColor: 'bg-yellow-50' };
-  if (ndvi >= 0.2) return { label: 'Estrés severo', color: 'text-orange-600', bgColor: 'bg-orange-50' };
-  return { label: 'Crítico', color: 'text-red-600', bgColor: 'bg-red-50' };
+  if (ndvi >= 0.7) return { label: 'Excelente', color: 'text-green-600', bgColor: 'bg-green-100 dark:bg-green-900/40' };
+  if (ndvi >= 0.5) return { label: 'Saludable', color: 'text-green-500', bgColor: 'bg-green-50 dark:bg-green-900/30' };
+  if (ndvi >= 0.3) return { label: 'Estrés moderado', color: 'text-yellow-600', bgColor: 'bg-yellow-50 dark:bg-yellow-900/30' };
+  if (ndvi >= 0.2) return { label: 'Estrés severo', color: 'text-orange-600', bgColor: 'bg-orange-50 dark:bg-orange-900/30' };
+  return { label: 'Crítico', color: 'text-red-600', bgColor: 'bg-red-50 dark:bg-red-900/30' };
 }
 
 function getWaterStress(ndwi: number): { label: string; color: string } {
@@ -205,10 +205,10 @@ export default function CropHealthPage() {
   const nDelta = currentData && crop ? currentData.ndvi - crop.optimalNdvi : 0;
   const nStatus =
     nDelta < -0.15
-      ? { label: 'Deficiencia de N (posible)', cls: 'bg-red-100 text-red-700' }
+      ? { label: 'Deficiencia de N (posible)', cls: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300' }
       : nDelta > 0.1
-        ? { label: 'Exceso de N (posible)', cls: 'bg-yellow-100 text-yellow-700' }
-        : { label: 'N suficiente', cls: 'bg-green-100 text-green-700' };
+        ? { label: 'Exceso de N (posible)', cls: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300' }
+        : { label: 'N suficiente', cls: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' };
 
   const smLastDay = soilMoisture?.days?.length ? soilMoisture.days[soilMoisture.days.length - 1] : null;
   const trendCls =
@@ -216,7 +216,7 @@ export default function CropHealthPage() {
       ? 'text-blue-600'
       : reservoirData?.trend === 'Bajando'
         ? 'text-orange-600'
-        : 'text-gray-700';
+        : 'text-gray-700 dark:text-gray-300';
 
   const getRecommendations = (): string[] => {
     const recs: string[] = [];
@@ -244,13 +244,13 @@ export default function CropHealthPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Salud de Cultivos</h1>
-          <p className="text-gray-600">Monitoreo NDVI/NDWI por parcela</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Salud de Cultivos</h1>
+          <p className="text-gray-600 dark:text-gray-400">Monitoreo NDVI/NDWI por parcela</p>
         </div>
         <div className="card text-center py-16">
           <Satellite className="w-20 h-20 text-gray-300 mx-auto" />
           <h3 className="text-xl font-semibold mt-4">Sin parcelas registradas</h3>
-          <p className="text-gray-500 mt-2">Crea una parcela para ver el monitoreo de salud</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-2">Crea una parcela para ver el monitoreo de salud</p>
         </div>
       </div>
     );
@@ -260,8 +260,8 @@ export default function CropHealthPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Salud de Cultivos</h1>
-          <p className="text-gray-600">Monitoreo NDVI/NDWI con Sentinel-2</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Salud de Cultivos</h1>
+          <p className="text-gray-600 dark:text-gray-400">Monitoreo NDVI/NDWI con Sentinel-2</p>
           <div className="mt-1" data-testid="ndvi-source">
             {dataSource === 'loading' && (
               <span className="badge-success text-xs animate-pulse">Consultando Sentinel-2...</span>
@@ -302,12 +302,12 @@ export default function CropHealthPage() {
                   {ndviTrend >= 0 ? '+' : ''}{ndviTrend.toFixed(3)}
                 </div>
               </div>
-              <p className="text-sm text-gray-600">NDVI (Vegetación)</p>
-              <p className="text-4xl font-bold text-gray-900">{currentData.ndvi.toFixed(2)}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">NDVI (Vegetación)</p>
+              <p className="text-4xl font-bold text-gray-900 dark:text-gray-100">{currentData.ndvi.toFixed(2)}</p>
               <p className={`text-sm font-medium ${healthStatus.color}`}>{healthStatus.label}</p>
             </div>
 
-            <div className="card bg-blue-50 border-2 border-blue-200">
+            <div className="card bg-blue-50 dark:bg-blue-900/30 border-2 border-blue-200 dark:border-blue-800">
               <div className="flex items-center justify-between mb-2">
                 <Droplets className="w-8 h-8 text-blue-600" />
                 <div className={`flex items-center gap-1 text-sm font-medium ${ndwiTrend >= 0 ? 'text-green-600' : 'text-red-500'}`}>
@@ -315,24 +315,24 @@ export default function CropHealthPage() {
                   {ndwiTrend >= 0 ? '+' : ''}{ndwiTrend.toFixed(3)}
                 </div>
               </div>
-              <p className="text-sm text-gray-600">NDWI (Agua Vegetal)</p>
-              <p className="text-4xl font-bold text-gray-900">{currentData.ndwi.toFixed(2)}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">NDWI (Agua Vegetal)</p>
+              <p className="text-4xl font-bold text-gray-900 dark:text-gray-100">{currentData.ndwi.toFixed(2)}</p>
               <p className={`text-sm font-medium ${waterStress.color}`}>{waterStress.label}</p>
             </div>
 
-            <div className="card bg-purple-50 border-2 border-purple-200">
+            <div className="card bg-purple-50 dark:bg-purple-900/30 border-2 border-purple-200 dark:border-purple-800">
               <div className="flex items-center justify-between mb-2">
                 <Satellite className="w-8 h-8 text-purple-600" />
-                <span className="text-sm text-gray-500">Sentinel-2</span>
+                <span className="text-sm text-gray-500 dark:text-gray-400">Sentinel-2</span>
               </div>
-              <p className="text-sm text-gray-600">Última imagen</p>
-              <p className="text-2xl font-bold text-gray-900">Hoy</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Última imagen</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">Hoy</p>
               <p className="text-sm text-purple-600">Resolución: 10m</p>
             </div>
           </div>
 
           <div className="space-y-3" data-testid="env-section">
-            <p className="text-sm font-semibold text-gray-700">
+            <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
               Monitoreo ambiental (Módulo 4)
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -341,15 +341,15 @@ export default function CropHealthPage() {
                   <FlaskConical className="w-8 h-8 text-indigo-600" />
                   <span className="badge-success text-xs">4.2 Nutrientes</span>
                 </div>
-                <p className="text-sm text-gray-600">Nitrógeno (índice NDVI)</p>
-                <p className="text-4xl font-bold text-gray-900">{currentData.ndvi.toFixed(2)}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Nitrógeno (índice NDVI)</p>
+                <p className="text-4xl font-bold text-gray-900 dark:text-gray-100">{currentData.ndvi.toFixed(2)}</p>
                 <span
                   data-testid="n-status"
                   className={`inline-block mt-1 px-2 py-1 rounded-full text-xs font-medium ${nStatus.cls}`}
                 >
                   {nStatus.label}
                 </span>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                   Óptimo {crop.optimalNdvi} · Δ {nDelta >= 0 ? '+' : ''}
                   {nDelta.toFixed(2)} · proxy NDVI
                 </p>
@@ -360,15 +360,15 @@ export default function CropHealthPage() {
                   <Droplets className="w-8 h-8 text-sky-600" />
                   <span className="badge-success text-xs">4.4 Humedad</span>
                 </div>
-                <p className="text-sm text-gray-600">Humedad superficial (0–1 cm)</p>
-                <p className="text-4xl font-bold text-gray-900">
+                <p className="text-sm text-gray-600 dark:text-gray-400">Humedad superficial (0–1 cm)</p>
+                <p className="text-4xl font-bold text-gray-900 dark:text-gray-100">
                   <span data-testid="sm-pct">{soilMoisture?.current_pct ?? '—'}</span>%
                 </p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   {soilMoisture?.current_time ? `Última hora: ${soilMoisture.current_time}` : 'Sin datos de humedad'}
                 </p>
                 {smLastDay && (
-                  <p className="text-xs text-gray-600 mt-1 font-mono">
+                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-mono">
                     0–1cm {smLastDay.sm_0_1cm_pct}% · 1–3cm {smLastDay.sm_1_3cm_pct}% · 3–9cm {smLastDay.sm_3_9cm_pct}%
                   </p>
                 )}
@@ -385,18 +385,18 @@ export default function CropHealthPage() {
                   <Waves className="w-8 h-8 text-teal-600" />
                   <span className="badge-success text-xs">4.5 Embalses</span>
                 </div>
-                <p className="text-sm text-gray-600">Balance hídrico (P − ET0)</p>
-                <p className="text-3xl font-bold text-gray-900" data-testid="reservoir-trend">
+                <p className="text-sm text-gray-600 dark:text-gray-400">Balance hídrico (P − ET0)</p>
+                <p className="text-3xl font-bold text-gray-900 dark:text-gray-100" data-testid="reservoir-trend">
                   {reservoirData?.trend ?? '—'}
                 </p>
                 {reservoirData ? (
-                  <p className="text-xs text-gray-600 mt-1 font-mono">
+                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-mono">
                     30d {reservoirData.past30.balance_mm > 0 ? '+' : ''}
                     {reservoirData.past30.balance_mm} mm · próx7d {reservoirData.next7.balance_mm > 0 ? '+' : ''}
                     {reservoirData.next7.balance_mm} mm
                   </p>
                 ) : (
-                  <p className="text-xs text-gray-500 mt-1">Sin datos de balance</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Sin datos de balance</p>
                 )}
                 <span
                   data-testid={reservoirData ? 'reservoir-source' : 'reservoir-offline'}
@@ -411,19 +411,19 @@ export default function CropHealthPage() {
                   <CloudRain className="w-8 h-8 text-amber-600" />
                   <span className="badge-success text-xs">4.6 Escurrimiento</span>
                 </div>
-                <p className="text-sm text-gray-600">Escurrimiento máximo (7d)</p>
-                <p className="text-4xl font-bold text-gray-900">
+                <p className="text-sm text-gray-600 dark:text-gray-400">Escurrimiento máximo (7d)</p>
+                <p className="text-4xl font-bold text-gray-900 dark:text-gray-100">
                   <span data-testid="runoff-max">{runoffData?.max_runoff_mm ?? '—'}</span>
                   <span className="text-xl"> mm</span>
                 </p>
                 <p
                   data-testid="runoff-class"
-                  className={`text-sm font-medium ${runoffData?.max_runoff_mm >= 10 ? 'text-red-600' : 'text-gray-700'}`}
+                  className={`text-sm font-medium ${runoffData?.max_runoff_mm >= 10 ? 'text-red-600' : 'text-gray-700 dark:text-gray-300'}`}
                 >
                   {runoffData ? `Clase: ${runoffData.days?.[runoffData.days.length - 1]?.classification ?? '—'}` : 'Sin datos de escurrimiento'}
                 </p>
                 {runoffData && (
-                  <p className="text-xs text-gray-600 mt-1 font-mono">
+                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-mono">
                     CN {runoffData.curve_number} · Grupo {runoffData.hydrologic_group} · total{' '}
                     {runoffData.total_runoff_mm} mm
                   </p>
@@ -481,23 +481,23 @@ export default function CropHealthPage() {
                 </h3>
                 <div className="space-y-3 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Nombre</span>
+                    <span className="text-gray-500 dark:text-gray-400">Nombre</span>
                     <span className="font-semibold">{parcel.name}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Cultivo</span>
+                    <span className="text-gray-500 dark:text-gray-400">Cultivo</span>
                     <span className="font-semibold">{crop.emoji} {crop.name}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Área</span>
+                    <span className="text-gray-500 dark:text-gray-400">Área</span>
                     <span className="font-semibold">{parcel.area_ha?.toFixed(2)} ha</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-500">NDVI óptimo</span>
+                    <span className="text-gray-500 dark:text-gray-400">NDVI óptimo</span>
                     <span className="font-semibold">{crop.optimalNdvi}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-500">NDWI óptimo</span>
+                    <span className="text-gray-500 dark:text-gray-400">NDWI óptimo</span>
                     <span className="font-semibold">{crop.optimalNdwi}</span>
                   </div>
                 </div>
@@ -510,15 +510,15 @@ export default function CropHealthPage() {
                 </h3>
                 <div className="space-y-3 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-gray-500">NDVI promedio</span>
+                    <span className="text-gray-500 dark:text-gray-400">NDVI promedio</span>
                     <span className="font-semibold">{avgNdvi.toFixed(3)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-500">NDVI mínimo</span>
+                    <span className="text-gray-500 dark:text-gray-400">NDVI mínimo</span>
                     <span className="font-semibold text-red-500">{minNdvi.toFixed(3)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-500">NDVI máximo</span>
+                    <span className="text-gray-500 dark:text-gray-400">NDVI máximo</span>
                     <span className="font-semibold text-green-500">{maxNdvi.toFixed(3)}</span>
                   </div>
                 </div>
@@ -533,7 +533,7 @@ export default function CropHealthPage() {
             </h3>
             <div className="space-y-2">
               {getRecommendations().map((rec, i) => (
-                <div key={i} className="p-3 bg-gray-50 rounded-lg text-sm">
+                <div key={i} className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg text-sm">
                   {rec}
                 </div>
               ))}
@@ -542,13 +542,13 @@ export default function CropHealthPage() {
 
           <div className="card">
             <h3 className="font-semibold mb-4 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-gray-500" />
+              <Calendar className="w-5 h-5 text-gray-500 dark:text-gray-400" />
               Historial Reciente
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200">
+                  <tr className="border-b border-gray-200 dark:border-gray-700">
                     <th className="text-left py-2 px-3">Fecha</th>
                     <th className="text-right py-2 px-3">NDVI</th>
                     <th className="text-right py-2 px-3">NDWI</th>
@@ -559,7 +559,7 @@ export default function CropHealthPage() {
                   {ndviHistory.slice(-7).reverse().map((day) => {
                     const status = getHealthStatus(day.ndvi);
                     return (
-                      <tr key={day.date} className="border-b border-gray-100">
+                      <tr key={day.date} className="border-b border-gray-100 dark:border-gray-700">
                         <td className="py-2 px-3">
                           {new Date(day.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })}
                         </td>

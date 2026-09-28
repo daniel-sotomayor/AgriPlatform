@@ -235,12 +235,12 @@ export default function PolygonDrawMap({
       <div
         ref={containerRef}
         style={{ height, width: '100%' }}
-        className="rounded-xl overflow-hidden border border-gray-200"
+        className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700"
       />
 
-      <div className="absolute top-2 left-2 bg-white/90 backdrop-blur rounded-lg px-3 py-2 text-xs text-gray-600 shadow-sm max-w-[240px] z-[500]">
+      <div className="absolute top-2 left-2 bg-white dark:bg-gray-800/90 backdrop-blur rounded-lg px-3 py-2 text-xs text-gray-600 dark:text-gray-400 shadow-sm max-w-[240px] z-[500]">
         {finished ? (
-          <span className="text-green-700 font-medium">
+          <span className="text-green-700 dark:text-green-300 font-medium">
             ✓ Polígono definido ({pointCount} vértices)
           </span>
         ) : pointCount === 0 ? (
@@ -262,7 +262,7 @@ export default function PolygonDrawMap({
               type="button"
               onClick={undo}
               disabled={pointCount === 0}
-              className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm shadow-sm hover:bg-gray-50 disabled:opacity-40"
+              className="flex items-center gap-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-sm shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40"
             >
               <Undo2 className="w-4 h-4" /> Deshacer
             </button>
@@ -270,7 +270,7 @@ export default function PolygonDrawMap({
               type="button"
               onClick={clear}
               disabled={pointCount === 0}
-              className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm shadow-sm hover:bg-gray-50 disabled:opacity-40"
+              className="flex items-center gap-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-sm shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40"
             >
               <Trash2 className="w-4 h-4" /> Limpiar
             </button>
@@ -287,7 +287,7 @@ export default function PolygonDrawMap({
           <button
             type="button"
             onClick={edit}
-            className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm shadow-sm hover:bg-gray-50"
+            className="flex items-center gap-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-sm shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700"
           >
             <Pencil className="w-4 h-4" /> Editar polígono
           </button>

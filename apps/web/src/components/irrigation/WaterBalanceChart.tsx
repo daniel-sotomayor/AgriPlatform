@@ -51,10 +51,10 @@ export default function WaterBalanceChart({
 
       <div className="relative h-48 mb-4">
         <div className="absolute inset-0 flex">
-          <div className="flex-1 bg-red-100 rounded-l-lg" />
-          <div className="flex-1 bg-yellow-100" />
-          <div className="flex-1 bg-blue-100" />
-          <div className="flex-1 bg-green-100 rounded-r-lg" />
+          <div className="flex-1 bg-red-100 dark:bg-red-900/40 rounded-l-lg" />
+          <div className="flex-1 bg-yellow-100 dark:bg-yellow-900/40" />
+          <div className="flex-1 bg-blue-100 dark:bg-blue-900/40" />
+          <div className="flex-1 bg-green-100 dark:bg-green-900/40 rounded-r-lg" />
         </div>
 
         <div
@@ -80,26 +80,26 @@ export default function WaterBalanceChart({
       </div>
 
       <div className="grid grid-cols-2 gap-4 mt-8">
-        <div className="text-center p-3 bg-gray-50 rounded-lg">
-          <p className="text-sm text-gray-500">Agua Disponible</p>
+        <div className="text-center p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+          <p className="text-sm text-gray-500 dark:text-gray-400">Agua Disponible</p>
           <p className="text-xl font-bold">{availableWater.toFixed(0)} mm</p>
           <p className="text-xs text-gray-400">{percentAvailable.toFixed(0)}% de capacidad</p>
         </div>
-        <div className="text-center p-3 bg-gray-50 rounded-lg">
-          <p className="text-sm text-gray-500">Déficit</p>
+        <div className="text-center p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+          <p className="text-sm text-gray-500 dark:text-gray-400">Déficit</p>
           <p className="text-xl font-bold">{Math.max(0, depletion).toFixed(0)} mm</p>
           <p className="text-xs text-gray-400">por debajo de CC</p>
         </div>
       </div>
 
-      <div className="mt-4 p-3 bg-gray-50 rounded-lg">
+      <div className="mt-4 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
         <div className="flex items-center gap-2">
           <status.icon className={`w-5 h-5 ${statusStyle.text}`} />
           <span className={`font-medium ${statusStyle.text}`}>
             Estado: {status.label}
           </span>
         </div>
-        <p className="text-sm text-gray-600 mt-1">
+        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
           ETc: {etc} mm/día | Lluvia: {rainfall} mm
         </p>
       </div>

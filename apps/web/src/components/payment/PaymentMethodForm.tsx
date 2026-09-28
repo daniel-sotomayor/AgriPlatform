@@ -114,7 +114,7 @@ export default function PaymentMethodForm({
             className={`text-[10px] font-bold px-2 py-1 rounded border ${
               brand === b
                 ? 'bg-primary-600 text-white border-primary-600'
-                : 'bg-gray-50 text-gray-400 border-gray-200'
+                : 'bg-gray-50 dark:bg-gray-900 text-gray-400 border-gray-200 dark:border-gray-700'
             }`}
           >
             {BRAND_LABELS[b]}

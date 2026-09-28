@@ -51,23 +51,23 @@ export default function IrrigationPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Agua y Riego</h1>
-        <p className="text-gray-600">Sistema completo de gestión hídrica para tus cultivos</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Agua y Riego</h1>
+        <p className="text-gray-600 dark:text-gray-400">Sistema completo de gestión hídrica para tus cultivos</p>
       </div>
 
-      <div className="flex gap-2 border-b border-gray-200 pb-2 overflow-x-auto">
+      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700 pb-2 overflow-x-auto">
         {[
-          { id: 'calculator', label: 'Calculadora FAO-56', icon: Calculator, active: 'bg-water-100 text-water-700 border border-water-300' },
-          { id: 'schedule', label: 'Calendario de Riego', icon: Clock, active: 'bg-cyan-100 text-cyan-700 border border-cyan-300' },
-          { id: 'balance', label: 'Balance Hídrico', icon: Droplets, active: 'bg-blue-100 text-blue-700 border border-blue-300' },
-          { id: 'alerts', label: 'Alertas de Riego', icon: AlertTriangle, active: 'bg-red-100 text-red-700 border border-red-300' },
-          { id: 'hydrology', label: 'Caudales de Ríos', icon: Waves, active: 'bg-purple-100 text-purple-700 border border-purple-300' },
+          { id: 'calculator', label: 'Calculadora FAO-56', icon: Calculator, active: 'bg-water-100 dark:bg-water-900/40 text-water-700 dark:text-water-300 border border-water-300' },
+          { id: 'schedule', label: 'Calendario de Riego', icon: Clock, active: 'bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 border border-cyan-300' },
+          { id: 'balance', label: 'Balance Hídrico', icon: Droplets, active: 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-300' },
+          { id: 'alerts', label: 'Alertas de Riego', icon: AlertTriangle, active: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 border border-red-300' },
+          { id: 'hydrology', label: 'Caudales de Ríos', icon: Waves, active: 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-300' },
         ].map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-              activeTab === tab.id ? tab.active : 'text-gray-500 hover:bg-gray-100'
+              activeTab === tab.id ? tab.active : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
             }`}
           >
             <tab.icon className="w-4 h-4" />
@@ -221,8 +221,8 @@ function CalculatorTab({ parcels }: { parcels: any[] }) {
           </div>
         )}
 
-        <div className="bg-gray-50 rounded-xl p-4">
-          <h3 className="text-sm font-medium text-gray-700 mb-3">Datos Climáticos</h3>
+        <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-4">
+          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Datos Climáticos</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="label text-xs flex items-center gap-1">
@@ -259,7 +259,7 @@ function CalculatorTab({ parcels }: { parcels: any[] }) {
             </div>
             <div>
               <label className="label text-xs flex items-center gap-1">
-                <Wind className="w-3 h-3 text-gray-500" /> Velocidad Viento (m/s)
+                <Wind className="w-3 h-3 text-gray-500 dark:text-gray-400" /> Velocidad Viento (m/s)
               </label>
               <input
                 type="number"
@@ -280,8 +280,8 @@ function CalculatorTab({ parcels }: { parcels: any[] }) {
           </div>
         </div>
 
-        <div className="bg-primary-50 rounded-xl p-4">
-          <h3 className="text-sm font-medium text-primary-700 mb-3">Cultivo y Riego</h3>
+        <div className="bg-primary-50 dark:bg-primary-900/30 rounded-xl p-4">
+          <h3 className="text-sm font-medium text-primary-700 dark:text-primary-300 mb-3">Cultivo y Riego</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="label text-xs">Cultivo</label>
@@ -327,7 +327,7 @@ function CalculatorTab({ parcels }: { parcels: any[] }) {
         </button>
 
         {error && (
-          <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-700">
+          <div className="p-3 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 rounded-lg text-sm text-yellow-700 dark:text-yellow-300">
             ⚠️ {error}
           </div>
         )}
@@ -336,31 +336,31 @@ function CalculatorTab({ parcels }: { parcels: any[] }) {
       <div className="space-y-4">
         {result ? (
           <>
-            <div className="card bg-gradient-to-br from-water-50 to-blue-50 border-water-200">
+            <div className="card bg-gradient-to-br from-water-50 to-blue-50 dark:from-blue-950 dark:to-gray-800 border-water-200 dark:border-water-800">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-water-800 flex items-center gap-2">
+                <h3 className="font-semibold text-water-800 dark:text-water-200 flex items-center gap-2">
                   <Info className="w-5 h-5" />
                   Resultados FAO-56 Penman-Monteith
                 </h3>
                 <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                  result.source === 'backend' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                  result.source === 'backend' ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300'
                 }`}>
                   {result.source === 'backend' ? '🟢 Servicio SCIP-001' : '🟡 Cálculo local'}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-white rounded-xl p-4 text-center shadow-sm">
-                  <p className="text-xs text-gray-500 uppercase">ET₀</p>
+                <div className="bg-white dark:bg-gray-800 rounded-xl p-4 text-center shadow-sm">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 uppercase">ET₀</p>
                   <p className="text-3xl font-bold text-water-600">{result.et0.et0_mm_day}</p>
                   <p className="text-xs text-gray-400">mm/día</p>
                 </div>
-                <div className="bg-white rounded-xl p-4 text-center shadow-sm">
-                  <p className="text-xs text-gray-500 uppercase">Kc</p>
+                <div className="bg-white dark:bg-gray-800 rounded-xl p-4 text-center shadow-sm">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 uppercase">Kc</p>
                   <p className="text-3xl font-bold text-primary-600">{result.kc.kc}</p>
                   <p className="text-xs text-gray-400">{result.kc.stage}</p>
                 </div>
-                <div className="bg-white rounded-xl p-4 text-center shadow-sm">
-                  <p className="text-xs text-gray-500 uppercase">ETc</p>
+                <div className="bg-white dark:bg-gray-800 rounded-xl p-4 text-center shadow-sm">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 uppercase">ETc</p>
                   <p className="text-3xl font-bold text-cyan-600">{result.etc.etc_mm_day}</p>
                   <p className="text-xs text-gray-400">mm/día</p>
                 </div>
@@ -373,39 +373,39 @@ function CalculatorTab({ parcels }: { parcels: any[] }) {
                 1.3 Volumen de Agua Requerido
               </h3>
               <div className="space-y-2">
-                <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
-                  <span className="text-sm text-gray-600">Neta (NIR)</span>
-                  <span className="font-bold text-blue-700">{result.etc.etc_mm_day} mm</span>
+                <div className="flex justify-between items-center p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+                  <span className="text-sm text-gray-600 dark:text-gray-400">Neta (NIR)</span>
+                  <span className="font-bold text-blue-700 dark:text-blue-300">{result.etc.etc_mm_day} mm</span>
                 </div>
-                <div className="flex justify-between items-center p-3 bg-water-50 rounded-lg">
-                  <span className="text-sm text-gray-600">Bruta (GIR) - {result.method?.name}</span>
-                  <span className="font-bold text-water-700">{result.gir.toFixed(1)} mm</span>
+                <div className="flex justify-between items-center p-3 bg-water-50 dark:bg-water-900/30 rounded-lg">
+                  <span className="text-sm text-gray-600 dark:text-gray-400">Bruta (GIR) - {result.method?.name}</span>
+                  <span className="font-bold text-water-700 dark:text-water-300">{result.gir.toFixed(1)} mm</span>
                 </div>
-                <div className="flex justify-between items-center p-3 bg-cyan-50 rounded-lg">
-                  <span className="text-sm text-gray-600">Por metro cuadrado</span>
-                  <span className="font-bold text-cyan-700">{result.volume.liters_m2.toFixed(1)} L/m²</span>
+                <div className="flex justify-between items-center p-3 bg-cyan-50 dark:bg-cyan-900/30 rounded-lg">
+                  <span className="text-sm text-gray-600 dark:text-gray-400">Por metro cuadrado</span>
+                  <span className="font-bold text-cyan-700 dark:text-cyan-300">{result.volume.liters_m2.toFixed(1)} L/m²</span>
                 </div>
-                <div className="flex justify-between items-center p-3 bg-green-50 rounded-lg">
-                  <span className="text-sm text-gray-600">Por hectárea al día</span>
-                  <span className="font-bold text-green-700">{result.volume.liters_ha.toLocaleString()} L/ha</span>
+                <div className="flex justify-between items-center p-3 bg-green-50 dark:bg-green-900/30 rounded-lg">
+                  <span className="text-sm text-gray-600 dark:text-gray-400">Por hectárea al día</span>
+                  <span className="font-bold text-green-700 dark:text-green-300">{result.volume.liters_ha.toLocaleString()} L/ha</span>
                 </div>
-                <div className="flex justify-between items-center p-3 bg-purple-50 rounded-lg">
-                  <span className="text-sm text-gray-600">Por hectárea al mes</span>
-                  <span className="font-bold text-purple-700">{(result.volume.liters_ha * 30).toLocaleString()} L/ha</span>
+                <div className="flex justify-between items-center p-3 bg-purple-50 dark:bg-purple-900/30 rounded-lg">
+                  <span className="text-sm text-gray-600 dark:text-gray-400">Por hectárea al mes</span>
+                  <span className="font-bold text-purple-700 dark:text-purple-300">{(result.volume.liters_ha * 30).toLocaleString()} L/ha</span>
                 </div>
-                <div className="flex justify-between items-center p-3 bg-orange-50 rounded-lg">
-                  <span className="text-sm text-gray-600">Por hectárea al mes (m³)</span>
-                  <span className="font-bold text-orange-700">{(result.volume.m3_ha * 30).toFixed(1)} m³/ha</span>
+                <div className="flex justify-between items-center p-3 bg-orange-50 dark:bg-orange-900/30 rounded-lg">
+                  <span className="text-sm text-gray-600 dark:text-gray-400">Por hectárea al mes (m³)</span>
+                  <span className="font-bold text-orange-700 dark:text-orange-300">{(result.volume.m3_ha * 30).toFixed(1)} m³/ha</span>
                 </div>
               </div>
             </div>
 
-            <div className="card bg-yellow-50 border-yellow-200">
-              <h3 className="font-semibold text-yellow-800 mb-2 flex items-center gap-2">
+            <div className="card bg-yellow-50 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800">
+              <h3 className="font-semibold text-yellow-800 dark:text-yellow-200 mb-2 flex items-center gap-2">
                 <CheckCircle className="w-4 h-4" />
                 Fórmula Aplicada
               </h3>
-              <p className="text-xs text-yellow-700 font-mono bg-white p-2 rounded">
+              <p className="text-xs text-yellow-700 dark:text-yellow-300 font-mono bg-white dark:bg-gray-800 p-2 rounded">
                 ET₀ = [0.408·Δ·(Rn-G) + γ·(900/(T+273))·u₂·(es-ea)] / [Δ + γ·(1+0.34·u₂)]
               </p>
               <p className="text-xs text-yellow-600 mt-2">
@@ -416,7 +416,7 @@ function CalculatorTab({ parcels }: { parcels: any[] }) {
         ) : (
           <div className="card text-center py-16">
             <Droplets className="w-20 h-20 text-gray-200 mx-auto" />
-            <h3 className="text-lg font-medium text-gray-500 mt-4">Calculadora FAO-56</h3>
+            <h3 className="text-lg font-medium text-gray-500 dark:text-gray-400 mt-4">Calculadora FAO-56</h3>
             <p className="text-gray-400 mt-2 max-w-sm mx-auto">
               Ingresa los datos climáticos y selecciona tu cultivo para calcular las necesidades exactas de riego
             </p>
@@ -544,23 +544,23 @@ function ScheduleTab({ parcels }: { parcels: any[] }) {
         <>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <div className="stat-card text-center">
-              <p className="text-xs text-gray-500">Días Totales</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Días Totales</p>
               <p className="text-2xl font-bold">{schedule.summary.total_days}</p>
             </div>
-            <div className="stat-card text-center bg-water-50">
-              <p className="text-xs text-gray-500">Días de Riego</p>
+            <div className="stat-card text-center bg-water-50 dark:bg-water-900/30">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Días de Riego</p>
               <p className="text-2xl font-bold text-water-600">{schedule.summary.irrigation_days}</p>
             </div>
             <div className="stat-card text-center">
-              <p className="text-xs text-gray-500">ETc Total</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">ETc Total</p>
               <p className="text-2xl font-bold">{schedule.summary.total_etc_mm} mm</p>
             </div>
             <div className="stat-card text-center">
-              <p className="text-xs text-gray-500">Riego Total</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Riego Total</p>
               <p className="text-2xl font-bold text-blue-600">{schedule.summary.total_irrigation_mm} mm</p>
             </div>
-            <div className="stat-card text-center bg-green-50">
-              <p className="text-xs text-gray-500">Volumen</p>
+            <div className="stat-card text-center bg-green-50 dark:bg-green-900/30">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Volumen</p>
               <p className="text-2xl font-bold text-green-600">{schedule.summary.total_irrigation_m3_ha} m³/ha</p>
             </div>
           </div>
@@ -653,7 +653,7 @@ function BalanceTab({ parcels }: { parcels: any[] }) {
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
-            {soilSource && <p className="text-xs text-gray-500 mt-1">{soilSource}</p>}
+            {soilSource && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{soilSource}</p>}
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -758,7 +758,7 @@ function AlertsTab({ parcels }: { parcels: any[] }) {
               <AlertTriangle className="w-5 h-5 text-red-500" />
               Sistema de Alertas de Riego
             </h2>
-            <p className="text-sm text-gray-500">Verificación con clima real de tu parcela</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Verificación con clima real de tu parcela</p>
           </div>
           <div className="flex gap-2">
             <select
@@ -777,7 +777,7 @@ function AlertsTab({ parcels }: { parcels: any[] }) {
           </div>
         </div>
         {error && (
-          <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-700">
+          <div className="mt-3 p-3 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 rounded-lg text-sm text-yellow-700 dark:text-yellow-300">
             ⚠️ {error}
           </div>
         )}
@@ -790,10 +790,10 @@ function AlertsTab({ parcels }: { parcels: any[] }) {
               key={alert.id}
               className={`card border-l-4 ${
                 alert.severity === 'critical'
-                  ? 'border-l-red-500 bg-red-50'
+                  ? 'border-l-red-500 bg-red-50 dark:bg-red-900/30'
                   : alert.severity === 'warning'
-                  ? 'border-l-yellow-500 bg-yellow-50'
-                  : 'border-l-blue-500 bg-blue-50'
+                  ? 'border-l-yellow-500 bg-yellow-50 dark:bg-yellow-900/30'
+                  : 'border-l-blue-500 bg-blue-50 dark:bg-blue-900/30'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -809,8 +809,8 @@ function AlertsTab({ parcels }: { parcels: any[] }) {
                        alert.severity === 'warning' ? 'Advertencia' : 'Info'}
                     </span>
                   </div>
-                  <p className="text-sm text-gray-600 mt-1">{alert.message}</p>
-                  <p className="text-sm text-gray-500 mt-2 italic flex items-center gap-1">
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{alert.message}</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 italic flex items-center gap-1">
                     💡 {alert.recommendation}
                   </p>
                 </div>
@@ -823,7 +823,7 @@ function AlertsTab({ parcels }: { parcels: any[] }) {
       {alerts.length === 0 && (
         <div className="card text-center py-12">
           <AlertTriangle className="w-16 h-16 text-gray-300 mx-auto" />
-          <h3 className="text-lg font-medium text-gray-500 mt-4">Sistema de Alertas</h3>
+          <h3 className="text-lg font-medium text-gray-500 dark:text-gray-400 mt-4">Sistema de Alertas</h3>
           <p className="text-gray-400 mt-2 max-w-md mx-auto">
             Verifica automáticamente: humedad del suelo, pronóstico de lluvia, temperatura, viento y caudal de ríos cercanos
           </p>
@@ -870,7 +870,7 @@ function HydrologyTab() {
           <Waves className="w-5 h-5 text-purple-600" />
           1.4 Análisis Multitemporal de Caudales
         </h2>
-        <p className="text-gray-500 text-sm mb-4">
+        <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">
           Consulta datos históricos de caudales de ríos y clasificación para riego
         </p>
         <div className="flex gap-3">
@@ -889,7 +889,7 @@ function HydrologyTab() {
           Estaciones de ejemplo: 01646500 (Potomac), 08014500 (Buffalo Bayou), 11084000 (Santa Ana)
         </p>
         {error && (
-          <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300">
             ❌ {error}
           </div>
         )}
@@ -903,23 +903,23 @@ function HydrologyTab() {
               Estadísticas Históricas
             </h3>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between p-2 bg-gray-50 rounded">
+              <div className="flex justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded">
                 <span>Promedio</span>
                 <span className="font-bold">{statistics.mean_cfs} cfs</span>
               </div>
-              <div className="flex justify-between p-2 bg-gray-50 rounded">
+              <div className="flex justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded">
                 <span>Mínimo registrado</span>
                 <span className="font-bold text-red-600">{statistics.min_cfs} cfs</span>
               </div>
-              <div className="flex justify-between p-2 bg-gray-50 rounded">
+              <div className="flex justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded">
                 <span>Máximo registrado</span>
                 <span className="font-bold text-green-600">{statistics.max_cfs} cfs</span>
               </div>
-              <div className="flex justify-between p-2 bg-gray-50 rounded">
+              <div className="flex justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded">
                 <span>Mediana</span>
                 <span className="font-bold">{statistics.median_cfs} cfs</span>
               </div>
-              <div className="flex justify-between p-2 bg-gray-50 rounded">
+              <div className="flex justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded">
                 <span>Coef. variación</span>
                 <span className="font-bold">{(statistics.coefficient_of_variation * 100).toFixed(1)}%</span>
               </div>
@@ -933,28 +933,28 @@ function HydrologyTab() {
                 Clasificación para Riego
               </h3>
               <div className={`p-4 rounded-xl mb-3 ${
-                classification.status === 'Abundant' ? 'bg-green-50' :
-                classification.status === 'Normal' ? 'bg-blue-50' :
-                classification.status === 'Critical' ? 'bg-red-50' : 'bg-yellow-50'
+                classification.status === 'Abundant' ? 'bg-green-50 dark:bg-green-900/30' :
+                classification.status === 'Normal' ? 'bg-blue-50 dark:bg-blue-900/30' :
+                classification.status === 'Critical' ? 'bg-red-50 dark:bg-red-900/30' : 'bg-yellow-50 dark:bg-yellow-900/30'
               }`}>
                 <p className="text-2xl font-bold">{classification.status}</p>
-                <p className="text-sm text-gray-600 mt-1">{classification.irrigation_availability}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{classification.irrigation_availability}</p>
               </div>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between p-2 bg-gray-50 rounded">
+                <div className="flex justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded">
                   <span>Caudal actual</span>
                   <span className="font-bold">{classification.current_flow_cfs} cfs</span>
                 </div>
-                <div className="flex justify-between p-2 bg-gray-50 rounded">
+                <div className="flex justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded">
                   <span>Promedio histórico</span>
                   <span className="font-bold">{classification.mean_flow_cfs} cfs</span>
                 </div>
-                <div className="flex justify-between p-2 bg-gray-50 rounded">
+                <div className="flex justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded">
                   <span>Relación</span>
                   <span className="font-bold">{(classification.ratio_to_mean * 100).toFixed(0)}%</span>
                 </div>
               </div>
-              <p className="text-sm text-gray-600 mt-3 p-3 bg-gray-50 rounded">
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-3 p-3 bg-gray-50 dark:bg-gray-900 rounded">
                 💡 {classification.recommendation}
               </p>
             </div>

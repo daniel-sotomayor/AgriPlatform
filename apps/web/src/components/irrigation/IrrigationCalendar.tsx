@@ -41,7 +41,7 @@ export default function IrrigationCalendar({ schedule, totalDays }: IrrigationCa
 
       <div className="grid grid-cols-7 gap-1 mb-4">
         {DAY_NAMES.map((name) => (
-          <div key={name} className="text-center text-xs font-medium text-gray-500 py-1">
+          <div key={name} className="text-center text-xs font-medium text-gray-500 dark:text-gray-400 py-1">
             {name}
           </div>
         ))}
@@ -53,10 +53,10 @@ export default function IrrigationCalendar({ schedule, totalDays }: IrrigationCa
               key={day.day}
               className={`relative p-2 rounded-lg text-center text-sm ${
                 day.irrigation_needed
-                  ? 'bg-water-100 border-2 border-water-400'
+                  ? 'bg-water-100 dark:bg-water-900/40 border-2 border-water-400'
                   : day.rainfall_mm > 0
-                  ? 'bg-blue-50'
-                  : 'bg-gray-50'
+                  ? 'bg-blue-50 dark:bg-blue-900/30'
+                  : 'bg-gray-50 dark:bg-gray-900'
               }`}
             >
               <span className="font-medium">{day.day}</span>
@@ -74,16 +74,16 @@ export default function IrrigationCalendar({ schedule, totalDays }: IrrigationCa
 
       <div className="flex gap-4 text-sm">
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-water-100 border-2 border-water-400 rounded" />
-          <span className="text-gray-600">Día de riego</span>
+          <div className="w-4 h-4 bg-water-100 dark:bg-water-900/40 border-2 border-water-400 rounded" />
+          <span className="text-gray-600 dark:text-gray-400">Día de riego</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-blue-50 rounded" />
-          <span className="text-gray-600">Lluvia esperada</span>
+          <div className="w-4 h-4 bg-blue-50 dark:bg-blue-900/30 rounded" />
+          <span className="text-gray-600 dark:text-gray-400">Lluvia esperada</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-gray-50 rounded" />
-          <span className="text-gray-600">Sin riego</span>
+          <div className="w-4 h-4 bg-gray-50 dark:bg-gray-900 rounded" />
+          <span className="text-gray-600 dark:text-gray-400">Sin riego</span>
         </div>
       </div>
     </div>

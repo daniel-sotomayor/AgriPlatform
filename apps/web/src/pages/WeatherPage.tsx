@@ -119,12 +119,12 @@ export default function WeatherPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Pronósticos del Clima</h1>
-          <p className="text-gray-600">Datos en tiempo real de Open-Meteo</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Pronósticos del Clima</h1>
+          <p className="text-gray-600 dark:text-gray-400">Datos en tiempo real de Open-Meteo</p>
         </div>
         <div className="card text-center py-16">
           <div className="animate-spin w-10 h-10 border-4 border-primary-500 border-t-transparent rounded-full mx-auto" />
-          <p className="text-gray-500 mt-4">Cargando datos climáticos...</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-4">Cargando datos climáticos...</p>
         </div>
       </div>
     );
@@ -134,8 +134,8 @@ export default function WeatherPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Pronósticos del Clima</h1>
-          <p className="text-gray-600 flex items-center gap-1">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Pronósticos del Clima</h1>
+          <p className="text-gray-600 dark:text-gray-400 flex items-center gap-1">
             <MapPin className="w-4 h-4" />
             {locationName}
           </p>
@@ -152,12 +152,12 @@ export default function WeatherPage() {
               className="input-field pl-9 w-48"
             />
             {cityResults.length > 0 && (
-              <div className="absolute top-full left-0 mt-1 w-64 bg-white border border-gray-200 rounded-xl shadow-lg z-20 max-h-48 overflow-y-auto">
+              <div className="absolute top-full left-0 mt-1 w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-20 max-h-48 overflow-y-auto">
                 {cityResults.map((city) => (
                   <button
                     key={city.id}
                     onClick={() => selectCity(city)}
-                    className="w-full text-left px-4 py-2 hover:bg-gray-50 text-sm"
+                    className="w-full text-left px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm"
                   >
                     {city.name}
                     {city.admin1 && <span className="text-gray-400">, {city.admin1}</span>}
@@ -182,9 +182,9 @@ export default function WeatherPage() {
       </div>
 
       {error && (
-        <div className="card border-l-4 border-l-red-500 bg-red-50 flex items-center gap-3">
+        <div className="card border-l-4 border-l-red-500 bg-red-50 dark:bg-red-900/30 flex items-center gap-3">
           <AlertTriangle className="w-5 h-5 text-red-500" />
-          <p className="text-red-700">{error}</p>
+          <p className="text-red-700 dark:text-red-300">{error}</p>
         </div>
       )}
 
@@ -222,19 +222,19 @@ export default function WeatherPage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Temp. promedio (7d)</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Temp. promedio (7d)</p>
           <p className="text-2xl font-bold">{avgTemp}°C</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Lluvia total (7d)</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Lluvia total (7d)</p>
           <p className="text-2xl font-bold text-blue-600">{totalRain.toFixed(1)} mm</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">Humedad promedio</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Humedad promedio</p>
           <p className="text-2xl font-bold text-cyan-600">{avgHumidity}%</p>
         </div>
         <div className="stat-card">
-          <p className="text-sm text-gray-500">UV Máximo</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">UV Máximo</p>
           <p className={`text-2xl font-bold ${maxUv >= 8 ? 'text-red-600' : maxUv >= 6 ? 'text-orange-500' : 'text-green-600'}`}>
             {maxUv}
           </p>
@@ -291,8 +291,8 @@ export default function WeatherPage() {
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {forecast.map((day) => (
-            <div key={day.date} className="text-center p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
-              <p className="text-sm font-medium text-gray-600">
+            <div key={day.date} className="text-center p-4 bg-gray-50 dark:bg-gray-900 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
                 {new Date(day.date).toLocaleDateString('es', { weekday: 'short' })}
               </p>
               <p className="text-xs text-gray-400">
@@ -320,24 +320,24 @@ export default function WeatherPage() {
 
       <div className="card">
         <h3 className="font-semibold mb-4 flex items-center gap-2">
-          <Eye className="w-5 h-5 text-gray-500" />
+          <Eye className="w-5 h-5 text-gray-500 dark:text-gray-400" />
           Detalles del clima actual
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <div className="p-3 bg-gray-50 rounded-lg">
-            <p className="text-gray-500">Condición</p>
+          <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+            <p className="text-gray-500 dark:text-gray-400">Condición</p>
             <p className="font-semibold">{current?.weatherDescription}</p>
           </div>
-          <div className="p-3 bg-gray-50 rounded-lg">
-            <p className="text-gray-500">Sensación térmica</p>
+          <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+            <p className="text-gray-500 dark:text-gray-400">Sensación térmica</p>
             <p className="font-semibold">{Math.round(current?.apparentTemperature || 0)}°C</p>
           </div>
-          <div className="p-3 bg-gray-50 rounded-lg">
-            <p className="text-gray-500">Nubosidad</p>
+          <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+            <p className="text-gray-500 dark:text-gray-400">Nubosidad</p>
             <p className="font-semibold">{current?.cloudCover}%</p>
           </div>
-          <div className="p-3 bg-gray-50 rounded-lg">
-            <p className="text-gray-500">Presión atmosférica</p>
+          <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+            <p className="text-gray-500 dark:text-gray-400">Presión atmosférica</p>
             <p className="font-semibold">{Math.round(current?.pressure || 0)} hPa</p>
           </div>
         </div>
