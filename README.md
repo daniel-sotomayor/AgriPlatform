@@ -363,6 +363,17 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   Python); `tsc --noEmit` ✓; `nest build` ✓; `vite build` ✓; e2e
   `06-google-auth.mjs` ampliado con chequeo de
   `POST /auth/google/complete` → 400 con `setup_token` inválido.
+- **Despliegue y verificación en producción** (main `0eb8c24`):
+  `check-prod-google.mjs` **9/9** (login/register renderizan, botón
+  Google visible, bundle con `GoogleSetupPanel`, `/auth/google/complete`
+  → 400 por token inválido y por teléfono inválido, `/auth/google` → 401
+  con credencial falsa, login por contraseña OK, sin pageerror) +
+  batería de regresión completa **25/25** (`check-prod` 7,
+  `check-prod-report` 7, `check-prod-env` 9, `check-prod-forecast` 4,
+  `check-prod-m5` 7) = **34/34**. El flujo feliz con una cuenta Google
+  real (token de Google → panel → crear cuenta) queda cubierto por los
+  tests unitarios round-trip; requiere una cuenta Google real para
+  probarlo manualmente (GSI403 bloquea localhost).
 
 ### 2026-09-28 — Módulo 5 (5.1–5.6) y pronóstico mensual 3.1/3.2 (`dev` → `main`)
 
