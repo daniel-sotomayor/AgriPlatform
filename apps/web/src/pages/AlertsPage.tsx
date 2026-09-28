@@ -11,9 +11,11 @@ import {
   Sun,
   CloudRain,
   Snowflake,
+  Download,
 } from 'lucide-react';
 import { useAlertStore } from '@/stores/alertStore';
 import { useParcelStore } from '@/stores/parcelStore';
+import { downloadCSV, today } from '@/lib/exporters';
 
 export default function AlertsPage() {
   const {
@@ -39,6 +41,24 @@ export default function AlertsPage() {
   }, [refreshAlerts]);
 
   const filteredAlerts = filter === 'all' ? alerts : alerts.filter((a) => a.severity === filter);
+
+  const exportAlertsCSV = () => {
+    if (!alerts.length) return;
+    downloadCSV(
+      alerts.map((a) => ({
+        id: a.id,
+        tipo: a.type,
+        severidad: a.severity,
+        titulo: a.title,
+        mensaje: a.message,
+        parcela: a.parcel_id || '',
+        timestamp: a.timestamp,
+        requiere_accion: a.action_required ? 'si' : 'no',
+        recomendacion: a.recommendation,
+      })),
+      `alertas-${today()}`
+    );
+  };
 
   const getSeverityIcon = (type: string) => {
     if (type.includes('heat')) return <Thermometer className="w-5 h-5" />;
@@ -72,6 +92,16 @@ export default function AlertsPage() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Verificar
           </button>
+          {alerts.length > 0 && (
+            <button
+              data-testid="export-alerts-csv"
+              onClick={exportAlertsCSV}
+              className="btn-secondary flex items-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              CSV
+            </button>
+          )}
           {alerts.length > 0 && (
             <button onClick={clearAll} className="btn-secondary text-red-600">
               Limpiar todo

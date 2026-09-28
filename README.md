@@ -338,6 +338,31 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Fase A: Exportación CSV/PDF/GeoJSON (PDF requisito 12, rama `dev`)
+
+**Nuevo módulo `apps/web/src/lib/exporters.ts`** con `rowsToCSV`,
+`downloadCSV` (BOM UTF-8), `downloadGeoJSON` (FeatureCollection con
+propiedades de parcela), `downloadPDFReport` (jsPDF: secciones con
+filas clave/valor, saltos de página automáticos) y `today`.
+
+**Botones de exportación** (testids `export-*`):
+
+- **Mis Parcelas**: `export-csv` (CSV con centroide lat/lon),
+  `export-geojson` (polígonos + atributos).
+- **Detalle de parcela**: `export-pdf` (ficha PDF: parcela, clima actual,
+  propiedades SoilGrids, factores RUSLE + recomendaciones) y
+  `export-csv-detail` (CSV por secciones).
+- **Análisis**: `export-analytics-csv` (índices SPI/GDD/2040, rendimiento
+  CO/VE, clima7 días).
+- **Alertas**: `export-alerts-csv` (tipo, severidad, mensaje,
+  recomendación).
+
+**Dependencia**: `jspdf` en apps/web.
+
+**Tests**: `check-export.mjs` **6/6** (evento de descarga real por
+navegador, nombres de archivo verificados); tsc 0; E2E **92/92**
+(fix de overflow móvil con `flex-wrap` en cabeceras de Parcels/Analytics).
+
 ### 2026-09-27 — Analytics: clima 7 días por parcela (fix, rama `dev`)
 
 **Bug:** "Clima 7 días" en AnalyticsPage consultaba coordenadas fijas de
