@@ -13,9 +13,18 @@ export default async function run(page) {
   await sleep(5000);
 
   await page.goto(BASE + '/analytics', { waitUntil: 'domcontentloaded' });
+  // el pronóstico (SCIP-003) tarda más que las estadísticas: esperarlo explícitamente
   try {
     await page.waitForSelector(
-      '[data-testid="forecast-source"], [data-testid="forecast-offline"], [data-testid="stats-source"], [data-testid="stats-offline"]',
+      '[data-testid="forecast-source"], [data-testid="forecast-offline"]',
+      { timeout: 90000 },
+    );
+  } catch {
+    /* se reporta abajo */
+  }
+  try {
+    await page.waitForSelector(
+      '[data-testid="stats-source"], [data-testid="stats-offline"]',
       { timeout: 60000 },
     );
   } catch {
