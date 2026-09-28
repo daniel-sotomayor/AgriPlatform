@@ -1,0 +1,995 @@
+# Plataforma Agrícola Multi-Agente
+
+Sistema completo de gestión agrícola con módulo de agua y riego.
+
+## Flujo de ramas
+
+| Rama | Uso |
+|---|---|
+| `dev` | **Desarrollo**: todas las funcionalidades nuevas, pruebas y **toda la documentación** (este README y `doscs/`) |
+| `main` | **Producción**: solo recibe código probado desde `dev`. No lleva documentación. Render solo despliega `main`. |
+
+Flujo de trabajo:
+1. Todo cambio se hace en `dev` → se prueba localmente (unit, E2E, responsive)
+2. Cuando está probado: `git checkout main && git merge dev && git push`
+3. Render redespliega `main` automáticamente (~3-5 min)
+
+⚠️ Si al hacer merge `dev → main` Git marca conflictos por archivos `.md` (uno modificó y el otro los borró), resolver **manteniendo el borrado** en `main`: `git rm <archivo>`.
+
+## Requisitos Previos - Windows 10
+
+### 1. Node.js (v18 o superior)
+```
+Descargar: https://nodejs.org/
+Verificar: node --version
+```
+
+### 2. Python (3.9 o superior)
+```
+Descargar: https://python.org/
+Verificar: python --version
+IMPORTANTE: Marcar "Add Python to PATH" durante instalación
+```
+
+### 3. npm (viene con Node.js)
+```
+Verificar: npm --version
+```
+
+## Instalación
+
+### Paso 1: Clonar o copiar el proyecto
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo
+# Si es repositorio git:
+git clone <url-del-repositorio> Proyecto
+# O copiar la carpeta del proyecto
+```
+
+### Paso 2: Instalar dependencias del API Gateway
+```bash
+cd Proyecto\services\api-gateway
+npm install
+```
+
+### Paso 3: Instalar dependencias del Frontend
+```bash
+cd ..\..\apps\web
+npm install
+```
+
+### Paso 4: Instalar dependencias de servicios Python
+```bash
+# Servicio de Evapotranspiración
+cd ..\..\services\ms-evapotranspiration
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+
+# Servicio de Hidrología
+cd ..\ms-hydrology
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### Paso 5: Base de datos PostgreSQL (persistencia)
+
+API Gateway y ms-advisory persisten en PostgreSQL vía `DATABASE_URL`
+(usuarios con hash bcrypt, parcelas, alertas).
+
+**Opción A — PostgreSQL local (sin Docker):**
+```sql
+-- Conéctate a tu servidor local (psql o pgAdmin) y crea:
+CREATE USER agri_user WITH PASSWORD 'agri_password';
+CREATE DATABASE agricultural_platform OWNER agri_user;
+```
+
+**Opción B — Con Docker:** `docker-compose up -d` (levanta `agri-postgres`
+con esas mismas credenciales en el puerto 5432).
+
+Luego crea el archivo `.env` en `services/api-gateway/` y en
+`services/ms-advisory/` (hay `.env.example` como plantilla):
+```
+DATABASE_URL=postgres://agri_user:agri_password@localhost:5432/agricultural_platform
+```
+En la nube, Render inyecta `DATABASE_URL` automáticamente desde su Postgres
+gratis (definido en `render.yaml`); las tablas se crean solas al arrancar
+(`synchronize: true`).
+
+## Iniciar el Sistema
+
+### Opción 1: Scripts por servicio (Recomendado)
+
+Infraestructura (PostgreSQL, Redis, Kafka) con Docker:
+```bash
+docker-compose up -d
+```
+
+Luego doble clic en cada launcher (o `arrancar_todo.bat`):
+```bash
+start_gateway.bat      # API Gateway (3000)
+start_frontend.bat     # Frontend (5173)
+start_climate.bat      # Clima (8001)
+start_et.bat           # Evapotranspiración (8011)
+start_hydro.bat        # Hidrología (8004)
+start_advisory.bat     # Asesoría (3012)
+```
+
+### Opción 2: Usar script automático
+```bash
+# Desde la carpeta raíz del proyecto (Proyecto)
+doble-clic-en: iniciar.bat
+```
+
+### Opción 2: Iniciar manualmente cada servicio
+
+Abrir **8 ventanas de comandos (CMD)** separadas:
+
+**Ventana 1 - API Gateway (Puerto 3000):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\api-gateway
+npm run start:dev
+```
+
+**Ventana 2 - Climate Service (Puerto 8001):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-climate
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+```
+
+**Ventana 3 - ET Service (Puerto 8011):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-evapotranspiration
+venv\Scripts\activate
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8011 --reload
+```
+
+**Ventana 4 - Hydrology Service (Puerto 8004):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-hydrology
+venv\Scripts\activate
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8004 --reload
+```
+
+**Ventana 5 - Soil Service (Puerto 8003):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-soil
+.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8003
+```
+
+**Ventana 6 - Knowledge Service (Puerto 3014):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-knowledge
+npm run start:dev
+```
+
+**Ventana 7 - Crop Health Service (Puerto 8014):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-crop-health
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8014
+```
+
+**Ventana 8 - Planning Service (Puerto 8015):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-planning
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8015
+```
+
+**Ventana 9 - Forecast Service (Puerto 8013):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-forecast
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8013
+```
+
+**Ventana 10 - Erosion Service (Puerto 8012):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-erosion
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8012
+```
+
+**Ventana 11 - Stats Service (Puerto 8005):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\services\ms-stats
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8005
+```
+
+**Ventana 12 - Frontend (Puerto 5173):**
+```bash
+cd C:\Users\Administrador\Desktop\desarrollo\Proyecto\apps\web
+npm run dev
+```
+
+## URLs del Sistema
+
+| Servicio | URL | Descripción |
+|----------|-----|-------------|
+| Frontend | http://localhost:5173 | Aplicación web principal (responsive: móvil y desktop) |
+| API Gateway | http://localhost:3000 | API principal (auth, parcels) |
+| Advisory | http://localhost:3012 | Motor de recomendaciones |
+| Knowledge | http://localhost:3014 | Base de conocimiento (artículos) |
+| Climate API | http://localhost:8001 | Datos climáticos |
+| ET API | http://localhost:8011 | Evapotranspiración FAO-56 |
+| Hydrology API | http://localhost:8004 | Datos de ríos USGS |
+| Soil API | http://localhost:8003 | Suelo: textura, humedad, balance |
+| Crop Health API | http://localhost:8014 | NDVI/NDWI real de Sentinel-2 |
+| Planning API | http://localhost:8015 | Aptitud multi-criterio AHP (SCIP-005) |
+| Forecast API | http://localhost:8013 | SPI, GDD y escenarios CMIP6 (SCIP-003) |
+| Erosion API | http://localhost:8012 | Pérdida de suelo RUSLE (SCIP-002) |
+| Stats API | http://localhost:8005 | Estadísticas agrícolas World Bank (DINT-005) |
+| API Docs (ET) | http://localhost:8011/docs | Swagger UI |
+| API Docs (Hydrology) | http://localhost:8004/docs | Swagger UI |
+
+## Usuario de Prueba
+
+| Campo | Valor |
+|-------|-------|
+| Email | daniel@agriplatform.com |
+| Contraseña | Daniel.123 |
+| Rol | Agricultor |
+
+También hay botones de acceso rápido de demo en la pantalla de login (Agricultor, Gobierno, Admin).
+
+## Login con Google (opcional)
+
+El sistema soporta **"Continuar con Google"** (Google Identity Services). Si no se configura, el botón simplemente no se muestra y el login con correo/contraseña sigue funcionando.
+
+1. En [Google Cloud Console](https://console.cloud.google.com/apis/credentials) crea credenciales → **ID de cliente OAuth** → tipo **Aplicación Web**
+2. En **Orígenes de JavaScript autorizados** añade exactamente: `http://localhost:5173`
+3. Copia el Client ID (termina en `.apps.googleusercontent.com`) en **dos** lugares:
+   - `services/api-gateway/.env` → `GOOGLE_CLIENT_ID=...`
+   - `apps/web/.env` → `VITE_GOOGLE_CLIENT_ID=...` (crea el archivo desde `apps/web/.env.example`)
+4. Reinicia gateway y frontend
+
+Flujo: el frontend recibe el ID token de Google → `POST /api/v1/auth/google` → el backend verifica el token con Google → crea/vincula el usuario → devuelve el JWT propio.
+
+## Módulo de Agua y Riego
+
+### Producto 1.1: Cálculo de Necesidades de Riego
+- **Calculadora FAO-56:** Calcula ET0 con parámetros climáticos
+- **10 cultivos soportados:** Maíz, Arroz, Papa, Tomate, Frijol, Café, Cacao, Yuca, Plátano, Sorgo
+- **Coeficientes Kc:** Por etapa de crecimiento (inicial, media, final)
+- **Volumen:** Conversión mm → litros/m² → litros/ha → m³/ha
+
+### Producto 1.2: Alertas de Riego
+- Humedad del suelo bajo umbral
+- Estrés por calor (>35°C)
+- Riesgo de helada (<2°C)
+- Viento alto (>10 m/s)
+- Escasez de agua
+- Lluvia esperada (posponer riego)
+
+### Producto 1.3: Estimación de Volumen Total
+- Eficiencia por método:
+  - Goteo: 90%
+  - Aspersión: 75%
+  - Superficie: 60%
+  - Inundación: 50%
+  - Pivote Central: 80%
+
+### Producto 1.4: Caudal Multitemporal
+- Datos históricos USGS Water Services
+- Estadísticas: promedio, mínimo, máximo, percentiles
+- Clasificación para riego (Abundant/Normal/Low/Critical)
+- Proyecciones futuras (baseline/optimista/pesimista)
+
+## Estructura del Proyecto
+
+```
+Proyecto/
+├── apps/
+│   └── web/                    # Frontend React (responsive móvil/desktop)
+│       └── src/
+│           ├── pages/          # Páginas de la aplicación
+│           ├── components/     # Componentes reutilizables
+│           ├── services/       # Clientes API
+│           └── stores/         # Estado (Zustand)
+├── services/
+│   ├── api-gateway/            # API Gateway (NestJS) - auth email/contraseña + Google
+│   ├── ms-climate/             # Servicio Climático (Python)
+│   ├── ms-evapotranspiration/  # ET FAO-56 (Python)
+│   ├── ms-hydrology/           # Hidrología USGS (Python)
+│   ├── ms-soil/                # Suelo: pedotransfer USDA + SoilGrids + Open-Meteo (Python, 8003)
+│   ├── ms-knowledge/           # Base de conocimiento: artículos y guías (NestJS, 3014)
+│   ├── ms-crop-health/         # NDVI/NDWI real Sentinel-2 vía Earth Search (Python, 8014)
+│   ├── ms-planning/            # Aptitud multi-criterio AHP con datos reales (Python, 8015)
+│   ├── ms-forecast/            # SPI, GDD y escenarios CMIP6 (Python, 8013)
+│   ├── ms-erosion/             # Pérdida de suelo RUSLE (Python, 8012)
+│   ├── ms-stats/               # Estadísticas agrícolas World Bank (Python, 8005)
+│   └── ms-advisory/            # Servicio de Asesoría (NestJS)
+├── infra/
+│   └── init-scripts/           # Scripts de base de datos
+├── tests/
+│   └── e2e/                    # Suites E2E de navegador (6 archivos)
+├── start_*.bat                 # Launchers por servicio (Windows)
+├── arrancar_todo.bat           # Lanza todo junto
+└── docker-compose.yml          # Infraestructura: PostgreSQL, Redis, Kafka
+```
+
+## Despliegue en la Nube (Render) — gratis, con auto-deploy
+
+El repo incluye **`render.yaml`** (Blueprint) que crea los 6 servicios de una vez.
+Cada `git push` a `main` redespliega automáticamente los servicios modificados.
+
+### Pasos (solo la primera vez, ~15 min)
+
+1. Entrar a <https://dashboard.render.com> y registrarse gratis con tu cuenta de GitHub.
+2. **New → Blueprint** → conectar tu cuenta de GitHub → seleccionar el repo `daniel-sotomayor/AgriPlatform`.
+3. Render detecta `render.yaml` automáticamente → **Apply**.
+4. Esperar a que los 6 servicios pasen a *Live* (~10-15 min el primer build).
+
+### Resultado
+
+| Servicio | URL |
+|---|---|
+| Frontend | `https://agriplatform-web.onrender.com` |
+| API Gateway | `https://agriplatform-api.onrender.com` |
+
+- Login de prueba: `daniel@agriplatform.com` / `Daniel.123`
+- Kafka y Redis se desactivan automáticamente en la nube (`KAFKA_BROKERS=disabled`, `REDIS_HOST=disabled`); la app funciona sin ellos.
+- **Importante**: si Render asigna un nombre con sufijo (ej. `agriplatform-web-xxxx`), actualizar `CORS_ORIGINS` del servicio `agriplatform-api` y `VITE_API_URL` del servicio `agriplatform-web` en el dashboard de Render y hacer redeploy.
+- Los servicios *free* duermen tras ~15 min sin tráfico: la primera petición tarda ~30 s en despertar.
+- Para activar Google login en la nube: añadir `https://agriplatform-web.onrender.com` a *Authorized JavaScript origins* en Google Cloud Console (APIs & Services → Credentials).
+- **Postgres gratis en Render** (`agriplatform-db`, definido en `render.yaml`):
+  **expira a los 30 días**. Al expirar, crear una BD gratis en
+  [Neon](https://neon.tech) o un Postgres nuevo en Render y actualizar la
+  variable `DATABASE_URL` de `agriplatform-api` y `agriplatform-advisory` en el
+  dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
+
+## Registro de cambios
+
+### 2026-09-28 — Módulo 5 (5.1–5.6) y pronóstico mensual 3.1/3.2 (`dev` → `main`)
+
+**Módulo 5 — Aptitud y escenarios territoriales** (6 productos nuevos):
+
+- **ms-erosion**: `GET /erosion/capability-future` (**5.1**) — clase de
+  capacidad de uso actual vs escenario CMIP6 ≈2040 (horizonte 2036–2045):
+  la erosividad R escala con la precipitación proyectada (R' = R·P'/P),
+  K/LS/C/P constantes, con subclases, usos permitidos, medidas y
+  limitaciones; `GET /erosion/degradation` (**5.3**) — razón A/T
+  (pérdida RUSLE / tolerable 10 t/ha/año): <0.3 Leve, <0.7 Moderada,
+  <1 Fuerte, ≥1 Severa, con interpretación y recomendaciones por banda.
+  Env `FORECAST_SERVICE_URL` (render.yaml).
+- **ms-hydrology**: `GET /hydrology/flood-risk` (**5.2**) — pendiente de
+  la cuadrícula de elevación 3×3 (Open-Meteo Elevation), P95 de 90 días
+  de archivo y escurrimiento SCS-CN al P95 ponderado por días lluviosos →
+  probabilidad heurística (Baja/Media/Alta/Muy alta); `GET
+  /hydrology/runoff-modules` (**5.4**) — CN bajo AMC I/II/III (fórmulas
+  NRCS: CN_I=4.2·CN/(10−0.058·CN), CN_III=23·CN/(10+0.13·CN)) sobre la
+  climatología mensual NASA POWER → 12 meses de escurrimiento;
+  `GET /hydrology/future-flow` (**5.6**) — precipitación mensual escalada
+  con el delta CMIP6 → escorrentía → caudal específico presente vs futuro
+  en l/s/km² (modelo conceptual, no medido). Env `FORECAST_SERVICE_URL`.
+- **ms-forecast**: `GET /forecast/niche` (**5.5**) — 10 cultivos con
+  rangos indicativos FAO (temperatura/precipitación anual), score 0–100
+  (≥80 Muy adecuado, ≥60 Adecuado, ≥40 Limitado) con factores
+  limitantes; fuera del rango el score cae linealmente hasta 0 a media
+  anchura de rango.
+- **Frontend**: TerritorialPlanningPage con tarjetas `cap-future-card`,
+  `flood-card`, `degradation-card`, `runoff-mod-card`, `niche-card`,
+  `future-flow-card` (6 llamadas en paralelo sobre la primera parcela,
+  badge `n-def` por fallo individual, fuente "Datos reales · CMIP6 ≈2040 ·
+  NASA POWER"); `parcelCentroid` robusto ante geometrías mal anidadas
+  (mismo bug de "Lote Prod" que ya afectaba al informe); clientes en
+  `api.ts` con timeouts.
+
+**Pronóstico mensual 12 meses (3.1/3.2)**:
+
+- **ms-forecast**: `GET /forecast/monthly` — serie en 3 tramos con
+  `basis` explícito por punto: **short** (meses 1–2: mezcla de previsión
+  Open-Meteo real ≤16 días extrapolada al mes con la climatología),
+  **medium** (meses 3–6: climatología NASA POWER) y **long** (meses
+  7–12: climatología × deltas CMIP6). Nuevo `app/services/power.py`
+  (NASA POWER con T2M/T2M_MAX/T2M_MIN/PRECTOTCORR, caché por ubicación)
+  y `fetch_forecast_days` en `sources.py`; si falta la previsión o CMIP6
+  degrada a climatología sin romper el producto.
+- **Frontend**: AnalyticsPage — tarjeta `monthly-card` con 2 gráficas de
+  barras (precipitación y temperatura media) coloreadas por `basis` y
+  leyenda; filas `Pronostico_mensual` en CSV/XLSX y sección con gráfica +
+  caja "qué significa esto" en el PDF de análisis.
+
+**Verificación**: pytest 167/167 en los 9 servicios Python (erosion 37,
+hydrology 40, forecast 38, et 25, planning 22, stats 13, climate 10,
+crop-health 7, soil 5); `tsc --noEmit` ✓; endpoints 5.1/5.2/5.3/5.4/5.5/
+5.6 y /forecast/monthly verificados en vivo contra los servicios locales
+con datos reales (Open-Meteo, NASA POWER, CMIP6). Docker desinstalado de
+la máquina: la verificación de UI se hace contra producción (sin BD local
+no hay login local).
+
+### 2026-09-28 — Informe completo en producción + hardening (`dev` → `main`)
+
+**Informe completo PDF** (`informe-completo-YYYY-MM-DD.pdf`, botón
+`export-full-report` en el Dashboard): genera **10 gráficas** (área por
+cultivo, lluvia 7 días, SPI, NDVI línea, pérdida vs tolerable, humedad por
+capas, balance de embalses, rendimiento FAO, alertas, aptitud) y secciones
+con cajas **"QUE SIGNIFICA ESTO"** en lenguaje sencillo para campesinos;
+recorre los servicios en paralelo con `guard` (timeout por servicio) para
+degradar sin romper el documento.
+
+**Hardening (fallos reales detectados en producción):**
+
+- `fullReport.centroid` ahora acepta geometrías **mal anidadas** (la parcela
+  "Lote Prod" de producción tenía `coordinates` como ring plano): antes
+  `for (const [l,c] of t)` recibía números y explotaba con
+  `.for is not iterable` (stack: `centroid ← parcelInput ← parcels.map`).
+  Valida puntos numéricos y cae a centro por defecto. Reproducido 1:1 en
+  Node con la misma geometría.
+- `parcelsAPI.getAll` con `timeout: 20000` (axios no tenía timeout y podía
+  colgar infinitamente con la BD de Render fría) + hasta **3 reintentos**
+  con backoff de 6 s en `fullReport` y guard de 15 s sobre `refreshAlerts`.
+- Mensaje claro cuando no cargan las parcelas ("servidor ocupado…") y
+  `console.error('[fullReport]', e)` para diagnóstico.
+- `check-export`: `waitForEvent` con `.catch` inmediato (evitaba unhandled
+  rejection que rompía el runner cuando una descarga tardaba).
+
+**Verificación en producción** (tras deploy `d8ff0fb`): `check-prod-report`
+**7/7** (informe descarga + title/description/og:image/JSON-LD + gateway
+/parcels 200 + sin pageerror), `check-prod` **7/7**, `check-prod-env`
+**9/9**, `check-prod-forecast` **4/4**.
+
+### 2026-09-28 — Fase 0: Exportación Excel, PDF visual con gráficas, informe completo y SEO (`dev`)
+
+**Exportación Excel (SheetJS `xlsx` 0.18.5)** — `apps/web/src/lib/exporters.ts`
+nuevo `downloadXLSX(sheets, filename)` (hojas múltiples con anchos de
+columna). Botones nuevos con testid: `export-xlsx` (parcelas),
+`export-xlsx-detail` (ficha de parcela), `export-alerts-xlsx` (alertas) y
+`export-analytics-xlsx` (análisis, bloques por hoja). CSV/GeoJSON siguen
+igual.
+
+**PDF visual rediseñado** — `downloadPDFReport` ahora tiene cabecera con
+marca, títulos de sección con marcador verde, tablas rayadas, gráficas de
+barras (`drawBarChart`, admite valores negativos con barras rojas — SPI) y
+**gráficas de línea** (`kind: 'line'`, polilínea con marcadores: NDVI),
+pie de paginación `páginas` y cajas **"QUE SIGNIFICA ESTO"** (`plain`):
+explicación en lenguaje sencillo pensado para campesinos (qué significa el
+número, qué hacer). Gráficas nuevas en ficha de parcela (textura; pérdida
+vs. tolerable) y en análisis (SPI histórico, precipitación, rendimiento).
+
+**Informe completo `informe-completo-YYYY-MM-DD.pdf`** — nuevo
+`apps/web/src/lib/fullReport.ts` + botón `export-full-report` en el
+Dashboard. Recorre **todos los servicios en paralelo** (con `guard` de
+timeout y degradación: cada sección se omite si su servicio no responde):
+parcelas, clima hoy, pronóstico 7 días, SPI/GDD/CMIP6, satélite NDVI
+(línea), RUSLE + capacidad USDA, humedad por capas (4.4), escurrimiento +
+balance de embalses (4.5/4.6), estadísticas FAO/Banco Mundial, alertas
+activas, aptitud territorial (planificación AHP), noticias (knowledge) y
+plan de acción de la semana. **10 gráficas + cajas de interpretación** en
+lenguaje llano; cubre así los seis bloques de servicios del PDF oficial.
+
+**SEO** — `index.html`: title/description/keywords, canonical, robots,
+Open Graph (+ `og:image`), Twitter Card, JSON-LD `SoftwareApplication`,
+`noscript`. Archivos nuevos `public/robots.txt`, `public/sitemap.xml`
+(8 URLs), `public/og-image.png` (46 KB, PIL) y `public/favicon.svg`.
+
+**Responsive** — `AlertsPage`: cabecera con `flex-wrap` (390 px dejaba
+`scrollWidth=436` con el botón Excel nuevo).
+
+**Tests** — `check-export.mjs` **12/12** (incluye
+`informe-completo-*.pdf`), nuevo `check-seo.mjs` **11/11**, E2E **92/92**,
+`tsc --noEmit` limpio. Pendiente (pospuesto a petición): renombrar marca a
+*DatoT* y Fase F (planes de servicio, hasta definir pagos).
+
+
+### 2026-09-28 — Fase C: Módulo 4 Monitoreo de cultivos (productos 4.2/4.4/4.5/4.6, `dev`)
+
+**ms-climate (DINT-001)** — nuevo endpoint
+`GET /api/v1/weather/soil-moisture?lat&lon&days`:
+
+- **4.4 Humedad superficial** en capas 0–1 / 1–3 / 3–9 cm. Open-Meteo solo
+  expone `soil_moisture_*` en series **horarias** (los parámetros diarios
+  devuelven error), así que `get_soil_moisture()` promedia las horas por día
+  y devuelve además el último valor horario (`current_pct`). Cache 3 h,
+  502 si Open-Meteo falla. Esquema `SoilMoistureResponse`.
+- Tests `tests/test_soil_moisture.py` (endpoint / 422 / 502) → **pytest 10/10**.
+
+**ms-hydrology (DINT-004)** — nuevo router `app/routers/products.py`
+(prefix `/api/v1/hydrology`, registrado en `main.py`):
+
+- **4.6 / 5.4 Escurrimiento superficial** `GET /runoff?lat&lon&soil_type&days&cn`:
+  método **SCS-CN (USDA-NRCS)** con `S = 25400/CN − 254` y
+  `Q = (P − 0.2S)²/(P + 0.8S)`; CN de cultivo en hileras (A:60, B:72,
+  C:81, D:88) según grupo hidrológico derivado de la textura USDA
+  (`water_products.HSG_BY_TEXTURE`); clasificación Bajo/Moderado/Alto/
+  Muy alto (<2/<10/<25/≥25 mm) y recomendaciones por intensidad.
+- **4.5 Embalses** `GET /reservoir/balance?lat&lon`: balance
+  **precipitación − ET0** sobre 30 días pasados (archivo Open-Meteo) y 7
+  pronosticados; ET0 por **Hargreaves (FAO-56)** con radiación
+  extraterrestre Ra calculada en `water_products.extraterrestrial_radiation`
+  (modelo propio, documentado como no-medido en `sources`).
+- Nuevos módulos `app/services/met_client.py` (cliente Open-Meteo con
+  reintentos ante 429) y `app/services/water_products.py` (matemática
+  SCS-CN / Hargreaves / balance).
+- Tests `tests/test_products.py` (7 unidades + 6 API con clima simulado:
+  Q de P=50/CN=70 ≈ 5.81 mm, tendencias Subiendo/Bajando, 502/422) →
+  **pytest 27/27**.
+
+**Frontend (`apps/web`)** — sección **"Monitoreo ambiental (Módulo 4)"**
+en `CropHealthPage` con 4 tarjetas reales (centroid de la parcela,
+`climateAPI.getSoilMoisture` / `hydrologyAPI.getRunoff` /
+`hydrologyAPI.getReservoirBalance`, CORS `*` en ambos servicios):
+
+- **4.2 Nutrientes** (`n-def-card`/`n-status`): estado de N por índice
+  NDVI vs `optimalNdvi` del cultivo (Δ < −0.15 ⇒ deficiencia,
+  Δ > +0.10 ⇒ exceso), etiquetado como *proxy satelital*.
+- **4.4** (`sm-card`/`sm-pct`/`sm-source`/`sm-offline`): humedad actual
+  % + capas del último día.
+- **4.5** (`reservoir-card`/`reservoir-trend`): tendencia Subiendo/
+  Estable/Bajando + balances 30d/7d, badge "modelo".
+- **4.6** (`runoff-card`/`runoff-max`/`runoff-class`): Q máx. 7 d,
+  clase, CN y grupo hidrológico, badge SCS-CN.
+
+**Verificación**: `tsc --noEmit` limpio ·
+`check-env.mjs` **9/9** con datos reales (N=Deficiencia, humedad 16.6 %,
+tendencia Bajando, Q=0 Clase Bajo) · **E2E 92/92**.
+
+---
+
+### 2026-09-28 — Fase B: Módulo 2 Conservación de Suelos (productos 2.1–2.4, `dev`)
+
+**Servicio ms-erosion (SCIP-002)** — nuevo endpoint
+`GET /api/v1/erosion/capability?lat&lon&crop_id&soil_type`:
+
+- **2.2 Clasificación de capacidad de uso** clase I–VIII según metodología
+  USDA (Handbook 210), con reglas documentadas en
+  `app/services/capability.py`: matriz pendiente × erosión (A vs tolerable
+  T=10), piso climático (<500 mm ⇒ mínimo III), VIII si A>5·T,
+  VII si precip<200 mm; subclases **e** (erosión), **s** (suelo),
+  **c** (clima).
+- **2.1 Medidas prácticas** (`conservation_measures`): catálogo que crece
+  con la clase (cobertura, contorno, barreras, terrazas, siembra directa,
+  reforestación, enmiendas según limitaciones).
+- **2.4 Limitantes y manejo** (`limitations_text` + `USES` por clase).
+- Reutiliza el pipeline RUSLE real (R=archivo, K=SoilGrids, LS=elevación).
+- **pytest30/30** (16 nuevos: clases límite, subclases, medidas
+  crecientes, endpoint mockeado, 502/422).
+
+**Frontend** — nueva pestaña **"Conservación de Suelos"**
+(`/soil-conservation`, ruta en App.tsx, ícono Mountain en Sidebar tras
+Agua y Riego): selector de parcela + 4 tarjetas numeradas como el PDF
+(`capability-card` 2.2 con clase USDA y chips de subclase, `measures-card`
+2.1, `loss-card` 2.3 RUSLE con factores R/K/LS/C/P, `limitations-card`
+2.4), badges `soilcap-source`/`soilcap-offline`/`soilcap-loading`,
+`erosionAPI.getCapability` en api.ts.
+
+**Tests**: navegador `check-soilcap.mjs` **8/8** (clase III real para
+Parcela SinWebGL,4 medidas,2 limitantes, A=11.04), tsc 0, E2E **92/92**.
+
+### 2026-09-28 — Fase A: Exportación CSV/PDF/GeoJSON (PDF requisito 12, rama `dev`)
+
+**Nuevo módulo `apps/web/src/lib/exporters.ts`** con `rowsToCSV`,
+`downloadCSV` (BOM UTF-8), `downloadGeoJSON` (FeatureCollection con
+propiedades de parcela), `downloadPDFReport` (jsPDF: secciones con
+filas clave/valor, saltos de página automáticos) y `today`.
+
+**Botones de exportación** (testids `export-*`):
+
+- **Mis Parcelas**: `export-csv` (CSV con centroide lat/lon),
+  `export-geojson` (polígonos + atributos).
+- **Detalle de parcela**: `export-pdf` (ficha PDF: parcela, clima actual,
+  propiedades SoilGrids, factores RUSLE + recomendaciones) y
+  `export-csv-detail` (CSV por secciones).
+- **Análisis**: `export-analytics-csv` (índices SPI/GDD/2040, rendimiento
+  CO/VE, clima7 días).
+- **Alertas**: `export-alerts-csv` (tipo, severidad, mensaje,
+  recomendación).
+
+**Dependencia**: `jspdf` en apps/web.
+
+**Tests**: `check-export.mjs` **6/6** (evento de descarga real por
+navegador, nombres de archivo verificados); tsc 0; E2E **92/92**
+(fix de overflow móvil con `flex-wrap` en cabeceras de Parcels/Analytics).
+
+### 2026-09-27 — Analytics: clima 7 días por parcela (fix, rama `dev`)
+
+**Bug:** "Clima 7 días" en AnalyticsPage consultaba coordenadas fijas de
+Bogotá (4.71, −74.07) ignorando las parcelas del usuario.
+
+**Fix:** usa el helper compartido `resolveLocation` (parcela con
+geometría → geolocalización del navegador → Bogotá) igual que Dashboard
+y WeatherPage; el bloque de índices (SPI/GDD/2040) reutiliza
+`getLocationFromParcels` para el mismo criterio. La tarjeta ahora muestra
+la ubicación (`data-testid="weather-location"`, p. ej. "Parcela
+SinWebGL"); la recarga espera a que `fetchParcels` resuelva antes del
+fetch del clima.
+
+**Tests:** check navegador `check-weather-loc.mjs` 4/4 (ubicación = nombre
+de parcela, no Bogotá), tsc 0, E2E 92/92.
+
+### 2026-09-27 — Nuevo servicio ms-stats (DINT-005, rama `dev`)
+
+**Nuevo servicio Python `services/ms-stats` (puerto 8005):** agente
+Agricultural Statistics con series reales de la **API del World Bank**
+(gratis, sin clave; FAOSTAT bulk descartado por tamaño en plan free):
+
+- `GET /api/v1/stats/yield?countries=CO,VE&start&end` — rendimiento de
+  cereales (kg/ha) por país con **tendencia lineal** (mínimos cuadrados,
+  kg/ha/año y %/año) y **anomalía z-score** del último valor (fase2 del
+  plan DINT-005).
+- `GET /api/v1/stats/indicators?country=CO&codes=...` — indicadores
+  WB (rendimiento, producción, tierra agrícola, fertilizantes, VA %PIB).
+- `GET /health` DINT-005; caché 24 h; 502 si WB no responde.
+
+**Frontend (`AnalyticsPage`):** tarjeta "Rendimiento de cereales —
+estadísticas nacionales" con tarjetas Colombia/Venezuela (último valor
+kg/ha, píldora de tendencia %/año verde/roja, píldora de anomalía z) y
+badges `stats-source`/`stats-offline`.
+
+**Infra y docs:** `statsAPI` en `api.ts` (`VITE_STATS_URL`),
+"Stats Service" en `serviceStatus.ts`, `VITE_STATS_URL` + servicio
+`agriplatform-stats` en `render.yaml`, bloque `ms-stats` en
+`docker-compose.yml`, Ventana 11 en `arrancar_todo.bat`, README (URLs,
+estructura, ventanas 11/12).
+
+**Tests:** pytest ms-stats **13/13** (tendencia, z-score, API mockeada,
+validaciones); verificado local: CO 2024=4422 kg/ha (+2.24 %/año),
+VE 2023=4080 kg/ha (+0.14 %/año), z≈1.3.
+
+### 2026-09-27 — Nuevo servicio ms-erosion (SCIP-002, rama `dev`)
+
+**Nuevo servicio Python `services/ms-erosion` (puerto 8012):** agente
+Soil Erosion & Conservation con estimación RUSLE **A = R·K·LS·C·P**
+(t/ha/año) usando solo fuentes gratuitas:
+
+- **R** (erosividad): Wischmeier (1977) `R_US = 0.0483·P_cm^1.61` con
+  conversión a SI ×17.02 (Renard & Freimund 1994) sobre la precipitación
+  anual media real del archivo Open-Meteo (2005 → último mes completo).
+- **K** (erodibilidad): nomograma W&S 1978 en forma SI de Renard et al.
+  (1997) con textura + MO de **ms-soil/SoilGrids** (respaldo: composición
+  por clase USDA).
+- **LS** (topografía): gradiente real de elevación (Open-Meteo →
+  Open-Elevation, mismo método SCIP-005) + longitud de ladera.
+- **C/P**: tablas USLE por cultivo y práctica (contorno/fajas/terrazas).
+- Clasificación Leve/Moderada/Severa/Extrema (umbrales5/12/50 t/ha/año,
+  umbral tolerable10) + recomendaciones de conservación por nivel.
+- `GET /api/v1/erosion/rusle` + `GET /health` SCIP-002.
+
+**Frontend (`ParcelDetailPage`):** tarjeta "Erosión del Suelo (RUSLE)"
+en la columna derecha: pérdida total + clasificación coloreada, grilla de
+factores R/K/LS/C/P, aviso vs. umbral tolerable,2 recomendaciones y
+badges `erosion-source`/`erosion-offline`/`erosion-loading`.
+
+**Infra y docs:** `erosionAPI` en `api.ts` (`VITE_EROSION_URL`),
+"Erosion Service" en `serviceStatus.ts`, `VITE_EROSION_URL` +
+servicio `agriplatform-erosion` en `render.yaml`, bloque `ms-erosion` en
+`docker-compose.yml`, Ventana10 en `arrancar_todo.bat`, README (URLs,
+estructura, ventanas 10/11).
+
+**Tests:** pytest ms-erosion **14/14** (fórmulas R/K/LS/C/P,
+clasificación, API mockeada, consistencia A=R·K·LS·C·P, 422/502);
+verificado local: A=4.91→0.49 t/ha/año con terrazas, K vía SoilGrids real.
+
+### 2026-09-27 — Nuevo servicio ms-forecast (SCIP-003, rama `dev`)
+
+**Nuevo servicio Python `services/ms-forecast` (puerto 8013):** agente
+Climate Forecasting & Scenario Agent con tres endpoints de datos reales
+(fuentes gratuitas, sin API key):
+
+- `GET /api/v1/forecast/spi?lat&lon&scale&months` — **SPI** mensual
+  (SPI-1/SPI-N) con ajuste gamma MLE por mes calendario (scipy) sobre el
+  archivo histórico de Open-Meteo (2005 → último mes completo, caché 24 h).
+  Clasificación WMO: normal / sequía moderada-severa-extrema / húmedo.
+- `GET /api/v1/forecast/gdd?lat&lon&base` — **Grados-día** FAO de los
+  próximos 7 días consumiendo el pronóstico de `ms-climate` (reutiliza sus
+  respaldos ante 429 de Open-Meteo).
+- `GET /api/v1/forecast/scenarios?lat&lon` — **Anomalía climática ≈2040**
+  (2036-2045) vs. 2015-2024 vía Open-Meteo Climate API (CMIP6 best match):
+  ΔTmax/ΔTmin y % de lluvia anual (caché 24 h). Verificado local:
+  +0.67 °C Tmax, +0.73 °C Tmin, +2.3 % lluvia.
+- `GET /health` → SCIP-003.
+
+**Frontend (`AnalyticsPage`):** tres tarjetas nuevas con badge de origen —
+Sequía (SPI-1) coloreada por clasificación WMO, GDD de la próxima semana y
+Clima ≈2040 (CMIP6); coordenadas de la primera parcela (o Bogotá);
+`forecast-source` / `forecast-offline` / `forecast-loading` para E2E.
+
+**Infra y docs:** cliente `forecastAPI` en `api.ts` (`VITE_FORECAST_URL`),
+"Forecast Service" en `serviceStatus.ts`, `VITE_FORECAST_URL` en
+`render.yaml` + servicio `agriplatform-forecast`, bloque `ms-forecast` en
+`docker-compose.yml`, Ventana 9 en `arrancar_todo.bat` y README (URLs,
+estructura, ventanas 9/10 renumeradas).
+
+**Tests:** pytest ms-forecast **14/14** (SPI sintético, GDD, API mockeada,
+validaciones 422/502); `tsc --noEmit` 0 errores.
+
+### 2026-09-27 — Pendiente con respaldo Open-Elevation (rama `dev`)
+
+**ms-planning:** la API de elevación de Open-Meteo comparte host con el clima
+(429 en Render) → si falla, `fetch_slope` usa **Open-Elevation** (mismo orden
+de los 5 puntos); fallback final: neutro 70. Verificado: 2.7 % / 4.5 % reales
+vía Open-Elevation; pytest 22/22.
+
+### 2026-09-27 — Resiliencia climática: respaldos si Open-Meteo responde 429 (rama `dev`)
+
+**Problema**: en Render (IP compartida) Open-Meteo devuelve **429 persistente**
+→ clima actual y pronóstico caían a 502 en producción.
+
+**ms-climate (DINT-001):**
+- `_get_with_retry`: hasta 3 intentos ante 429/5xx con backoff (1.5s → 3s,
+  respeta `Retry-After` hasta 10 s).
+- **Fallback actual** → NASA POWER (dato diario con retraso de ~1-3 días,
+  busca hoy, ayer, -2 y -3; `source: nasa_power (fecha)`).
+- **Fallback pronóstico** → **met.no Locationforecast 2.0** (serie horaria
+  ~90 h agregada a días calendario locales UTC-5; prob. de lluvia = fracción
+  de horas mojadas; `source: met.no`).
+- Nuevos parsers puros en `app/services/fallbacks.py` con pytest 7/7
+  (mapeo NASA→current con conversión MJ→W/m², agregación met.no por día
+  local, descarte de días casi vacíos).
+- Verificado end-to-end con monkeypatch 429: actual→`nasa_power (2026-09-24)`,
+  pronóstico→`met.no` (3 días reales).
+
+### 2026-09-27 — Nuevo servicio ms-planning (SCIP-005, rama `dev`)
+
+**Nuevo servicio Python `services/ms-planning` (puerto 8015):**
+- `POST /api/v1/planning/rank` — aptitud multi-criterio (agua, suelo, clima,
+  pendiente, mercado) de hasta 50 parcelas con **datos reales**:
+  - suelo → `ms-soil` (SoilGrids); si no responde → pedotransfer por textura declarada;
+  - clima → `ms-climate` (Open-Meteo); fallback neutro 70;
+  - pendiente → **API de elevación gratuita de Open-Meteo** (gradiente entre
+    centro y vecinos N/S/E/O, 5 puntos en una llamada); fallback neutro 70;
+  - agua → método de riego de la parcela + lluvia actual;
+  - mercado → índice heurístico por cultivo (tabla documentada).
+  Respuesta en el mismo `shape` que espera la interfaz (score, suitability,
+  crops, recommendation) y `meta.sources` con el conteo de fuentes reales.
+- `POST /api/v1/planning/ahp` — pesos AHP por media geométrica + consistencia
+  (lambda_max, CI, CR; consistente si CR < 0.10); valida matriz cuadrada 2-10
+  con valores > 0 (422).
+- `GET /health` (agente `SCIP-005`). Caché 10 min por punto (soil/clima/pendiente).
+- Pytest **22/22** (AHP clásico de Saaty, errores de validación, scoring,
+  rank con fuentes reales y fallbacks, normalización de pesos).
+- Infra: `Dockerfile` (8015), bloque `ms-planning` en `docker-compose.yml`
+  (con `SOIL_SERVICE_URL`/`CLIMATE_SERVICE_URL` internas), servicio
+  `agriplatform-planning` en `render.yaml`, `arrancar_todo.bat`.
+
+**Frontend:**
+- `planningAPI` en `services/api.ts` (`VITE_PLANNING_URL`, timeout 60 s) +
+  entrada "Planning Service" en `serviceStatus.ts`.
+- `TerritorialPlanningPage`: las 5 zonas falsas ahora son **tus parcelas
+  reales** evaluadas por el servicio (centroide del polígono → rank);
+  badge `planning-source` "Datos reales · suelo · clima · pendiente" o
+  `planning-offline` (fallback local), `planning-loading` y
+  `planning-empty` (sin parcelas). Los sliders recalculan puntuación,
+  aptitud y recomendación localmente con los criterios del servidor.
+  (Fix: effect compatible con StrictMode de React 18 — sin `loadedRef`.)
+
+### 2026-09-27 — Corrección de bugs críticos en ms-climate y ms-soil (rama `dev`)
+
+**ms-climate (DINT-001, 8001):**
+- **Roto desde fuera**: Open-Meteo ya no acepta `radiation` en `current` (400);
+  se usa `shortwave_radiation` (actual y lectura del valor).
+- `/weather/current` y `/weather/forecast` fallaban con `'dict' object has no
+  attribute 'dict'` (el router llamaba `.dict()` a dicts planos): helper `_to_dict`.
+- `/weather/historical` no cumplía `HistoricalResponse` (faltaba `latitude`/
+  `longitude`) y NASA POWER devuelve `-999` en días sin dato: se sanitiza y
+  se omiten días sin datos.
+- `/weather/et0` devolvía `127733 mm` (Rn = -999 pasaba sin filtrar): ahora
+  valida los campos requeridos y responde 502 con mensaje claro cuando NASA
+  POWER aún no publica el día (retraso 1-2 días); et0 real con dato = 8.04 mm.
+
+**ms-soil (DINT-003, 8003):**
+- Unidades de materia orgánica: SoilGrids entrega SOC en g/kg (`target_units`),
+  se etiquetaba como % — **23.2 → 2.32 %** (afectaba a la UI de suelo).
+
+Verificado: pytest ms-climate 2/2, ms-soil 5/5; los 4 endpoints de clima 200.
+
+### 2026-09-26 — Nuevo servicio ms-crop-health (DINT-007, rama `dev`)
+
+**Nuevo servicio Python `services/ms-crop-health` (puerto 8014):**
+- `GET /api/v1/crop-health/history?bbox=...` — serie NDVI/NDWI **real de Sentinel-2**
+  (últimas escenas con nube < 30%, hasta 6 en paralelo, ventana de 60 días).
+- `GET /api/v1/crop-health/latest?bbox=...` — última escena con NDVI/NDWI.
+- Fuentes **gratuitas sin API key**: catálogo STAC Earth Search (AWS) + lectura
+  de ventanas de los COG con rasterio/GDAL (bbox lon/lat → UTM). NDWI usa la
+  fórmula de Gao (NIR-SWIR) para que coincida con los umbrales de "agua
+  vegetal" de la interfaz. Caché 12 h con candado anti-stampede; bbox inválido
+  → 422; STAC caído → 502. Pytest 7/7 (matemática de índices y bbox).
+- Corrige Dockerfile de `ms-soil` (puerto 8004 → 8003 heredado de hidrología).
+
+**Frontend:**
+- `cropHealthAPI` en `services/api.ts` (`VITE_CROP_HEALTH_URL`, timeout 180 s) +
+  entrada "Crop Health Service" en `serviceStatus.ts`.
+- `CropHealthPage`: la serie sintética ahora es **fallback**; se consulta la serie
+  real por bbox de la parcela y se muestra el badge `Sentinel-2 · fecha · nube%`
+  (`ndvi-source`); si no hay escenas/conexión aparece "Datos estimados"
+  (`ndvi-offline`). Mientras carga se muestra un placeholder pulsante.
+
+### 2026-09-26 — Nuevo servicio ms-knowledge (DINT-006, rama `dev`)
+
+**Nuevo servicio NestJS `services/ms-knowledge` (puerto 3014):**
+- `GET /api/v1/knowledge/articles` — 10 artículos de capacitación, con filtros
+  `?category=` y búsqueda `?q=` (título/resumen/contenido), ordenados por fecha.
+- `GET /api/v1/knowledge/articles/:id` — artículo completo con `content` (404 si no existe).
+- `GET /api/v1/knowledge/categories` — categorías con número de artículos.
+- `GET /health` (agente `DINT-006`) + Swagger en `/api`.
+- Base de conocimiento con **seed en código** (sin dependencia de BD): el servicio
+  sigue disponible aunque la base de datos esté dormida en el plan gratuito.
+- Infra: `Dockerfile` (3014), bloque `ms-knowledge` en `docker-compose.yml`,
+  servicio `agriplatform-knowledge` en `render.yaml`, `arrancar_todo.bat`.
+
+**Frontend:**
+- `knowledgeAPI` en `services/api.ts` (`VITE_KNOWLEDGE_URL`) + entrada
+  "Knowledge Service" en `serviceStatus.ts`.
+- `NewsPage` carga los artículos reales del servicio; si no responde muestra los
+  6 artículos locales de respaldo con badge "Fuente local" (`news-offline`),
+  e indicador de carga (`news-loading`).
+
+### 2026-09-26 — Nuevo servicio ms-soil (DINT-003, rama `dev`)
+
+**Nuevo servicio Python `services/ms-soil` (puerto 8003):**
+- `GET /api/v1/soil/properties` — textura USDA, pH, materia orgánica, capacidad
+  de campo (FC), punto de marchitez (WP) y humedad en profundidad.
+- `GET /api/v1/soil/moisture` — humedad real por capas desde Open-Meteo (sin API key).
+- `GET /api/v1/soil/balance` — balance hídrico: FC, WP, humedad actual, déficit en
+  mm, agotamiento % y estado (`optimal`/`alert`/`stress`). **Responde en <2 s**:
+  usa SoilGrids solo si está cacheado y lo recalienta en segundo plano.
+- `GET /api/v1/soil/crops/{crop_id}/requirements` — requerimientos hídricos por
+  cultivo (maíz, arroz, papa, tomate, frijol, café, cacao, yuca, plátano, sorgo).
+- **Fuentes**: SoilGrids/ISRIC (textura real, sin clave) con caché de 30 días y
+  caché negativa de 10 min (ISRIC limita a ~2 consultas), **fallback pedotransfer
+  USDA** por tipo de suelo, Open-Meteo para humedad. Pytest 5/5.
+- Infra: `Dockerfile`, bloque en `docker-compose.yml`, `start_soil.bat`,
+  `arrancar_todo.bat` (Soil:8003), servicio `agriplatform-soil` en `render.yaml`.
+
+**Frontend:**
+- `soilAPI` en `services/api.ts` (usa `VITE_SOIL_URL`, 30 s timeout) + entrada
+  "Soil Service" en `serviceStatus.ts`.
+- `IrrigationPage` — pestaña *Balance Hídrico*: carga balance real de ms-soil
+  (fallback local si el servicio no responde); nueva pestaña *Balance* con
+  botón "Cargar datos de una parcela" y badge de origen (`open-meteo`/`pedotransfer`).
+- `ParcelDetailPage` — muestra textura USDA, pH y materia orgánica
+  (`data-testid="soil-props"`).
+
+### 2026-09-25 — Fase de persistencia, seguridad y despliegue (rama `dev`)
+
+**Backend (api-gateway):**
+- Persistencia real en PostgreSQL con TypeORM: entidades `User` y `Parcel`
+  (antes todo en `Map` de memoria — se perdía al reiniciar).
+- Contraseñas con **bcrypt** (10 rondas; antes SHA-256 sin sal).
+- Nuevo endpoint `POST /api/v1/auth/change-password` (antes simulado en el
+  navegador con `localStorage`).
+- Seed de usuarios demo asíncrono con hash bcrypt al arrancar.
+- `DATABASE_URL` con reintentos y fail-fast si falta (ver `.env.example`).
+
+**Servicio de asesoría (ms-advisory):**
+- Entidad `Alert` persistida en PostgreSQL (antes solo caché en memoria).
+- Nuevas reglas: `heat_warning` (>30 °C), `low_humidity` (<30 %),
+  `heavy_rain` (>20 mm); títulos en español.
+- Dedupe: no duplica alertas del mismo tipo/parcela en ventana de 6 h.
+- `POST /alerts/dismiss/:id` persistente (`is_dismissed` en BD).
+
+**Frontend:**
+- `alertStore` híbrido: alertas del servidor + generación local como respaldo
+  (si advisory cae, sigue funcionando).
+- Settings → Cambiar contraseña llama a la API real.
+- **Mapas satelitales reales (sin WebGL)**: MapLibre/WebGL sustituido por
+  **Leaflet + imágenes Esri World Imagery** (raster, gratuitas, sin API key):
+  - `PolygonDrawMap` y `MapView` usan teselas de satélite con capa de
+    etiquetas encima; misma interacción (clic = punto, clic derecho =
+    deshacer, doble clic = terminar, área en ha).
+  - Funciona con **aceleración por hardware desactivada** (escenario que
+    antes mostraba pantalla en blanco): verificado con
+    `--disable-3d-apis --disable-gpu` — 8/8 comprobaciones.
+  - Se eliminó `maplibre-gl` (dep) y `webgl.ts` (detección innecesaria);
+    `ErrorBoundary` global se conserva como red de seguridad.
+- Fix `PolygonDrawMap`: la atribución tapaba el botón «Terminar» en móvil;
+  atribución ahora en el panel de info (© Esri · Maxar).
+- **Ubicación real en lugar de «Bogotá (default)»**: nueva prioridad en
+  `resolveLocation()` — parcela con geometría → **geolocalización del
+  navegador** (un solo pedido de permiso por sesión, cacheado, timeout 8 s) →
+  Bogotá solo como último recurso. Aplica en Dashboard, alertas y Pronósticos.
+
+**Despliegue (Render):**
+- `render.yaml` con **Postgres gratis** (`databases:`) + `DATABASE_URL`
+  inyectado a `agriplatform-api` y `agriplatform-advisory`.
+- Build con `npm install --include=dev` (con `NODE_ENV=production` npm omite
+  devDependencies y `nest` no se encontraba).
+
+**Pruebas:**
+- Runner E2E incluido en el repo: `npm run test:e2e`
+  (Playwright, 6 suites, **92 aserciones — todas en verde**).
+- Suites 01/02/06 ajustadas: login propio por suite, reintentos de dibujo en
+  mapa frío y aserciones de Google adaptables a la configuración.
+- Verificado en runtime: login bcrypt, parcelas y alertas **persisten tras
+  reinicio**, cambio de contraseña real, dedupe y dismiss permanentes.
+
+## Solución de Problemas
+
+### Error: "Node.js no está instalado"
+```bash
+# Verificar si está instalado
+node --version
+# Si no funciona, reinstalar Node.js desde https://nodejs.org/
+```
+
+### Error: "Python no está instalado"
+```bash
+# Verificar
+python --version
+# Si no funciona, reinstalar desde https://python.org/
+# IMPORTANTE: Marcar "Add Python to PATH"
+```
+
+### Error: "Cannot find module" en API Gateway
+```bash
+cd services\api-gateway
+npm install
+```
+
+### Error: "No module named 'fastapi'" en servicios Python
+```bash
+cd services\ms-evapotranspiration
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### Puerto ya en uso
+```bash
+# Verificar qué proceso usa el puerto
+netstat -ano | findstr :3000
+# Matar proceso (reemplazar PID)
+taskkill /PID <numero-proceso> /F
+```
+
+### Frontend no carga
+```bash
+cd apps\web
+npm install
+npm run dev
+```
+
+## Tecnologías Utilizadas
+
+### Backend
+- **NestJS:** API Gateway y servicios de negocio
+- **Python/FastAPI:** Servicios científicos (ET, Hidrología)
+- **PostgreSQL + PostGIS:** Base de datos geoespacial
+- **Redis:** Caché
+- **Apache Kafka:** Mensajería entre servicios
+
+### Frontend
+- **React 18:** Framework UI
+- **TypeScript:** Tipado estático
+- **Vite:** Build tool
+- **TailwindCSS:** Estilos
+- **Leaflet + Esri World Imagery:** Mapas satelitales (raster, sin WebGL)
+- **Recharts:** Gráficos
+- **Zustand:** Estado global
+
+### APIs Externas (Gratuitas)
+- **NASA POWER:** Datos climáticos globales
+- **Open-Meteo:** Pronóstico del tiempo
+- **USGS Water Services:** Datos de ríos en tiempo real
+- **Sentinel Hub:** Imágenes satelitales (requiere registro)
+
+## Comandos Útiles
+
+```bash
+# Tests unitarios del backend (auth + Google OAuth)
+cd services\api-gateway && npx jest --runInBand
+
+# Tests de Python (41 tests: clima, FAO-56, hidrología)
+cd services\ms-climate && venv\Scripts\python -m pytest tests/ -v
+cd services\ms-evapotranspiration && venv\Scripts\python -m pytest tests/ -v
+cd services\ms-hydrology && venv\Scripts\python -m pytest tests/ -v
+
+# E2E con navegador real (Playwright) — requiere servicios arriba
+# Suites: login/parcelas/riego, páginas, móvil 390px, overflow, desktop, Google auth
+npm run test:e2e          # todas las suites (92 aserciones)
+npm run test:e2e -- 01    # solo la suite 01 (filtros por número)
+npx playwright install chromium   # una sola vez, descarga el navegador
+
+# Typechecks
+cd apps\web && npx tsc --noEmit
+cd services\api-gateway && npx tsc --noEmit
+
+# Lint
+cd services\api-gateway && npx eslint "src/**/*.ts"
+```
+
+## Notas Importantes
+
+1. **No se requiere Docker** para desarrollo local - todos los servicios corren directamente
+2. Los servicios Python usan **uvicorn** con `--reload` para desarrollo hot-reload
+3. El frontend se ejecuta en **puerto 5173** y redirige `/api` al gateway en puerto 3000
+4. Los servicios Python pueden tardar 2-3 segundos en iniciar
+5. Para detener: simplemente cierra las ventanas de comandos

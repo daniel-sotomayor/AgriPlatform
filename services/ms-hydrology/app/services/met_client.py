@@ -16,7 +16,14 @@ logger = logging.getLogger(__name__)
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+ELEVATION_URL = "https://api.open-meteo.com/v1/elevation"
+POWER_URL = "https://power.larc.nasa.gov/api/temporal/climatology/point"
 DAILY_VARS = "temperature_2m_max,temperature_2m_min,precipitation_sum"
+
+MONTH_CODES = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+MONTH_LABELS = ("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+_climatology_cache: Dict[str, Dict[str, Any]] = {}
 
 _client = httpx.AsyncClient(timeout=30.0)
 
@@ -96,3 +103,80 @@ async def fetch_forecast_days(lat: float, lon: float, days: int = 7) -> list[Dic
         },
     )
     return _parse_days(payload)
+
+
+async def fetch_elevation_grid(lat: float, lon: float) -> list[list[float]]:
+    """Cuadrícula de elevaciones 3×3 (±0.01°) para pendiente media (5.2)."""
+    offs = (-0.01, 0.0, 0.01)
+    lats = [f"{lat + d:.4f}" for d in offs for _ in offs]
+    lons = [f"{lon + d:.4f}" for _ in offs for d in offs]
+    payload = await _get(
+        ELEVATION_URL,
+        {"latitude": ",".join(lats), "longitude": ",".join(lons)},
+    )
+    elev = payload.get("elevation") or []
+    if len(elev) < 9:
+        raise RuntimeError("respuesta de elevación incompleta")
+    return [[float(elev[r * 3 + c]) for c in range(3)] for r in range(3)]
+
+
+async def fetch_power_climatology(lat: float, lon: float) -> Dict[str, Any]:
+    """Climatología mensual NASA POWER (PRECTOTCORR mm/día → mm/mes, T2M °C).
+
+    Estática por ubicación: se memoriza en proceso para no repetir llamadas.
+    """
+    key = f"{float(lat):.2f},{float(lon):.2f}"
+    if key in _climatology_cache:
+        return _climatology_cache[key]
+
+    last_error: Exception | None = None
+    payload: Dict[str, Any] | None = None
+    for attempt in range(3):
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                response = await client.get(
+                    POWER_URL,
+                    params={
+                        "parameters": "PRECTOTCORR,T2M",
+                        "community": "AG",
+                        "longitude": lon,
+                        "latitude": lat,
+                        "format": "JSON",
+                    },
+                )
+                response.raise_for_status()
+                payload = response.json()
+            break
+        except Exception as exc:  # noqa: BLE001 - reintentos NASA
+            last_error = exc
+            logger.warning("NASA POWER intento %s falló: %s", attempt + 1, exc)
+            await asyncio.sleep(2.0 * (attempt + 1))
+    if payload is None:
+        raise RuntimeError(f"NASA POWER no responde: {last_error}")
+
+    params = payload.get("properties", {}).get("parameter", {})
+    precip_d = params.get("PRECTOTCORR", {})
+    t2m = params.get("T2M", {})
+    months = []
+    for i, code in enumerate(MONTH_CODES):
+        p_day = float(precip_d.get(code) or 0.0)
+        months.append(
+            {
+                "month": i + 1,
+                "label": MONTH_LABELS[i],
+                "precip_mm": round(max(p_day, 0.0) * MONTH_DAYS[i], 1),
+                "tmean_c": round(float(t2m.get(code) or 0.0), 1),
+            }
+        )
+    annual = round(sum(m["precip_mm"] for m in months), 1)
+    tmean = round(sum(m["tmean_c"] for m in months) / 12.0, 1)
+    result: Dict[str, Any] = {
+        "latitude": lat,
+        "longitude": lon,
+        "months": months,
+        "annual_precip_mm": annual,
+        "annual_tmean_c": tmean,
+        "source": "nasa-power-climatology",
+    }
+    _climatology_cache[key] = result
+    return result

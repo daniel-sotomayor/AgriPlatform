@@ -141,3 +141,58 @@ def runoff_recommendations(max_q: float, total_q: float) -> List[str]:
             "Volumen semanal elevado: evaluar canalización y puntos de convergencia"
         )
     return recs
+
+
+def cn_amc_i(cn_ii: float) -> float:
+    """CN en condición de humedad seca (AMC I) — fórmulas NRCS (5.4)."""
+    return round(4.2 * cn_ii / (10.0 - 0.058 * cn_ii), 1)
+
+
+def cn_amc_iii(cn_ii: float) -> float:
+    """CN en condición de humedad saturada (AMC III) — fórmulas NRCS (5.4)."""
+    return round(23.0 * cn_ii / (10.0 + 0.13 * cn_ii), 1)
+
+
+def percentile(values: List[float], p: float) -> float:
+    """Percentil por rango más cercano (sin interpolación)."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    idx = max(0, min(len(ordered) - 1, math.ceil(p / 100.0 * len(ordered)) - 1))
+    return round(float(ordered[idx]), 1)
+
+
+def specific_discharge(runoff_mm_year: float) -> float:
+    """Caudal específico l/s/km² a partir de escurrimiento anual en mm."""
+    return round(runoff_mm_year * 1_000_000.0 / 31_536_000.0, 2)
+
+
+def flood_class(probability_pct: float) -> str:
+    if probability_pct < 25:
+        return "Baja"
+    if probability_pct < 50:
+        return "Media"
+    if probability_pct < 75:
+        return "Alta"
+    return "Muy alta"
+
+
+def flood_recommendations(classification: str) -> List[str]:
+    base = ["Mantén drenajes y cauces libres de residuos antes de cada lluvia."]
+    if classification == "Baja":
+        return base + ["Sin acciones urgentes: revisa el área una vez al mes."]
+    if classification == "Media":
+        return base + [
+            "Revisa zonas bajas y accesos antes de lluvias fuertes.",
+            "Evita compactar el suelo en caminos con pendiente.",
+        ]
+    if classification == "Alta":
+        return base + [
+            "Prepara canales perimetrales y retira insumos de zonas bajas.",
+            "No dejes cosecha o maquinaria en suelos con drenaje lento.",
+        ]
+    return base + [
+        "Riesgo alto de encharcamiento: protege insumos y cosecha en zonas altas.",
+        "Considera drenaje perfilado o barreras de contención este ciclo.",
+        "Difiere labranza si se pronostican lluvias sobre el P95.",
+    ]

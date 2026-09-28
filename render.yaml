@@ -134,6 +134,8 @@ services:
         value: "3.11"
       - key: SOIL_SERVICE_URL
         value: https://agriplatform-soil.onrender.com
+      - key: FORECAST_SERVICE_URL
+        value: https://agriplatform-forecast.onrender.com
 
   # ---------- Estadísticas agrícolas (FastAPI, DINT-005) ----------
   - type: web
@@ -196,6 +198,8 @@ services:
         value: "3.11"
       - key: REDIS_HOST
         value: disabled
+      - key: FORECAST_SERVICE_URL
+        value: https://agriplatform-forecast.onrender.com
 
   # ---------- Suelos DINT-003 (FastAPI: SoilGrids + Open-Meteo) ----------
   - type: web
