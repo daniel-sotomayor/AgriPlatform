@@ -6,6 +6,7 @@ export interface User {
   phone?: string;
   locale?: string;
   has_password?: boolean;
+  plan?: string;
 }
 
 export interface Parcel {

@@ -5,6 +5,9 @@ import { useAuthStore } from '@/stores/authStore';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
 import GoogleSetupPanel from '@/components/auth/GoogleSetupPanel';
 import PaymentStep from '@/components/payment/PaymentStep';
+import PlanPicker from '@/components/plans/PlanPicker';
+import { authAPI } from '@/services/api';
+import { PlanDef } from '@/lib/plans';
 import toast from 'react-hot-toast';
 
 export default function RegisterPage() {
@@ -12,7 +15,8 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [stage, setStage] = useState<'account' | 'payment'>('account');
+  const [stage, setStage] = useState<'account' | 'plan' | 'payment'>('account');
+  const [savingPlan, setSavingPlan] = useState(false);
   const { register, loginWithGoogle, isLoading, googleSetup } = useAuthStore();
   const navigate = useNavigate();
 
@@ -20,10 +24,28 @@ export default function RegisterPage() {
     e.preventDefault();
     try {
       await register(email, password, fullName);
-      // Cuenta creada → paso opcional de método de pago
-      setStage('payment');
+      // Cuenta creada → siguiente paso: elegir plan
+      setStage('plan');
     } catch (error) {
       toast.error('Error al crear cuenta');
+    }
+  };
+
+  const handlePlan = async (plan: PlanDef) => {
+    setSavingPlan(true);
+    try {
+      await authAPI.updatePlan(plan.id);
+      if (plan.id === 'free') {
+        toast.success('¡Cuenta creada! Plan Gratuito activado');
+        navigate('/');
+      } else {
+        // Plan de pago → paso siguiente: datos de pago
+        setStage('payment');
+      }
+    } catch (error) {
+      toast.error('No se pudo guardar el plan');
+    } finally {
+      setSavingPlan(false);
     }
   };
 
@@ -52,10 +74,12 @@ export default function RegisterPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
-          {googleSetup ? (
-            <GoogleSetupPanel />
+          {stage === 'plan' ? (
+            <PlanPicker onSelect={handlePlan} loading={savingPlan} />
           ) : stage === 'payment' ? (
             <PaymentStep onDone={() => navigate('/')} />
+          ) : googleSetup ? (
+            <GoogleSetupPanel onSetupDone={() => setStage('plan')} />
           ) : (
             <>
               <h2 className="text-xl font-semibold text-gray-900 mb-6">Registrarse</h2>

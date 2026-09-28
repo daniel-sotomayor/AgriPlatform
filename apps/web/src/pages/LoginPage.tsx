@@ -4,14 +4,37 @@ import { Droplets, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
 import GoogleSetupPanel from '@/components/auth/GoogleSetupPanel';
+import PaymentStep from '@/components/payment/PaymentStep';
+import PlanPicker from '@/components/plans/PlanPicker';
+import { authAPI } from '@/services/api';
+import { PlanDef } from '@/lib/plans';
 import toast from 'react-hot-toast';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [stage, setStage] = useState<'auth' | 'plan' | 'payment'>('auth');
+  const [savingPlan, setSavingPlan] = useState(false);
   const { login, loginWithGoogle, isLoading, googleSetup } = useAuthStore();
   const navigate = useNavigate();
+
+  const handlePlan = async (plan: PlanDef) => {
+    setSavingPlan(true);
+    try {
+      await authAPI.updatePlan(plan.id);
+      if (plan.id === 'free') {
+        toast.success('Plan Gratuito activado');
+        navigate('/');
+      } else {
+        setStage('payment');
+      }
+    } catch (error) {
+      toast.error('No se pudo guardar el plan');
+    } finally {
+      setSavingPlan(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,8 +91,12 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
-          {googleSetup ? (
-            <GoogleSetupPanel />
+          {stage === 'plan' ? (
+            <PlanPicker onSelect={handlePlan} loading={savingPlan} />
+          ) : stage === 'payment' ? (
+            <PaymentStep onDone={() => navigate('/')} />
+          ) : googleSetup ? (
+            <GoogleSetupPanel onSetupDone={() => setStage('plan')} />
           ) : (
             <>
               <h2 className="text-xl font-semibold text-gray-900 mb-6">Iniciar Sesión</h2>

@@ -1,6 +1,6 @@
-import { Controller, Post, Delete, Body, Get, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Patch, Delete, Body, Get, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength, IsOptional, Matches } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, Matches, IsIn } from 'class-validator';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
@@ -65,6 +65,12 @@ class DeleteAccountDto {
   @IsString()
   @MinLength(1)
   password?: string;
+}
+
+class UpdatePlanDto {
+  @IsString()
+  @IsIn(['free', 'pro', 'business'])
+  plan: string;
 }
 
 @ApiTags('auth')
@@ -148,5 +154,16 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized or wrong password' })
   async deleteAccount(@Request() req: any, @Body() dto: DeleteAccountDto) {
     return this.authService.deleteAccount(req.user.id, dto?.password);
+  }
+
+  @Patch('plan')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update the current user plan (free | pro | business)' })
+  @ApiResponse({ status: 200, description: 'Plan updated' })
+  @ApiResponse({ status: 400, description: 'Invalid plan' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async updatePlan(@Request() req: any, @Body() dto: UpdatePlanDto) {
+    return this.authService.updatePlan(req.user.id, dto.plan);
   }
 }
