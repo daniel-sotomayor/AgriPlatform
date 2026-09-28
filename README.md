@@ -369,9 +369,15 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   usuarios nuevos arrancan en free); `tsc` ✓ `nest build` ✓ `vite build` ✓;
   QA local `qa-register-plan.mjs` **10/10** (registro→plan→pago Pro,
   registro→free→entra directo, Google→plan Empresarial→pago, PATCH con
-  bodies correctos, 0 pageerror). E2E prod
-  `tests/e2e/check-prod-register-plan.mjs` (pendiente de ejecutar tras
-  deploy).
+  bodies correctos, 0 pageerror).
+- **Producción**: e2e `tests/e2e/check-prod-register-plan.mjs` **17/17**
+  (API: plan inicial free, `PATCH /auth/plan` 200/401/400, login y perfil
+  persisten el plan, cuenta2 free; UI: plan-step con 3 planes antes de pagar,
+  Pro → paso de pago, Configuración "Plan Pro / ACTIVO", free entra directo,
+  limpieza de 4 cuentas 200); regresión **check-prod 7/7 · check-prod-payment
+  19/19 · check-prod-google 12/12 · check-prod-account 10/10**. (Nota: el
+  primer e2e dio 3 falsos por un bug propio del script — enviaba `full_name`
+  al login y el DTO `LoginDto` lo rechaza con 400; corregido.)
 
 ### 2026-09-28 — Selector de país con banderas SVG y dropdown con buscador (`dev` → `main`)
 

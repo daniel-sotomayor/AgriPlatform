@@ -50,7 +50,9 @@ export default async function run(page) {
     out.patchInvalido = await call('/auth/plan', { method: 'PATCH', body: JSON.stringify({ plan: 'gold' }) }, out.token1);
 
     // persistencia: nuevo login devuelve el plan guardado
-    const login1 = await call('/auth/login', { method: 'POST', body: JSON.stringify(acc1) });
+    const login1 = await call('/auth/login', { method: 'POST', body: JSON.stringify({ email: acc1.email, password: acc1.password }) });
+    out.loginStatus1 = login1.status;
+    out.loginBody1 = JSON.stringify(login1.body).slice(0, 300);
     out.loginPlan1 = login1.body?.user?.plan ?? null;
 
     // profile también lo expone
@@ -61,7 +63,9 @@ export default async function run(page) {
     out.reg2 = r2.status;
     out.token2 = r2.body?.access_token || null;
     out.planInicial2 = r2.body?.user?.plan ?? null;
-    const login2 = await call('/auth/login', { method: 'POST', body: JSON.stringify(acc2) });
+    const login2 = await call('/auth/login', { method: 'POST', body: JSON.stringify({ email: acc2.email, password: acc2.password }) });
+    out.loginStatus2 = login2.status;
+    out.loginBody2 = JSON.stringify(login2.body).slice(0, 300);
     out.loginPlan2 = login2.body?.user?.plan ?? null;
 
     return { ...out, patchStatus: out.patchPro.status, patchBody: JSON.stringify(out.patchPro.body), patchNoTokenStatus: out.patchNoToken.status, patchInvalidoStatus: out.patchInvalido.status };
@@ -71,9 +75,9 @@ export default async function run(page) {
   t('PATCH /auth/plan {pro} → 200', apiPhase.patchStatus === 200, `status=${apiPhase.patchStatus} ${apiPhase.patchBody}`);
   t('PATCH /auth/plan sin token → 401', apiPhase.patchNoTokenStatus === 401, `status=${apiPhase.patchNoTokenStatus}`);
   t('PATCH plan inválido "gold" → 400', apiPhase.patchInvalidoStatus === 400, `status=${apiPhase.patchInvalidoStatus}`);
-  t('login posterior devuelve plan "pro" (persistido)', apiPhase.loginPlan1 === 'pro', `plan=${apiPhase.loginPlan1}`);
+  t('login posterior devuelve plan "pro" (persistido)', apiPhase.loginPlan1 === 'pro', `status=${apiPhase.loginStatus1} plan=${apiPhase.loginPlan1} body=${apiPhase.loginBody1}`);
   t('GET /auth/profile expone plan "pro"', apiPhase.profilePlan1 === 'pro', `plan=${apiPhase.profilePlan1}`);
-  t('cuenta nueva #2 arranca en "free"', apiPhase.reg2 === 201 && apiPhase.loginPlan2 === 'free', `reg=${apiPhase.reg2} plan=${apiPhase.loginPlan2}`);
+  t('cuenta nueva #2 arranca en "free"', apiPhase.reg2 === 201 && apiPhase.loginPlan2 === 'free', `reg=${apiPhase.reg2} loginStatus=${apiPhase.loginStatus2} plan=${apiPhase.loginPlan2} body=${apiPhase.loginBody2}`);
 
   // ============ FASE UI: registro → plan ANTES de pago ============
   await page.goto(base + '/no-existe-404', { waitUntil: 'domcontentloaded' });
@@ -132,12 +136,12 @@ export default async function run(page) {
     const r = await fetch(api + '/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(acc4),
+      body: JSON.stringify({ email: acc4.email, password: acc4.password }),
     });
     const j = await r.json().catch(() => ({}));
-    return j.user?.plan ?? null;
+    return { status: r.status, plan: j.user?.plan ?? null };
   }, { api, acc4 });
-  t('cuenta free persiste plan "free"', freeCheck === 'free', `plan=${freeCheck}`);
+  t('cuenta free persiste plan "free"', freeCheck.plan === 'free', JSON.stringify(freeCheck));
 
   // ============ LIMPIEZA ============
   const cleanup = await page.evaluate(async ({ api, accs }) => {
