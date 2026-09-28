@@ -43,11 +43,30 @@ class FakeUserRepo {
     }
     return u;
   });
+  delete = jest.fn(async (criteria: any) => {
+    const before = this.users.length;
+    this.users = this.users.filter(
+      (u) => !Object.entries(criteria).every(([k, v]) => u[k] === v),
+    );
+    return { affected: before - this.users.length };
+  });
+}
+
+class FakeParcelsRepo {
+  parcels: any[] = [];
+  delete = jest.fn(async (criteria: any) => {
+    const before = this.parcels.length;
+    this.parcels = this.parcels.filter(
+      (p) => !Object.entries(criteria).every(([k, v]) => p[k] === v),
+    );
+    return { affected: before - this.parcels.length };
+  });
 }
 
 describe('AuthService', () => {
   let service: AuthService;
   let repo: FakeUserRepo;
+  let parcelsRepo: FakeParcelsRepo;
   // Round-trip JWT simulado: sign() registra el payload y verify() lo devuelve,
   // igual que el JwtService real (mismo secreto para firma y verificación).
   const setupTokenStore = new Map<string, any>();
@@ -80,6 +99,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     repo = new FakeUserRepo();
+    parcelsRepo = new FakeParcelsRepo();
     setupTokenStore.clear();
     repo.users.push({
       id: randomUUID(),
@@ -93,7 +113,7 @@ describe('AuthService', () => {
       is_active: true,
       email_verified: true,
     });
-    service = new AuthService(jwtService as any, repo as any);
+    service = new AuthService(jwtService as any, repo as any, parcelsRepo as any);
     setGoogleConfig('test-client-id.apps.googleusercontent.com');
   });
 
@@ -326,6 +346,62 @@ describe('AuthService', () => {
       expect(res.access_token).toBe('signed-jwt');
       expect(res.needs_setup).toBeUndefined();
       expect(repo.users.find((u) => u.email === 'daniel@agriplatform.com')!.phone).toBeNull();
+    });
+  });
+
+  describe('deleteAccount', () => {
+    const daniel = () => repo.users.find((u) => u.email === 'daniel@agriplatform.com')!;
+
+    it('exige la contraseña correcta para cuentas con contraseña local', async () => {
+      await expect(service.deleteAccount(daniel().id)).rejects.toThrow(BadRequestException);
+      await expect(service.deleteAccount(daniel().id, 'clave-mala')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(repo.users.find((u) => u.id === daniel().id)).toBeTruthy();
+    });
+
+    it('elimina la cuenta y sus parcelas con la contraseña correcta', async () => {
+      parcelsRepo.parcels.push(
+        { id: 'p1', user_id: daniel().id },
+        { id: 'p2', user_id: daniel().id },
+        { id: 'p3', user_id: 'otro-usuario' },
+      );
+
+      const res: any = await service.deleteAccount(daniel().id, 'Daniel.123');
+      expect(res.success).toBe(true);
+      expect(repo.users.find((u) => u.id === daniel().id)).toBeUndefined();
+      // Se eliminan sólo las parcelas del usuario
+      expect(parcelsRepo.parcels).toHaveLength(1);
+      expect(parcelsRepo.parcels[0].id).toBe('p3');
+
+      // La sesión ya no sirve: el login con esa cuenta falla
+      await expect(service.login('daniel@agriplatform.com', 'Daniel.123')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('cuenta solo Google (sin contraseña) se elimina con el token de sesión', async () => {
+      repo.users.push({
+        id: randomUUID(),
+        email: 'google-only@gmail.com',
+        password_hash: null,
+        full_name: 'Solo Google',
+        role: 'farmer',
+        google_id: 'g-del',
+        phone: '+584242987214',
+        avatar: null,
+        is_active: true,
+        email_verified: true,
+      });
+      const user = repo.users.find((u) => u.email === 'google-only@gmail.com')!;
+
+      const res: any = await service.deleteAccount(user.id);
+      expect(res.success).toBe(true);
+      expect(repo.users.find((u) => u.id === user.id)).toBeUndefined();
+    });
+
+    it('rechaza ids de usuario inexistentes', async () => {
+      await expect(service.deleteAccount('no-existe')).rejects.toThrow(UnauthorizedException);
     });
   });
 });

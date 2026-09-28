@@ -38,6 +38,7 @@ export const authAPI = {
   getProfile: () => api.get('/auth/profile'),
   changePassword: (data: { current_password: string; new_password: string }) =>
     api.post('/auth/change-password', data),
+  deleteAccount: (password?: string) => api.delete('/auth/account', { data: { password } }),
 };
 
 // Parcels API

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { authAPI } from '@/services/api';
 import {
@@ -12,6 +13,7 @@ import {
   Eye,
   EyeOff,
   CheckCircle,
+  Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -65,7 +67,8 @@ function loadSettings(user: any): Settings {
 }
 
 export default function SettingsPage() {
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [saved, setSaved] = useState(false);
   const [passwordForm, setPasswordForm] = useState({
@@ -75,9 +78,22 @@ export default function SettingsPage() {
   });
   const [showPasswords, setShowPasswords] = useState(false);
   const [passwordSaved, setPasswordSaved] = useState(false);
+  const [hasPassword, setHasPassword] = useState<boolean>(user?.has_password ?? true);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setSettings(loadSettings(user));
+    if (typeof user?.has_password === 'boolean') setHasPassword(user.has_password);
+    // Refresca si la cuenta tiene contraseña local (para cuentas Google
+    // antiguas cuya sesión se guardó antes de existir este campo)
+    authAPI
+      .getProfile()
+      .then((r) => {
+        if (typeof r.data?.has_password === 'boolean') setHasPassword(r.data.has_password);
+      })
+      .catch(() => {});
   }, [user]);
 
   const saveSettings = () => {
@@ -117,6 +133,35 @@ export default function SettingsPage() {
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'No se pudo cambiar la contraseña';
       toast.error(Array.isArray(msg) ? msg.join(', ') : String(msg));
+    }
+  };
+
+  const deleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (hasPassword && !deletePassword) {
+      toast.error('Ingresa tu contraseña para eliminar la cuenta');
+      return;
+    }
+    if (!hasPassword && deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR') {
+      toast.error('Escribe ELIMINAR para confirmar');
+      return;
+    }
+    const confirmed = window.confirm(
+      '¿Seguro que quieres eliminar tu cuenta? Se borrarán tus parcelas y datos. Esta acción no se puede deshacer.',
+    );
+    if (!confirmed) return;
+
+    setDeleting(true);
+    try {
+      await authAPI.deleteAccount(hasPassword ? deletePassword : undefined);
+      toast.success('Tu cuenta ha sido eliminada');
+      logout();
+      navigate('/login');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'No se pudo eliminar la cuenta';
+      toast.error(Array.isArray(msg) ? msg.join(', ') : String(msg));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -281,6 +326,55 @@ export default function SettingsPage() {
                 </label>
               ))}
             </div>
+          </div>
+
+          <div className="card border border-red-200" data-testid="delete-account-card">
+            <h2 className="text-lg font-semibold mb-2 flex items-center gap-2 text-red-600">
+              <Trash2 className="w-5 h-5" />
+              Zona de Peligro
+            </h2>
+            <p className="text-sm text-gray-600 mb-4">
+              Eliminar tu cuenta borra permanentemente tu usuario, tus parcelas y todos tus
+              datos asociados. <span className="font-medium text-red-600">Esta acción no se puede deshacer.</span>
+            </p>
+            <form onSubmit={deleteAccount} className="space-y-3">
+              <div>
+                <label className="label">
+                  {hasPassword ? 'Contraseña actual' : 'Confirmación'}
+                </label>
+                {hasPassword ? (
+                  <input
+                    type="password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    className="input-field"
+                    placeholder="Tu contraseña actual"
+                    required
+                    data-testid="delete-account-password"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    className="input-field"
+                    placeholder="Escribe ELIMINAR"
+                    autoComplete="off"
+                    required
+                    data-testid="delete-account-confirm"
+                  />
+                )}
+              </div>
+              <button
+                type="submit"
+                disabled={deleting}
+                className="w-full py-2.5 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                data-testid="delete-account-submit"
+              >
+                <Trash2 className="w-4 h-4" />
+                {deleting ? 'Eliminando...' : 'Eliminar mi cuenta'}
+              </button>
+            </form>
           </div>
         </div>
 

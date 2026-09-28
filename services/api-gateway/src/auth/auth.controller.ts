@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Delete, Body, Get, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { IsEmail, IsString, MinLength, IsOptional, Matches } from 'class-validator';
 import { AuthService } from './auth.service';
@@ -58,6 +58,13 @@ class ChangePasswordDto {
   @IsString()
   @MinLength(6)
   new_password: string;
+}
+
+class DeleteAccountDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  password?: string;
 }
 
 @ApiTags('auth')
@@ -130,5 +137,16 @@ export class AuthController {
       dto.current_password,
       dto.new_password,
     );
+  }
+
+  @Delete('account')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete the authenticated user account and its parcels' })
+  @ApiResponse({ status: 200, description: 'Account deleted' })
+  @ApiResponse({ status: 400, description: 'Password required' })
+  @ApiResponse({ status: 401, description: 'Unauthorized or wrong password' })
+  async deleteAccount(@Request() req: any, @Body() dto: DeleteAccountDto) {
+    return this.authService.deleteAccount(req.user.id, dto?.password);
   }
 }
