@@ -338,6 +338,27 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Selector de país con banderas SVG y dropdown con buscador (`dev` → `main`)
+
+- **Frontend**: `PhoneInput` deja el `<select>` nativo (texto largo, aspecto
+  pobre) por un **dropdown personalizado**: botón compacto
+  `bandera + código + chevron`, panel con **buscador** ("Buscar país o
+  código…", filtra por nombre, código de marcación o ISO), 192 países en
+  lista ordenada con **bandera, nombre y +código**, check de selección,
+  país actual resaltado, y cierre con Escape o clic fuera.
+- **Banderas reales con `flag-icons`** (SVGs empaquetados en el propio
+  build, sin CDN externo): los emojis 🇨🇴 se renderizan como letras "CO"
+  en algunos entornos/sistemas; con SVG la bandera se ve siempre
+  (4×3 con borde sutil y esquinas redondeadas).
+- **QA local**: hook `window.__qaGoogleSetup()` en `main.tsx` sólo en
+  `npm run dev` (no compila en producción) para abrir el panel de
+  registro Google sin backend, más scripts de navegador que abortan
+  Google Fonts (bloqueado en este entorno) para poder capturar pantallazos.
+- **Verificación**: QA local **15/15** con capturas (bandera en botón,
+  buscador, 192 opciones, filtro Colombia → `fi-co`, selección → +57,
+  validación E.164 en vivo, Escape) ; `tsc --noEmit` ✓; `vite build` ✓
+  (142 SVG de bandera emitidos, 0 faltantes; los pequeños van inline).
+
 ### 2026-09-28 — Métodos de pago (modo demo): alta en registro + Configuración (`dev` → `main`)
 
 - **api-gateway**: nuevo módulo `payments` con
