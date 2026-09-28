@@ -390,13 +390,25 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   leyenda; filas `Pronostico_mensual` en CSV/XLSX y sección con gráfica +
   caja "qué significa esto" en el PDF de análisis.
 
-**Verificación**: pytest 167/167 en los 9 servicios Python (erosion 37,
-hydrology 40, forecast 38, et 25, planning 22, stats 13, climate 10,
+**Verificación**: pytest 168/168 en los 9 servicios Python (erosion 37,
+hydrology 41, forecast 38, et 25, planning 22, stats 13, climate 10,
 crop-health 7, soil 5); `tsc --noEmit` ✓; endpoints 5.1/5.2/5.3/5.4/5.5/
 5.6 y /forecast/monthly verificados en vivo contra los servicios locales
-con datos reales (Open-Meteo, NASA POWER, CMIP6). Docker desinstalado de
-la máquina: la verificación de UI se hace contra producción (sin BD local
-no hay login local).
+con datos reales (Open-Meteo, NASA POWER, CMIP6).
+
+**Despliegue y verificación en producción** (commits `fa27a4f` +
+`acf7c6f`, main `6a9e76c`): los 7 endpoints nuevos responden **200**
+(monthly, niche, capability-future, degradation, flood-risk —con el
+respaldo Open-Elevation—, runoff-modules, future-flow); batería prod:
+`check-prod-report` **7/7**, `check-prod` **7/7**, `check-prod-env`
+**9/9**, `check-prod-forecast` **4/4** y el nuevo `check-prod-m5`
+**7/7** (6/6 tarjetas del Módulo 5 con datos reales en la UI,
+`monthly-card` con estado real y 2 gráficas, sin pageerror). Fix del
+dangling `waitForEvent` en `check-prod-report` (mismo patrón que ya
+corrigió `check-export`). Docker desinstalado de la máquina: la
+verificación de UI se hace contra producción (sin BD local no hay login
+local); los servicios Python se prueban con pytest y los backends en vivo
+con curl.
 
 ### 2026-09-28 — Informe completo en producción + hardening (`dev` → `main`)
 

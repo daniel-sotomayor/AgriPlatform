@@ -21,7 +21,7 @@ export default async function run(page) {
   await sleep(4000);
 
   try {
-    const promise = page.waitForEvent('download', { timeout: 240000 });
+    const promise = page.waitForEvent('download', { timeout: 240000 }).catch(() => null);
     await page.locator('[data-testid="export-full-report"]').first().click();
 
     let dl = null;
