@@ -382,10 +382,18 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   con credencial falsa, login por contraseña OK, sin pageerror) +
   batería de regresión completa **25/25** (`check-prod` 7,
   `check-prod-report` 7, `check-prod-env` 9, `check-prod-forecast` 4,
-  `check-prod-m5` 7) = **34/34**. El flujo feliz con una cuenta Google
+  `check-prod-m5`   7) = **34/34**. El flujo feliz con una cuenta Google
   real (token de Google → panel → crear cuenta) queda cubierto por los
   tests unitarios round-trip; requiere una cuenta Google real para
   probarlo manualmente (GSI403 bloquea localhost).
+- **Despliegue del campo de teléfono con selector de país** (main
+  `81680c2`): `check-prod-google.mjs` ampliado a **12/12** (añade:
+  bundle con `phone-country-select`, E.164 con espacios/paréntesis pasa
+  la validación hasta el chequeo del token, número sin código de país →
+  400 "El teléfono debe incluir el código de país…") + `check-prod`
+  **7/7** de regresión. Verificado en prod con curl: `4242987214` → 400
+  pidiendo código de país; `+58 (424) 298-7214` → normaliza y avanza al
+  token (quedando `+584242987214`).
 
 ### 2026-09-28 — Módulo 5 (5.1–5.6) y pronóstico mensual 3.1/3.2 (`dev` → `main`)
 
