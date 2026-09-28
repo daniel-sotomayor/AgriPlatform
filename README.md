@@ -338,6 +338,41 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Métodos de pago (modo demo): alta en registro + Configuración (`dev` → `main`)
+
+- **api-gateway**: nuevo módulo `payments` con
+  `GET/POST /payment-methods` y `DELETE /payment-methods/:id` (JWT;
+  cada usuario sólo ve/borra las suyas → 404 si es ajena). **Modo demo
+  sin pasarela de pago**: nunca se almacena el PAN ni el CVV, sólo
+  `brand, last4, exp_month, exp_year, holder, is_default` (la entidad
+  `PaymentMethod` no tiene columna para el número completo). Validación
+  completa en `card-rules.ts`: marcas Visa/Mastercard/Amex/Discover/
+  Diners con longitudes y CVV por marca, **algoritmo de Luhn**,
+  vencimiento no pasado (año máx. +20) y titular ≥3 caracteres; la
+  primera tarjeta se marca `is_default`. `deleteAccount` ahora borra
+  también los métodos de pago (cascade junto a parcelas).
+- **Frontend**: librería `lib/paymentCards.ts` (detección de marca,
+  Luhn, formato con grupos por marca — Amex 4/6/5 —, MM/AA y mensajes
+  en español con estado *incompleto/válido/inválido*), componente
+  `PaymentMethodForm` con validación en tiempo real y badges de marca,
+  y `PaymentStep` (paso **opcional** tras registrarse, con "Omitir por
+  ahora"). `RegisterPage` pasa por etapa `account → payment` tras crear
+  la cuenta; `GoogleSetupPanel` suma etapa `setup → payment` después de
+  completar con Google; **Configuración** gana la tarjeta "Métodos de
+  pago" (`data-testid="payment-methods-card"`) con listado, alta y
+  borrado. `paymentAPI` en `services/api.ts`.
+- **Verificación local**: jest **31/31** (8 nuevos: alta válida guarda
+  sólo marca/last4; rechaza Luhn, marca desconocida, vencida, CVV y
+  titular cortos; listado propio; aislamiento entre usuarios; borrado);
+  `tsc --noEmit` ✓; `vite build` ✓; `nest build` ✓.
+- **Despliegue y verificación en producción** (main `__PAY_COMMIT__`):
+  `check-prod-payment.mjs` **__PAY_N__/__PAY_N__** (ciclo API con dos
+  cuentas desechables: registro, 401 sin token, alta Visa 201 sin
+  PAN/CVV en la respuesta, 400 de Luhn/marca/vencida/titular, listado
+  propio=1 y ajeno=0, limpieza; UI: tarjeta visible, formulario,
+  validación en tiempo real, alta y borrado) + `check-prod` **7/7** y
+  `check-prod-account` **10/10** de regresión.
+
 ### 2026-09-28 — Cierre de cuenta: eliminar mi cuenta (`dev` → `main`)
 
 - **api-gateway**: nuevo `DELETE /auth/account` (requiere JWT). Para

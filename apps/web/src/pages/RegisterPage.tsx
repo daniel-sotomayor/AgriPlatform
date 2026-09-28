@@ -4,6 +4,7 @@ import { Droplets, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
 import GoogleSetupPanel from '@/components/auth/GoogleSetupPanel';
+import PaymentStep from '@/components/payment/PaymentStep';
 import toast from 'react-hot-toast';
 
 export default function RegisterPage() {
@@ -11,6 +12,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [stage, setStage] = useState<'account' | 'payment'>('account');
   const { register, loginWithGoogle, isLoading, googleSetup } = useAuthStore();
   const navigate = useNavigate();
 
@@ -18,8 +20,8 @@ export default function RegisterPage() {
     e.preventDefault();
     try {
       await register(email, password, fullName);
-      toast.success('¡Cuenta creada!');
-      navigate('/');
+      // Cuenta creada → paso opcional de método de pago
+      setStage('payment');
     } catch (error) {
       toast.error('Error al crear cuenta');
     }
@@ -52,6 +54,8 @@ export default function RegisterPage() {
         <div className="bg-white rounded-2xl shadow-xl p-8">
           {googleSetup ? (
             <GoogleSetupPanel />
+          ) : stage === 'payment' ? (
+            <PaymentStep onDone={() => navigate('/')} />
           ) : (
             <>
               <h2 className="text-xl font-semibold text-gray-900 mb-6">Registrarse</h2>

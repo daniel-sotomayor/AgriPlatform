@@ -41,6 +41,14 @@ export const authAPI = {
   deleteAccount: (password?: string) => api.delete('/auth/account', { data: { password } }),
 };
 
+// Payment methods API (modo demo: sólo marca + últimos 4 dígitos se guardan)
+export const paymentAPI = {
+  list: () => api.get('/payment-methods'),
+  create: (data: { card_number: string; expiry: string; cvv: string; holder: string }) =>
+    api.post('/payment-methods', data),
+  remove: (id: string) => api.delete(`/payment-methods/${id}`),
+};
+
 // Parcels API
 export const parcelsAPI = {
   getAll: () => api.get('/parcels', { timeout: 20000 }),
