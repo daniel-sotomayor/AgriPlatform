@@ -111,7 +111,7 @@ def test_flood_risk_endpoint(monkeypatch):
     assert body["classification"] == flood_class(body["probability_pct"])
     assert body["interpretation"]
     assert body["recommendations"]
-    assert body["sources"]["elevacion"] == "open-meteo-elevation"
+    assert "open-elevation-respaldo" in body["sources"]["elevacion"]
 
 
 def test_flood_risk_502(monkeypatch):
@@ -197,3 +197,41 @@ def test_p95_coherente_con_series():
     series = [d["precip_mm"] for d in _ARCHIVE_WET]
     assert percentile(series, 95) == max(series)
     assert math.isclose(len(series), 90)
+
+
+def test_elevation_fallback_open_elevation(monkeypatch):
+    """429 de Open-Meteo (IP de Render) → respaldo Open-Elevation."""
+    import asyncio
+
+    from app.services import met_client
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("429 Too Many Requests")
+
+    monkeypatch.setattr(met_client, "_get", boom)
+
+    class _FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"results": [{"elevation": 100.0 + i} for i in range(9)]}
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, params=None):
+            return _FakeResp()
+
+    monkeypatch.setattr(met_client.httpx, "AsyncClient", _FakeClient)
+    grid = asyncio.run(met_client.fetch_elevation_grid(7.99, -67.0))
+    assert len(grid) == 3 and all(len(row) == 3 for row in grid)
+    assert grid[0][0] == 100.0
+    assert grid[2][2] == 108.0
