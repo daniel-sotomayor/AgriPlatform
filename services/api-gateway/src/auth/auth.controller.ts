@@ -73,6 +73,19 @@ class UpdatePlanDto {
   plan: string;
 }
 
+class UpdateProfileDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  full_name?: string;
+
+  // vacío = quitar el teléfono; si viene con valor debe ser un número plausible
+  @IsOptional()
+  @IsString()
+  @Matches(/^$|^\+?[0-9][0-9\s\-()]{6,19}$/)
+  phone?: string;
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -165,5 +178,16 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async updatePlan(@Request() req: any, @Body() dto: UpdatePlanDto) {
     return this.authService.updatePlan(req.user.id, dto.plan);
+  }
+
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update the current user profile (full_name and/or phone)' })
+  @ApiResponse({ status: 200, description: 'Profile updated' })
+  @ApiResponse({ status: 400, description: 'Invalid data' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async updateProfile(@Request() req: any, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateProfile(req.user.id, dto);
   }
 }

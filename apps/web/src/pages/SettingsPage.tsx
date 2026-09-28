@@ -18,6 +18,8 @@ import {
   Trash2,
   Plus,
   Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -69,6 +71,7 @@ function loadSettings(user: any): Settings {
         ...parsed,
         fullName: user?.full_name || parsed.fullName || '',
         email: user?.email || parsed.email || '',
+        phone: user?.phone || parsed.phone || '',
         notifications: { ...DEFAULT_SETTINGS.notifications, ...parsed.notifications },
       };
     }
@@ -77,6 +80,7 @@ function loadSettings(user: any): Settings {
     ...DEFAULT_SETTINGS,
     fullName: user?.full_name || '',
     email: user?.email || '',
+    phone: user?.phone || '',
   };
 }
 
@@ -91,6 +95,7 @@ export default function SettingsPage() {
     confirm: '',
   });
   const [showPasswords, setShowPasswords] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwordSaved, setPasswordSaved] = useState(false);
   const [hasPassword, setHasPassword] = useState<boolean>(user?.has_password ?? true);
   const [deletePassword, setDeletePassword] = useState('');
@@ -125,8 +130,14 @@ export default function SettingsPage() {
     authAPI
       .getProfile()
       .then((r) => {
-        if (typeof r.data?.has_password === 'boolean') setHasPassword(r.data.has_password);
-        if (r.data?.plan) setUserPlan(r.data.plan);
+        const d = r.data || {};
+        if (typeof d.has_password === 'boolean') setHasPassword(d.has_password);
+        if (d.plan) setUserPlan(d.plan);
+        setSettings((prev) => ({
+          ...prev,
+          fullName: d.full_name || prev.fullName,
+          phone: d.phone ?? prev.phone,
+        }));
       })
       .catch(() => {});
     loadPaymentMethods();
@@ -142,18 +153,26 @@ export default function SettingsPage() {
     }
   };
 
-  const saveSettings = () => {
+  const saveSettings = async () => {
     try {
+      const fullName = settings.fullName.trim();
+      const payload: { full_name?: string; phone?: string } = {
+        phone: settings.phone.trim(),
+      };
+      if (fullName) payload.full_name = fullName;
+      const r = await authAPI.updateProfile(payload);
+      const updated = r.data || {};
       localStorage.setItem('userSettings', JSON.stringify(settings));
       if (user) {
-        const updatedUser = { ...user, full_name: settings.fullName };
+        const updatedUser = { ...user, full_name: updated.full_name ?? user.full_name, phone: updated.phone ?? null };
         localStorage.setItem('user', JSON.stringify(updatedUser));
+        useAuthStore.setState({ user: updatedUser });
       }
       setSaved(true);
       toast.success('Configuración guardada');
       setTimeout(() => setSaved(false), 2000);
     } catch (e) {
-      toast.error('Error al guardar');
+      toast.error('No se pudo guardar la configuración');
     }
   };
 
@@ -239,108 +258,131 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
-          <div className="card">
+          <div className="card" data-testid="personal-info-card">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <User className="w-5 h-5" />
               Información Personal
             </h2>
             <div className="space-y-4">
-              <div>
-                <label className="label">Nombre Completo</label>
-                <input
-                  type="text"
-                  value={settings.fullName}
-                  onChange={(e) => updateSetting('fullName', e.target.value)}
-                  className="input-field"
-                  placeholder="Tu nombre completo"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Nombre Completo</label>
+                  <input
+                    type="text"
+                    value={settings.fullName}
+                    onChange={(e) => updateSetting('fullName', e.target.value)}
+                    className="input-field"
+                    placeholder="Tu nombre completo"
+                  />
+                </div>
+                <div>
+                  <label className="label">Teléfono</label>
+                  <input
+                    type="tel"
+                    value={settings.phone}
+                    onChange={(e) => updateSetting('phone', e.target.value)}
+                    className="input-field"
+                    placeholder="+57 300 123 4567"
+                    data-testid="settings-phone-input"
+                  />
+                </div>
               </div>
               <div>
                 <label className="label">Correo Electrónico</label>
                 <input
                   type="email"
                   value={settings.email}
-                  onChange={(e) => updateSetting('email', e.target.value)}
-                  className="input-field"
-                  placeholder="tu@email.com"
+                  readOnly
+                  className="input-field bg-gray-50 cursor-not-allowed"
+                  title="El correo no se puede cambiar"
+                  data-testid="settings-email-input"
                 />
-              </div>
-              <div>
-                <label className="label">Teléfono</label>
-                <input
-                  type="tel"
-                  value={settings.phone}
-                  onChange={(e) => updateSetting('phone', e.target.value)}
-                  className="input-field"
-                  placeholder="+58 412 1234567"
-                />
-              </div>
-              <div>
-                <label className="label">Rol</label>
-                <input
-                  type="text"
-                  value={user?.role === 'farmer' ? 'Agricultor' : user?.role === 'government' ? 'Gobierno' : 'Administrador'}
-                  className="input-field bg-gray-50"
-                  disabled
-                />
+                <p className="text-xs text-gray-400 mt-1">
+                  El correo no se puede cambiar desde aquí
+                </p>
               </div>
             </div>
           </div>
 
           <div className="card">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Key className="w-5 h-5" />
-              Cambiar Contraseña
-            </h2>
-            <form onSubmit={changePassword} className="space-y-4">
-              <div>
-                <label className="label">Contraseña Actual</label>
-                <div className="relative">
-                  <input
-                    type={showPasswords ? 'text' : 'password'}
-                    value={passwordForm.current}
-                    onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
-                    className="input-field pr-10"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswords(!showPasswords)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
-                  >
-                    {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              type="button"
+              onClick={() => setShowPasswordForm(!showPasswordForm)}
+              className="w-full flex items-center justify-between gap-2 group"
+              data-testid="password-toggle"
+              aria-expanded={showPasswordForm}
+            >
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Key className="w-5 h-5" />
+                Cambiar Contraseña
+              </h2>
+              <span className="text-sm text-primary-600 flex items-center gap-1 group-hover:text-primary-700">
+                {showPasswordForm ? 'Ocultar' : 'Mostrar'}
+                {showPasswordForm ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </span>
+            </button>
+            {showPasswordForm && (
+              <form onSubmit={changePassword} className="space-y-4 mt-4" data-testid="password-form">
                 <div>
-                  <label className="label">Nueva Contraseña</label>
-                  <input
-                    type={showPasswords ? 'text' : 'password'}
-                    value={passwordForm.new}
-                    onChange={(e) => setPasswordForm({ ...passwordForm, new: e.target.value })}
-                    className="input-field"
-                    required
-                    minLength={6}
-                  />
+                  <label className="label">Contraseña Actual</label>
+                  <div className="relative">
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
+                      value={passwordForm.current}
+                      onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
+                      className="input-field pr-10"
+                      required
+                      data-testid="password-current"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswords(!showPasswords)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    >
+                      {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label className="label">Confirmar Contraseña</label>
-                  <input
-                    type={showPasswords ? 'text' : 'password'}
-                    value={passwordForm.confirm}
-                    onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
-                    className="input-field"
-                    required
-                    minLength={6}
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="label">Nueva Contraseña</label>
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
+                      value={passwordForm.new}
+                      onChange={(e) => setPasswordForm({ ...passwordForm, new: e.target.value })}
+                      className="input-field"
+                      required
+                      minLength={6}
+                      data-testid="password-new"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">Confirmar Contraseña</label>
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
+                      value={passwordForm.confirm}
+                      onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
+                      className="input-field"
+                      required
+                      minLength={6}
+                      data-testid="password-confirm"
+                    />
+                  </div>
                 </div>
-              </div>
-              <button type="submit" className="btn-primary flex items-center gap-2">
-                {passwordSaved ? <CheckCircle className="w-4 h-4" /> : <Key className="w-4 h-4" />}
-                {passwordSaved ? 'Actualizada' : 'Cambiar Contraseña'}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  className="btn-primary flex items-center gap-2"
+                  data-testid="password-submit"
+                >
+                  {passwordSaved ? <CheckCircle className="w-4 h-4" /> : <Key className="w-4 h-4" />}
+                  {passwordSaved ? 'Actualizada' : 'Cambiar Contraseña'}
+                </button>
+              </form>
+            )}
           </div>
 
           <div className="card">
