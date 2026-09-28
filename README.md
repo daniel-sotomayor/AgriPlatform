@@ -357,7 +357,9 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   /hydrology/runoff-modules` (**5.4**) — CN bajo AMC I/II/III (fórmulas
   NRCS: CN_I=4.2·CN/(10−0.058·CN), CN_III=23·CN/(10+0.13·CN)) sobre la
   climatología mensual NASA POWER → 12 meses de escurrimiento;
-  `GET /hydrology/future-flow` (**5.6**) — precipitación mensual escalada
+  la cuadrícula de elevación tiene **respaldo Open-Elevation** cuando
+  Open-Meteo responde 429 desde las IPs de Render (detectado en el smoke
+  de producción); `GET /hydrology/future-flow` (**5.6**) — precipitación mensual escalada
   con el delta CMIP6 → escorrentía → caudal específico presente vs futuro
   en l/s/km² (modelo conceptual, no medido). Env `FORECAST_SERVICE_URL`.
 - **ms-forecast**: `GET /forecast/niche` (**5.5**) — 10 cultivos con

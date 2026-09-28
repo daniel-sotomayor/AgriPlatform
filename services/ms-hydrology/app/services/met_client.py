@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ELEVATION_URL = "https://api.open-meteo.com/v1/elevation"
+OPEN_ELEVATION_URL = "https://api.open-elevation.com/api/v1/lookup"
 POWER_URL = "https://power.larc.nasa.gov/api/temporal/climatology/point"
 DAILY_VARS = "temperature_2m_max,temperature_2m_min,precipitation_sum"
 
@@ -106,17 +107,36 @@ async def fetch_forecast_days(lat: float, lon: float, days: int = 7) -> list[Dic
 
 
 async def fetch_elevation_grid(lat: float, lon: float) -> list[list[float]]:
-    """Cuadrícula de elevaciones 3×3 (±0.01°) para pendiente media (5.2)."""
+    """Cuadrícula de elevaciones 3×3 (±0.01°) para pendiente media (5.2).
+
+    Open-Meteo primero (con reintentos); si responde 429 desde las IPs de
+    Render se cae a Open-Elevation (mismo respaldo que erosión/planning).
+    """
     offs = (-0.01, 0.0, 0.01)
     lats = [f"{lat + d:.4f}" for d in offs for _ in offs]
     lons = [f"{lon + d:.4f}" for _ in offs for d in offs]
-    payload = await _get(
-        ELEVATION_URL,
-        {"latitude": ",".join(lats), "longitude": ",".join(lons)},
+    try:
+        payload = await _get(
+            ELEVATION_URL,
+            {"latitude": ",".join(lats), "longitude": ",".join(lons)},
+        )
+        elev = payload.get("elevation") or []
+        if len(elev) < 9:
+            raise RuntimeError("respuesta de elevación incompleta")
+        return [[float(elev[r * 3 + c]) for c in range(3)] for r in range(3)]
+    except Exception as e:  # noqa: BLE001 - respaldo Open-Elevation
+        logger.warning("Open-Meteo elevación falló (%s); probando Open-Elevation", e)
+
+    locations = "|".join(
+        f"{round(lat + da, 4)},{round(lon + db, 4)}" for da in offs for db in offs
     )
-    elev = payload.get("elevation") or []
-    if len(elev) < 9:
-        raise RuntimeError("respuesta de elevación incompleta")
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        resp = await client.get(OPEN_ELEVATION_URL, params={"locations": locations})
+        resp.raise_for_status()
+        results = resp.json().get("results") or []
+    elev = [r.get("elevation") for r in results]
+    if len(elev) < 9 or any(v is None for v in elev):
+        raise RuntimeError("Open-Elevation devolvió datos incompletos")
     return [[float(elev[r * 3 + c]) for c in range(3)] for r in range(3)]
 
 
