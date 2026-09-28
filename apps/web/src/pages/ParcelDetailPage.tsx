@@ -20,7 +20,7 @@ import { useParcelStore } from '@/stores/parcelStore';
 import MapView from '@/components/maps/MapView';
 import { weatherAPI, getWeatherIcon, CurrentWeather } from '@/services/weather';
 import { soilAPI, erosionAPI } from '@/services/api';
-import { downloadCSV, downloadPDFReport, today } from '@/lib/exporters';
+import { downloadCSV, downloadPDFReport, downloadXLSX, today } from '@/lib/exporters';
 
 const EROSION_COLORS: Record<string, string> = {
   Leve: 'bg-green-100 text-green-700',
@@ -196,6 +196,20 @@ export default function ParcelDetailPage() {
         },
         {
           heading: 'Propiedades del suelo (SoilGrids)',
+          chart:
+            soilProps && soilProps.sand_pct != null
+              ? {
+                  title: 'Textura del suelo',
+                  labels: ['Arena', 'Limo', 'Arcilla'],
+                  values: [
+                    soilProps.sand_pct,
+                    soilProps.silt_pct ?? 0,
+                    soilProps.clay_pct ?? 0,
+                  ],
+                  unit: '%',
+                  color: [59, 130, 246] as [number, number, number],
+                }
+              : undefined,
           rows: soilProps
             ? [
                 ['Textura USDA', soilProps.texture?.label_es ?? '—'],
@@ -220,6 +234,15 @@ export default function ParcelDetailPage() {
         },
         {
           heading: 'Perdida de suelo - RUSLE',
+          chart: erosion
+            ? {
+                title: 'Pérdida estimada vs tolerancia',
+                labels: ['Pérdida', 'Tolerable'],
+                values: [erosion.soil_loss_t_ha_yr, erosion.tolerable_t_ha_yr],
+                unit: 't/ha/año',
+                color: [245, 158, 11] as [number, number, number],
+              }
+            : undefined,
           rows: erosion
             ? [
                 ['Perdida estimada', `${erosion.soil_loss_t_ha_yr} t/ha/anio`],
@@ -245,8 +268,7 @@ export default function ParcelDetailPage() {
     toast.success('Ficha PDF descargada');
   };
 
-  const exportParcelCSV = () => {
-    const rows: Record<string, unknown>[] = [
+  const buildParcelRows = (): Record<string, unknown>[] => [
       { seccion: 'Parcela', campo: 'Nombre', valor: parcel.name },
       { seccion: 'Parcela', campo: 'Cultivo', valor: crop?.name || parcel.crop_id },
       { seccion: 'Parcela', campo: 'Area_ha', valor: parcel.area_ha },
@@ -282,9 +304,21 @@ export default function ParcelDetailPage() {
             { seccion: 'Erosion_RUSLE', campo: 'Factor_P', valor: erosion.factors.P },
           ] as Record<string, unknown>[])
         : []),
-    ];
-    downloadCSV(rows, `parcela-${parcel.name}-${today()}`);
+  ];
+
+  const exportParcelCSV = () => {
+    downloadCSV(buildParcelRows(), `parcela-${parcel.name}-${today()}`);
     toast.success('CSV descargado');
+  };
+
+  const exportParcelXLSX = () => {
+    const rows = buildParcelRows();
+    const secciones = [...new Set(rows.map((r) => String(r.seccion)))];
+    downloadXLSX(
+      secciones.map((s) => ({ name: s, rows: rows.filter((r) => r.seccion === s) })),
+      `parcela-${parcel.name}-${today()}`
+    );
+    toast.success('Excel descargado');
   };
 
   const handleSave = async () => {
@@ -600,6 +634,14 @@ export default function ParcelDetailPage() {
               >
                 <Download className="w-4 h-4 inline mr-2" />
                 Exportar Datos (CSV)
+              </button>
+              <button
+                data-testid="export-xlsx-detail"
+                onClick={exportParcelXLSX}
+                className="block w-full btn-secondary text-center py-2"
+              >
+                <Download className="w-4 h-4 inline mr-2" />
+                Exportar Datos (Excel)
               </button>
               <Link
                 to={`/irrigation?parcel=${parcel.id}`}

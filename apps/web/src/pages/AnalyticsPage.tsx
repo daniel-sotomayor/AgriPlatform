@@ -30,7 +30,7 @@ import { useParcelStore } from '@/stores/parcelStore';
 import { weatherAPI, DailyForecast } from '@/services/weather';
 import { forecastAPI, statsAPI } from '@/services/api';
 import { resolveLocation, getLocationFromParcels } from '@/lib/parcelLocation';
-import { downloadCSV, today } from '@/lib/exporters';
+import { downloadCSV, downloadPDFReport, downloadXLSX, today, PDFSection } from '@/lib/exporters';
 
 interface ForecastIndices {
   spi: number | null;
@@ -117,6 +117,7 @@ export default function AnalyticsPage() {
   const [locationLabel, setLocationLabel] = useState('');
   const [indices, setIndices] = useState<ForecastIndices | null>(null);
   const [indicesSource, setIndicesSource] = useState<'real' | 'offline' | null>(null);
+  const [spiSeries, setSpiSeries] = useState<{ month: string; precip_mm: number; spi: number }[]>([]);
   const [yields, setYields] = useState<YieldCountry[] | null>(null);
   const [yieldSource, setYieldSource] = useState<'real' | 'offline' | null>(null);
 
@@ -183,6 +184,15 @@ export default function AnalyticsPage() {
           deltaTmax: scen.delta?.tmax_c ?? null,
           deltaPrecipPct: scen.delta?.precip_pct ?? null,
         });
+        setSpiSeries(
+          Array.isArray(spi.series)
+            ? spi.series.map((p: { month: string; precip_mm?: number; spi?: number }) => ({
+                month: p.month,
+                precip_mm: p.precip_mm ?? 0,
+                spi: p.spi ?? 0,
+              }))
+            : []
+        );
         setIndicesSource(ok === 3 ? 'real' : 'offline');
       } catch (e) {
         if (!cancelled) setIndicesSource('offline');
@@ -210,7 +220,7 @@ export default function AnalyticsPage() {
     }
   };
 
-  const exportAnalyticsCSV = () => {
+  const buildAnalyticsRows = (): Record<string, unknown>[] => {
     const rows: Record<string, unknown>[] = [];
     if (indices) {
       rows.push(
@@ -238,12 +248,106 @@ export default function AnalyticsPage() {
         detalle: `max C, min ${d.tempMin} C, precip ${d.precipitation} mm, uv ${d.uvIndex}`,
       })
     );
+    return rows;
+  };
+
+  const exportAnalyticsCSV = () => {
+    const rows = buildAnalyticsRows();
     if (!rows.length) {
       toast.error('No hay datos para exportar todavía');
       return;
     }
     downloadCSV(rows, `analisis-${today()}`);
     toast.success('CSV de análisis descargado');
+  };
+
+  const exportAnalyticsXLSX = () => {
+    const rows = buildAnalyticsRows();
+    if (!rows.length) {
+      toast.error('No hay datos para exportar todavía');
+      return;
+    }
+    const blocks = [...new Set(rows.map((r) => String(r.bloque)))];
+    downloadXLSX(
+      blocks.map((b) => ({ name: b.slice(0, 31), rows: rows.filter((r) => r.bloque === b) })),
+      `analisis-${today()}`
+    );
+    toast.success('Excel de análisis descargado');
+  };
+
+  const exportAnalyticsPDF = () => {
+    if (!buildAnalyticsRows().length) {
+      toast.error('No hay datos para exportar todavía');
+      return;
+    }
+    const sections: PDFSection[] = [];
+    if (indices) {
+      sections.push({
+        heading: 'Indicadores climaticos',
+        rows: [
+          ['SPI-1', indices.spi != null ? `${indices.spi} (${indices.spiLabel})` : 'Sin datos'],
+          ['GDD 7 dias (base 10 C)', indices.gdd != null ? String(indices.gdd) : 'Sin datos'],
+          ['Temperatura ~2040', indices.deltaTmax != null ? `+${indices.deltaTmax} C` : 'Sin datos'],
+          ['Precipitacion ~2040', indices.deltaPrecipPct != null ? `${indices.deltaPrecipPct} %` : 'Sin datos'],
+        ],
+        chart:
+          spiSeries.length > 1
+            ? {
+                title: 'SPI mensual (serie historica)',
+                labels: spiSeries.map((p) => p.month),
+                values: spiSeries.map((p) => p.spi),
+                unit: 'SPI',
+              }
+            : undefined,
+      });
+    }
+    if (forecast.length) {
+      sections.push({
+        heading: 'Pronostico 7 dias',
+        rows: forecast.map((d): [string, string] => [
+          d.date,
+          `${d.tempMax} C max / ${d.tempMin} C min - ${d.precipitation} mm`,
+        ]),
+        chart: {
+          title: 'Precipitacion pronosticada',
+          labels: forecast.map((d) => `${d.date.slice(8)}/${d.date.slice(5, 7)}`),
+          values: forecast.map((d) => d.precipitation),
+          unit: 'mm',
+          color: [59, 130, 246],
+        },
+      });
+    }
+    if (yields && yields.length) {
+      sections.push({
+        heading: 'Rendimiento de cereales (World Bank/FAO)',
+        rows: yields.map(
+          (y): [string, string] => [
+            y.name,
+            `${y.latest_value != null ? Math.round(y.latest_value) : '-'} kg/ha (${y.latest_year ?? '-'}) - tendencia ${
+              y.trend_pct_per_year != null ? `${y.trend_pct_per_year}%/anio` : 'sin datos'
+            }`,
+          ]
+        ),
+        chart: yields.every((y) => y.latest_value != null)
+          ? {
+              title: 'Rendimiento nacional (ultimo ano)',
+              labels: yields.map((y) => y.name),
+              values: yields.map((y) => y.latest_value ?? 0),
+              unit: 'kg/ha',
+              color: [99, 102, 241],
+            }
+          : undefined,
+      });
+    }
+    if (locationLabel) {
+      sections.push({ heading: 'Ubicacion', rows: [['Zona de analisis', locationLabel]] });
+    }
+    if (!sections.length) {
+      toast.error('No hay datos para exportar todavia');
+      return;
+    }
+    downloadPDFReport('Informe de Analisis Agricola', `AgriPlatform - ${today()}`, sections, `analisis-${today()}`);
+    toast.success('Informe PDF descargado');
   };
 
   const totalArea = parcels.reduce((sum, p) => sum + (p.area_ha || 0), 0);
@@ -314,6 +418,22 @@ export default function AnalyticsPage() {
           >
             <Download className="w-4 h-4" />
             Exportar CSV
+          </button>
+          <button
+            data-testid="export-analytics-xlsx"
+            onClick={exportAnalyticsXLSX}
+            className="btn-secondary flex items-center gap-2 text-sm"
+          >
+            <Download className="w-4 h-4" />
+            Excel
+          </button>
+          <button
+            data-testid="export-analytics-pdf"
+            onClick={exportAnalyticsPDF}
+            className="btn-secondary flex items-center gap-2 text-sm"
+          >
+            <Download className="w-4 h-4" />
+            PDF visual
           </button>
           <button onClick={loadWeather} className="btn-secondary flex items-center gap-2 text-sm">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
