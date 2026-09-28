@@ -59,7 +59,7 @@ export default async function run(page, ui) {
         const r = await fetch('/api/v1/auth/google/complete', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ setup_token: 'x'.repeat(40), password: 'Secret123', phone: '88887777' }),
+          body: JSON.stringify({ setup_token: 'x'.repeat(40), password: 'Secret123', phone: '+584242987214' }),
         });
         return { status: r.status, body: (await r.text()).slice(0, 200) };
       } catch (e) {

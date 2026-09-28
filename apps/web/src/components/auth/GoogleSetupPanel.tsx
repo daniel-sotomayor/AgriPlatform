@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowLeft, Mail } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import PhoneInput, { E164_REGEX } from '@/components/auth/PhoneInput';
 import toast from 'react-hot-toast';
-
-const PHONE_REGEX = /^\+?[0-9][0-9\s\-()]{6,19}$/;
 
 function axiosMessage(error: unknown, fallback: string): string {
   const data = (error as { response?: { data?: { message?: string | string[] } } })?.response?.data;
@@ -35,13 +34,12 @@ export default function GoogleSetupPanel() {
       toast.error('Las contraseñas no coinciden');
       return;
     }
-    const cleanPhone = phone.trim();
-    if (!PHONE_REGEX.test(cleanPhone)) {
-      toast.error('Ingresa un teléfono válido (solo dígitos, espacios, guiones o paréntesis)');
+    if (!E164_REGEX.test(phone)) {
+      toast.error('Selecciona tu país y escribe el número sin código de país, p. ej. 4242987214');
       return;
     }
     try {
-      await completeGoogleSetup(password, cleanPhone);
+      await completeGoogleSetup(password, phone);
       toast.success('¡Cuenta creada! Bienvenido');
       navigate('/');
     } catch (error) {
@@ -123,15 +121,7 @@ export default function GoogleSetupPanel() {
         </div>
 
         <div>
-          <label className="label">Número de Teléfono</label>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="input-field"
-            placeholder="+506 8888-7777"
-            required
-          />
+          <PhoneInput onChange={setPhone} />
         </div>
 
         <button

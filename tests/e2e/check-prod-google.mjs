@@ -31,13 +31,29 @@ export default async function run(page) {
   });
   t('bundle con GoogleSetupPanel ("Completa tu registro")', hasSetupPanel);
 
+  // 2b. Bundle incluye el selector de países del campo de teléfono
+  const hasCountrySelect = await page.evaluate(async () => {
+    try {
+      const html = await (await fetch('/')).text();
+      const assets = [...html.matchAll(/src="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+      for (const a of assets) {
+        const js = await (await fetch(a)).text();
+        if (js.includes('phone-country-select')) return true;
+      }
+    } catch (e) {
+      return false;
+    }
+    return false;
+  });
+  t('bundle con selector de país (phone-country-select)', hasCountrySelect);
+
   // 3. API: setup_token inválido → 400 "Token de configuración"
   const r1 = await page.evaluate(async (base) => {
     try {
       const res = await fetch(base + '/auth/google/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ setup_token: 'x'.repeat(40), password: 'Secret123', phone: '88887777' }),
+        body: JSON.stringify({ setup_token: 'x'.repeat(40), password: 'Secret123', phone: '+584242987214' }),
       });
       return { status: res.status, body: (await res.text()).slice(0, 200) };
     } catch (e) {
@@ -45,6 +61,36 @@ export default async function run(page) {
     }
   }, api);
   t('complete: token inválido → 400 Token de configuración', r1.status === 400 && /configuraci/i.test(r1.body), `${r1.status} ${r1.body}`);
+
+  // 3b. Teléfono E.164 con espacios/paréntesis pasa la validación (se normaliza)
+  const r1b = await page.evaluate(async (base) => {
+    try {
+      const res = await fetch(base + '/auth/google/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ setup_token: 'x'.repeat(40), password: 'Secret123', phone: '+58 (424) 298-7214' }),
+      });
+      return { status: res.status, body: (await res.text()).slice(0, 200) };
+    } catch (e) {
+      return { status: -1, body: String(e) };
+    }
+  }, api);
+  t('complete: E.164 con espacios pasa validación (llega al token)', r1b.status === 400 && /configuraci/i.test(r1b.body), `${r1b.status} ${r1b.body}`);
+
+  // 3c. Número sin código de país → 400 "código de país"
+  const r1c = await page.evaluate(async (base) => {
+    try {
+      const res = await fetch(base + '/auth/google/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ setup_token: 'x'.repeat(40), password: 'Secret123', phone: '4242987214' }),
+      });
+      return { status: res.status, body: (await res.text()).slice(0, 200) };
+    } catch (e) {
+      return { status: -1, body: String(e) };
+    }
+  }, api);
+  t('complete: sin código de país → 400 (E.164 estricto)', r1c.status === 400 && /código de país/i.test(r1c.body), `${r1c.status} ${r1c.body}`);
 
   // 4. API: teléfono inválido → 400 validación
   const r2 = await page.evaluate(async (base) => {

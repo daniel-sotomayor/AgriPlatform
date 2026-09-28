@@ -206,9 +206,13 @@ export class AuthService implements OnModuleInit {
     if (!password || password.length < 6) {
       throw new BadRequestException('La contraseña debe tener al menos 6 caracteres');
     }
-    if (!/^\+?[0-9][0-9\s\-()]{6,19}$/.test(phone)) {
+    // Normaliza a E.164: quita espacios/guiones/paréntesis y exige código de
+    // país, p. ej. +584242987214 → así se guarda en la BD para poder enviar
+    // códigos de verificación por SMS/WhatsApp después.
+    const normalizedPhone = phone.replace(/[\s\-()]/g, '');
+    if (!/^\+[1-9]\d{6,14}$/.test(normalizedPhone)) {
       throw new BadRequestException(
-        'El teléfono debe contener solo dígitos, espacios, guiones o paréntesis (7 a 20 caracteres)',
+        'El teléfono debe incluir el código de país, p. ej. +584242987214 (7 a 15 dígitos en total)',
       );
     }
 
@@ -246,7 +250,7 @@ export class AuthService implements OnModuleInit {
         dirty = true;
       }
       if (!user.phone) {
-        user.phone = phone;
+        user.phone = normalizedPhone;
         dirty = true;
       }
       if (user.google_id !== payload.sub) {
@@ -267,7 +271,7 @@ export class AuthService implements OnModuleInit {
       full_name: payload.name || email.split('@')[0],
       role: 'farmer',
       google_id: payload.sub,
-      phone,
+      phone: normalizedPhone,
       avatar: payload.picture || null,
       is_active: true,
       email_verified: true,
