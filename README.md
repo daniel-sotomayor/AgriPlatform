@@ -338,6 +338,37 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Informe completo en producción + hardening (`dev` → `main`)
+
+**Informe completo PDF** (`informe-completo-YYYY-MM-DD.pdf`, botón
+`export-full-report` en el Dashboard): genera **10 gráficas** (área por
+cultivo, lluvia 7 días, SPI, NDVI línea, pérdida vs tolerable, humedad por
+capas, balance de embalses, rendimiento FAO, alertas, aptitud) y secciones
+con cajas **"QUE SIGNIFICA ESTO"** en lenguaje sencillo para campesinos;
+recorre los servicios en paralelo con `guard` (timeout por servicio) para
+degradar sin romper el documento.
+
+**Hardening (fallos reales detectados en producción):**
+
+- `fullReport.centroid` ahora acepta geometrías **mal anidadas** (la parcela
+  "Lote Prod" de producción tenía `coordinates` como ring plano): antes
+  `for (const [l,c] of t)` recibía números y explotaba con
+  `.for is not iterable` (stack: `centroid ← parcelInput ← parcels.map`).
+  Valida puntos numéricos y cae a centro por defecto. Reproducido 1:1 en
+  Node con la misma geometría.
+- `parcelsAPI.getAll` con `timeout: 20000` (axios no tenía timeout y podía
+  colgar infinitamente con la BD de Render fría) + hasta **3 reintentos**
+  con backoff de 6 s en `fullReport` y guard de 15 s sobre `refreshAlerts`.
+- Mensaje claro cuando no cargan las parcelas ("servidor ocupado…") y
+  `console.error('[fullReport]', e)` para diagnóstico.
+- `check-export`: `waitForEvent` con `.catch` inmediato (evitaba unhandled
+  rejection que rompía el runner cuando una descarga tardaba).
+
+**Verificación en producción** (tras deploy `d8ff0fb`): `check-prod-report`
+**7/7** (informe descarga + title/description/og:image/JSON-LD + gateway
+/parcels 200 + sin pageerror), `check-prod` **7/7**, `check-prod-env`
+**9/9**, `check-prod-forecast` **4/4**.
+
 ### 2026-09-28 — Fase 0: Exportación Excel, PDF visual con gráficas, informe completo y SEO (`dev`)
 
 **Exportación Excel (SheetJS `xlsx` 0.18.5)** — `apps/web/src/lib/exporters.ts`
