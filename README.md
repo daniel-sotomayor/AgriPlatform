@@ -338,6 +338,65 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-09-28 — Fase F: pagos reales en cripto (USDT/BSC → cuenta Binance) (`dev` → `main`)
+
+- **Decisión de producto (vía A)**: cobro de planes Pro ($9) y Empresarial
+  ($29) con **USDT en BNB Smart Chain** que cae directo en la cuenta/wallet
+  Binance del propietario. Sin pasarela de terceros, sin KYC de comercio y
+  **sin PCI** (nunca se toca una tarjeta). Las tarjetas BDV/Banesco/Binance
+  Visa siguen disponibles como método demo guardado (marca + últimos 4).
+- **Cómo paga el usuario**: elegir un plan de pago abre
+  `/checkout/:id` — QR + dirección de destino copiable, **monto único con 4
+  decimales** (ej. `9.4137 USDT`, evita colisiones entre pagos), red
+  BEP-20/BSC indicada, cuenta regresiva de **60 min** y polling cada 5 s.
+  Estados: *pendiente → confirmado* (plan activo 30 días) o *expirado* con
+  botón **Generar nuevo pago**. Al confirmar se actualiza la sesión.
+- **Backend** (`services/api-gateway/src/payments/`):
+  - Entidad `payment_intents` (`plan`, `amount_usd numeric(12,4)`,
+    `to_address`, `status`, `tx_hash`, `expires_at`).
+  - `POST /payments/intent` · `GET /payments/intent/:id` ·
+    `POST /payments/intent/:id/simulate` · `GET /payments/history`
+    (todos con JWT; plan distinto de `pro|business` → 400).
+  - **`BscVerifierService`**: verifica el pago leyendo la blockchain por
+    **JSON-RPC público de BSC** (`eth_blockNumber` → `eth_getLogs` del
+    contrato USDT `0x55d3…7955` filtrando `Transfer` hacia la dirección
+    destino con valor ≥ monto, y `eth_getBlockByNumber` para exigir que el
+    bloque sea posterior al intent). Sin API keys; cualquier fallo del RPC
+    deja el intent pendiente y el polling reintenta.
+  - **Activación**: al confirmar → `users.plan` +
+    `plan_expires_at = +30 días`; `validateUser` (en cada request
+    autenticado) hace **downgrade automático a `free` al vencer**;
+    `PATCH /auth/plan` limpia el vencimiento (cambio manual/demo).
+  - **Env vars** (`render.yaml`): `PAYMENTS_MODE=demo|live` (default
+    `demo` → botón "Simular pago"), `RECEIVE_WALLET_ADDRESS` (tu dirección
+    de depósito USDT-BEP20 de Binance; **obligatoria en live** → si falta,
+    crear intent devuelve 500), `BSC_RPC_URL` opcional.
+- **Frontend**: `pages/CheckoutPage.tsx` (QR con lib `qrcode`, copiar
+  dirección, countdown, confirmación con enlace a BscScan, renovación),
+  `paymentsAPI` en `services/api.ts`. Registro/Login: Pro/Empresarial →
+  checkout (el plan sólo se activa al confirmar el pago); free sigue
+  directo. Configuración: "Mejorar plan" → checkout +
+  `data-testid="current-plan-expires"` ("Activo hasta …"). Sidebar
+  muestra el plan real y navega a Configuración. Se **elimina
+  `PaymentStep`** (el paso de tarjeta del registro es reemplazado por el
+  checkout). `.btn-*` ahora `inline-flex` (icono y texto en línea).
+- **Verificación**: jest **58/58** (+14: `payment-intents.service.spec`
+  y `bsc-verifier.service.spec`); `tsc` ✓ `nest build` ✓ `vite build` ✓;
+  QA local `qa-fasef.mjs` **16/16** con API mockeada.
+- **Producción**: e2e nuevo `tests/e2e/check-prod-fasef.mjs` **25/25**
+  (API: crear intent con monto/dirección/red, 400 plan inválido, 401 sin
+  token, 404 ajeno, simular → confirmado, plan `pro` persiste con ~30
+  días, historial, doble simular → 400, reset a `free`; UI: Settings →
+  checkout con QR/countdown/MODO DEMO → simular → confirmado → Plan Pro
+  ACTIVO con vencimiento → limpieza). `check-prod-register-plan` actualizado
+  al nuevo flujo **20/20** · regresión **check-prod 7/7 · check-prod-settings
+  18/18 · check-prod-payment 19/19 · check-prod-account 10/10 ·
+  check-prod-dark 10/10**.
+- **Para cobrar de verdad**: en Render → servicio `agriplatform-api` →
+  Environment → `PAYMENTS_MODE=live` y `RECEIVE_WALLET_ADDRESS=0x…` (tu
+  dirección USDT BEP-20 de Binance). Reinicia el servicio y listo: el
+  checkout verifica el pago on-chain en lugar del botón demo.
+
 ### 2026-09-28 — Modo oscuro completo (claro / oscuro / sistema) (`dev` → `main`)
 
 - **Decisión de producto**: tema en **3 estados** — Claro, Oscuro y
