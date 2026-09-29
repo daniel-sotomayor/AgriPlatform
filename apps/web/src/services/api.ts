@@ -51,6 +51,14 @@ export const paymentAPI = {
   remove: (id: string) => api.delete(`/payment-methods/${id}`),
 };
 
+// Pagos cripto (USDT/BSC → cuenta Binance): intents de compra de plan
+export const paymentsAPI = {
+  createIntent: (plan: 'pro' | 'business') => api.post('/payments/intent', { plan }),
+  getIntent: (id: string) => api.get(`/payments/intent/${id}`),
+  simulate: (id: string) => api.post(`/payments/intent/${id}/simulate`),
+  history: () => api.get('/payments/history'),
+};
+
 // Parcels API
 export const parcelsAPI = {
   getAll: () => api.get('/parcels', { timeout: 20000 }),

@@ -18,6 +18,7 @@ import NewsPage from '@/pages/NewsPage';
 import HelpPage from '@/pages/HelpPage';
 import TerritorialPlanningPage from '@/pages/TerritorialPlanningPage';
 import SoilConservationPage from '@/pages/SoilConservationPage';
+import CheckoutPage from '@/pages/CheckoutPage';
 import { useEffect } from 'react';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -60,6 +61,7 @@ export default function App() {
           <Route path="news" element={<NewsPage />} />
           <Route path="help" element={<HelpPage />} />
           <Route path="territorial" element={<TerritorialPlanningPage />} />
+          <Route path="checkout/:id" element={<CheckoutPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

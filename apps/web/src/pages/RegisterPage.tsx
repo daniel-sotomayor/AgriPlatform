@@ -4,9 +4,8 @@ import { Droplets, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
 import GoogleSetupPanel from '@/components/auth/GoogleSetupPanel';
-import PaymentStep from '@/components/payment/PaymentStep';
 import PlanPicker from '@/components/plans/PlanPicker';
-import { authAPI } from '@/services/api';
+import { authAPI, paymentsAPI } from '@/services/api';
 import { PlanDef } from '@/lib/plans';
 import toast from 'react-hot-toast';
 
@@ -15,7 +14,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [stage, setStage] = useState<'account' | 'plan' | 'payment'>('account');
+  const [stage, setStage] = useState<'account' | 'plan'>('account');
   const [savingPlan, setSavingPlan] = useState(false);
   const { register, loginWithGoogle, isLoading, googleSetup } = useAuthStore();
   const navigate = useNavigate();
@@ -34,16 +33,17 @@ export default function RegisterPage() {
   const handlePlan = async (plan: PlanDef) => {
     setSavingPlan(true);
     try {
-      await authAPI.updatePlan(plan.id);
       if (plan.id === 'free') {
+        await authAPI.updatePlan('free');
         toast.success('¡Cuenta creada! Plan Gratuito activado');
         navigate('/');
       } else {
-        // Plan de pago → paso siguiente: datos de pago
-        setStage('payment');
+        // Pago cripto real: el plan se activa al confirmar el pago
+        const r = await paymentsAPI.createIntent(plan.id as 'pro' | 'business');
+        navigate(`/checkout/${r.data.id}`);
       }
     } catch (error) {
-      toast.error('No se pudo guardar el plan');
+      toast.error('No se pudo iniciar el pago');
     } finally {
       setSavingPlan(false);
     }
@@ -76,8 +76,6 @@ export default function RegisterPage() {
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
           {stage === 'plan' ? (
             <PlanPicker onSelect={handlePlan} loading={savingPlan} />
-          ) : stage === 'payment' ? (
-            <PaymentStep onDone={() => navigate('/')} />
           ) : googleSetup ? (
             <GoogleSetupPanel onSetupDone={() => setStage('plan')} />
           ) : (

@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Map,
@@ -14,6 +14,8 @@ import {
   Mountain,
 } from 'lucide-react';
 import { useAlertStore } from '@/stores/alertStore';
+import { useAuthStore } from '@/stores/authStore';
+import { planDef } from '@/lib/plans';
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -40,6 +42,10 @@ interface SidebarProps {
 
 export default function Sidebar({ open = false, onClose }: SidebarProps) {
   const unreadCount = useAlertStore((s) => s.unreadCount);
+  const navigate = useNavigate();
+  const plan = useAuthStore((s) => s.user?.plan || 'free');
+  const planInfo = planDef(plan);
+  const isFree = plan === 'free';
   return (
     <>
       {open && (
@@ -103,13 +109,19 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
           ))}
         </div>
 
-        <div className="mt-4 p-4 bg-primary-50 dark:bg-primary-900/30 rounded-xl">
-          <p className="text-sm font-medium text-primary-800 dark:text-primary-200">Plan Gratuito</p>
-          <p className="text-xs text-primary-600 mt-1">
-            3 parcelas, datos básicos
+        <div className="mt-4 p-4 bg-primary-50 dark:bg-primary-900/30 rounded-xl" data-testid="sidebar-plan-card">
+          <p className="text-sm font-medium text-primary-800 dark:text-primary-200" data-testid="sidebar-plan-name">
+            Plan {planInfo.name}
           </p>
-          <button className="mt-2 w-full bg-primary-600 text-white text-sm py-2 rounded-lg hover:bg-primary-700">
-            Actualizar Plan
+          <p className="text-xs text-primary-600 mt-1">
+            {isFree ? '3 parcelas, datos básicos' : planInfo.tagline}
+          </p>
+          <button
+            className="mt-2 w-full bg-primary-600 text-white text-sm py-2 rounded-lg hover:bg-primary-700"
+            onClick={() => navigate('/settings')}
+            data-testid="sidebar-upgrade-btn"
+          >
+            {isFree ? 'Actualizar Plan' : 'Ver mi plan'}
           </button>
         </div>
       </nav>

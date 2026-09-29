@@ -7,6 +7,7 @@ export interface User {
   locale?: string;
   has_password?: boolean;
   plan?: string;
+  plan_expires_at?: string | null;
 }
 
 export interface Parcel {
