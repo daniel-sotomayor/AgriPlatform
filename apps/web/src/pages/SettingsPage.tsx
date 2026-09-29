@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
-import { authAPI, paymentAPI } from '@/services/api';
+import { authAPI, paymentAPI, paymentsAPI } from '@/services/api';
 import PaymentMethodForm from '@/components/payment/PaymentMethodForm';
 import { planDef } from '@/lib/plans';
 import {
@@ -109,6 +109,7 @@ export default function SettingsPage() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [userPlan, setUserPlan] = useState<string>(user?.plan || 'free');
+  const [planExpires, setPlanExpires] = useState<string | null>(user?.plan_expires_at || null);
 
   const loadPaymentMethods = () => {
     paymentAPI
@@ -138,6 +139,7 @@ export default function SettingsPage() {
         const d = r.data || {};
         if (typeof d.has_password === 'boolean') setHasPassword(d.has_password);
         if (d.plan) setUserPlan(d.plan);
+        setPlanExpires(d.plan_expires_at ?? null);
         setSettings((prev) => ({
           ...prev,
           fullName: d.full_name || prev.fullName,
@@ -148,13 +150,12 @@ export default function SettingsPage() {
     loadPaymentMethods();
   }, [user]);
 
-  const upgradePlan = async (plan: 'free' | 'pro' | 'business') => {
+  const startCheckout = async (plan: 'pro' | 'business') => {
     try {
-      await authAPI.updatePlan(plan);
-      setUserPlan(plan);
-      toast.success(`Plan actualizado: ${planDef(plan).name}`);
-    } catch (error) {
-      toast.error('No se pudo cambiar el plan');
+      const r = await paymentsAPI.createIntent(plan);
+      navigate(`/checkout/${r.data.id}`);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'No se pudo iniciar el pago');
     }
   };
 
@@ -613,6 +614,11 @@ export default function SettingsPage() {
                 {planDef(userPlan).price}
                 {planDef(userPlan).period} · {planDef(userPlan).tagline}
               </p>
+              {planExpires && (
+                <p className="text-xs text-primary-500 mt-1" data-testid="current-plan-expires">
+                  Activo hasta {new Date(planExpires).toLocaleDateString('es-VE')}
+                </p>
+              )}
               <ul className="text-sm text-primary-700 dark:text-primary-300 mt-3 space-y-1">
                 {planDef(userPlan).features.map((f) => (
                   <li key={f}>✓ {f}</li>
@@ -622,7 +628,7 @@ export default function SettingsPage() {
                 <button
                   className="btn-primary w-full mt-4"
                   data-testid="upgrade-plan-btn"
-                  onClick={() => upgradePlan('pro')}
+                  onClick={() => startCheckout('pro')}
                 >
                   Actualizar a Pro
                 </button>
@@ -630,7 +636,7 @@ export default function SettingsPage() {
                 <button
                   className="btn-primary w-full mt-4"
                   data-testid="upgrade-plan-btn"
-                  onClick={() => upgradePlan('business')}
+                  onClick={() => startCheckout('business')}
                 >
                   Pasar a Empresarial
                 </button>

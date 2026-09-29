@@ -327,6 +327,7 @@ export class AuthService implements OnModuleInit {
         role: user.role,
         phone: user.phone,
         plan: user.plan || 'free',
+        plan_expires_at: user.plan_expires_at ?? null,
         has_password: Boolean(user.password_hash),
       },
     };
@@ -343,6 +344,8 @@ export class AuthService implements OnModuleInit {
     const user = await this.usersRepo.findOne({ where: { id: userId } });
     if (!user) throw new UnauthorizedException('Usuario no encontrado');
     user.plan = plan;
+    // Cambio manual/demo de plan: sin fecha de vencimiento asociada
+    user.plan_expires_at = null;
     await this.usersRepo.save(user);
     return { id: user.id, plan: user.plan };
   }
@@ -366,6 +369,7 @@ export class AuthService implements OnModuleInit {
       role: user.role,
       phone: user.phone,
       plan: user.plan || 'free',
+      plan_expires_at: user.plan_expires_at ?? null,
       has_password: Boolean(user.password_hash),
     };
   }
@@ -377,10 +381,22 @@ export class AuthService implements OnModuleInit {
     role: string;
     phone: string | null;
     plan?: string;
+    plan_expires_at?: Date | null;
     has_password?: boolean;
   } | null> {
     const user = await this.usersRepo.findOne({ where: { id: userId } });
     if (!user) return null;
+    // Suscripción vencida → vuelve a free automáticamente (lazy downgrade)
+    if (
+      user.plan &&
+      user.plan !== 'free' &&
+      user.plan_expires_at &&
+      user.plan_expires_at.getTime() < Date.now()
+    ) {
+      user.plan = 'free';
+      user.plan_expires_at = null;
+      await this.usersRepo.save(user);
+    }
     return {
       id: user.id,
       email: user.email,
@@ -388,6 +404,7 @@ export class AuthService implements OnModuleInit {
       role: user.role,
       phone: user.phone,
       plan: user.plan || 'free',
+      plan_expires_at: user.plan_expires_at ?? null,
       has_password: Boolean(user.password_hash),
     };
   }

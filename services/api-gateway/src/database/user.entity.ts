@@ -35,6 +35,11 @@ export class User {
   @Column({ type: 'varchar', length: 20, default: 'free' })
   plan: string;
 
+  // Vencimiento de la suscripción (30 días tras confirmar un pago cripto).
+  // Si vence, el usuario vuelve a 'free' automáticamente en validateUser().
+  @Column({ name: 'plan_expires_at', type: 'timestamptz', nullable: true })
+  plan_expires_at: Date | null;
+
   @Column({ type: 'varchar', length: 512, nullable: true })
   avatar: string | null;
 

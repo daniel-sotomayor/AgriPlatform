@@ -96,15 +96,24 @@ export default async function run(page) {
   const proCard = await page.locator('[data-testid="plan-card-pro"]').isVisible().catch(() => false);
   const bizCard = await page.locator('[data-testid="plan-card-business"]').isVisible().catch(() => false);
   t('tres planes visibles (free/pro/business)', freeCard && proCard && bizCard, `${freeCard}/${proCard}/${bizCard}`);
-  const payBefore = await page.locator('[data-testid="payment-step"]').count();
-  t('SIN paso de pago antes de elegir plan', payBefore === 0, `payment-step=${payBefore}`);
+  const payBefore = await page.locator('[data-testid="checkout-page"]').count();
+  t('SIN checkout antes de elegir plan', payBefore === 0, `checkout=${payBefore}`);
   await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-plan-step.png' }).catch(() => {});
 
   await page.locator('[data-testid="plan-card-pro"]').click().catch(() => {});
-  await sleep(4000);
-  const payAfter = await page.locator('[data-testid="payment-step"]').count();
-  t('elegir Pro → aparece el paso de pago', payAfter > 0, `payment-step=${payAfter}`);
+  await sleep(5000);
+  const checkoutOpen = /\/checkout\//.test(page.url());
+  const checkoutVisible = (await page.locator('[data-testid="checkout-page"]').count()) > 0;
+  t('elegir Pro → abre el checkout cripto', checkoutOpen && checkoutVisible, `url=${page.url()}`);
+  const amountTxt = await page.locator('[data-testid="checkout-amount"]').innerText().catch(() => '');
+  t('checkout muestra monto USDT con 4 decimales', /9\.\d{4}\s*USDT/.test(amountTxt), amountTxt);
   await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-plan-pro-payment.png' }).catch(() => {});
+
+  // pago (modo demo en producción) → activa el plan
+  await page.locator('[data-testid="checkout-simulate-btn"]').click().catch(() => {});
+  await sleep(4000);
+  const confirmed = (await page.locator('[data-testid="checkout-confirmed"]').count()) > 0;
+  t('simular pago (demo) → pago confirmado', confirmed, `url=${page.url()}`);
 
   // la sesión de acc3 quedó autenticada → Configuración muestra el plan real
   await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
@@ -113,6 +122,8 @@ export default async function run(page) {
   const planBadge = await page.locator('[data-testid="current-plan-badge"]').innerText().catch(() => '');
   t('Configuración muestra "Plan Pro"', /Pro/i.test(planName), `name=[${planName}]`);
   t('badge de plan "ACTIVO"', /ACTIVO/i.test(planBadge), `badge=[${planBadge}]`);
+  const planExpires = await page.locator('[data-testid="current-plan-expires"]').innerText().catch(() => '');
+  t('vencimiento del plan visible (30 días)', /hasta/i.test(planExpires), `expires=[${planExpires}]`);
   await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-plan-settings.png' }).catch(() => {});
 
   // ============ FASE UI: plan GRATUITO omite el pago ============
@@ -128,8 +139,8 @@ export default async function run(page) {
   await page.locator('[data-testid="plan-card-free"]').click().catch(() => {});
   await sleep(5000);
   const urlFinal = page.url();
-  const payOnFree = await page.locator('[data-testid="payment-step"]').count();
-  t('plan free → entra directo sin paso de pago', payOnFree === 0 && /\/$/.test(new URL(urlFinal).pathname), `url=${urlFinal} payment=${payOnFree}`);
+  const payOnFree = await page.locator('[data-testid="checkout-page"]').count();
+  t('plan free → entra directo sin checkout de pago', payOnFree === 0 && /\/$/.test(new URL(urlFinal).pathname), `url=${urlFinal} checkout=${payOnFree}`);
 
   // persistencia del plan free vía API (cuenta4)
   const freeCheck = await page.evaluate(async ({ api, acc4 }) => {

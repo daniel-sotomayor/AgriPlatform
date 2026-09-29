@@ -26,15 +26,15 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors font-medium dark:brightness-110;
+    @apply inline-flex items-center justify-center gap-2 bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors font-medium dark:brightness-110;
   }
   
   .btn-secondary {
-    @apply bg-gray-200 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-300 transition-colors font-medium dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600;
+    @apply inline-flex items-center justify-center gap-2 bg-gray-200 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-300 transition-colors font-medium dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600;
   }
   
   .btn-water {
-    @apply bg-water-600 text-white px-4 py-2 rounded-lg hover:bg-water-700 transition-colors font-medium dark:brightness-110;
+    @apply inline-flex items-center justify-center gap-2 bg-water-600 text-white px-4 py-2 rounded-lg hover:bg-water-700 transition-colors font-medium dark:brightness-110;
   }
   
   .card {
