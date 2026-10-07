@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
+import { EnsureIndexesService } from './ensure-indexes.service';
 
 @Module({
   imports: [
@@ -39,5 +40,8 @@ import { ConfigService } from '@nestjs/config';
       },
     }),
   ],
+  // Al arrancar aplica los índices de listados con CREATE INDEX IF NOT EXISTS:
+  // en producción (synchronize=false) es la única vía para mantenerlos.
+  providers: [EnsureIndexesService],
 })
 export class DatabaseModule {}

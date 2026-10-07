@@ -6,6 +6,7 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   UseGuards,
   Request,
 } from '@nestjs/common';
@@ -28,10 +29,29 @@ export class ParcelsController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all parcels for current user' })
+  @ApiOperation({
+    summary: 'Get parcels for current user',
+    description:
+      'Sin parámetros devuelve el array completo (contrato histórico). ' +
+      'Con ?page= y/o ?limit= pagina (limit máximo 200) y devuelve ' +
+      '{ items, total, page, limit, pages }.',
+  })
   @ApiResponse({ status: 200, description: 'Parcels retrieved' })
-  async findAll(@Request() req: any) {
-    return this.parcelsService.findAllByUser(req.user.id);
+  async findAll(
+    @Request() req: any,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const options: { page?: number; limit?: number } = {};
+    if (page !== undefined) {
+      const p = parseInt(page, 10);
+      options.page = Number.isNaN(p) ? 1 : p;
+    }
+    if (limit !== undefined) {
+      const l = parseInt(limit, 10);
+      options.limit = Number.isNaN(l) ? 50 : l;
+    }
+    return this.parcelsService.findAllByUser(req.user.id, options);
   }
 
   @Get(':id')
