@@ -16,6 +16,8 @@ out/
 .env.development.local
 .env.test.local
 .env.production.local
+# Credenciales de la cuenta QA de producción (tests/e2e)
+.env.qa
 
 # Python
 __pycache__/
@@ -68,3 +70,7 @@ nul
 
 # QA temporales
 .tmp-qa/
+
+# Scripts de depuración locales de tests/qa (no se versionan; respaldo de
+# sesión en el historial de git. Ver tests/qa/README.md)
+tests/qa/*.mjs

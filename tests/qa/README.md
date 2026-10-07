@@ -1,25 +1,25 @@
 # QA local (scripts de sesión)
 
-Scripts de verificación creados durante el desarrollo, ejecutados con el
-runner de browser-automation contra **vite dev (localhost:5173)** — casi
-todos con la API mockeada vía `page.route` (este entorno no tiene
-Postgres local). Se conservan aquí como respaldo/evidencia de las
-iteraciones; los e2e oficiales contra **producción** viven en
-`tests/e2e/`.
+Scripts de verificación creados durante el desarrollo, ejecutados con
+browser-automation contra **vite dev (localhost:5173)** — casi todos con la
+API mockeada vía `page.route`. Son material de depuración desechable:
+**no se versionan** (están en `.gitignore`; el respaldo de la sesión quedó
+en el historial de git) y solo existen en la máquina donde se crearon.
 
-Uso (desde la raíz del repo, con `npm run dev` en `apps/web` activo):
+La QA oficial del proyecto vive en `tests/e2e/`:
+
+| Qué | Cómo |
+|---|---|
+| Suites e2e (01–06) contra local | `npm run test:e2e` |
+| Batería `check-*` (local y producción) | `node tests/e2e/run-checks.mjs [filtros]` |
+| Cuenta QA de producción | `tests/e2e/.env.qa` (gitignored) + `node tests/e2e/provision-qa.mjs` |
+
+Uso de estos scripts locales (desde la raíz del repo, con `npm run dev` en
+`apps/web` activo):
 
 ```bash
 node <ruta-a-browser.mjs> http://localhost:5173 --script tests/qa/qa-fasef.mjs --timeout 120000
 ```
 
-| Grupo | Scripts |
-|---|---|
-| Fase F / pagos | `qa-fasef.mjs` (checkout cripto 16/16), `qa-settings.mjs`, `qa-register-plan.mjs` |
-| Modo oscuro | `qa-dark-mode.mjs` |
-| Login / Google | `qa-login*.mjs`, `qa-google-debug.mjs`, `qa-phone-dropdown.mjs` |
-| Landing / portales | `qa-landing*.mjs`, `qa-portal-v*.mjs`, `scroll-reveal.mjs` |
-| Depuración / probes | `probe-*.mjs`, `debug-*.mjs`, `repro-*.mjs`, `find403.mjs`, `check-geo*.mjs`, … |
-
-Los PNG que generan (`qa-*.png`, `prod-*.png`) se guardan en el
-directorio temporal del sistema y **no** se versionan.
+Los PNG que generan (`qa-*.png`, `prod-*.png`) se guardan en el directorio
+temporal del sistema y **no** se versionan.

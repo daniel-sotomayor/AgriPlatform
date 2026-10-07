@@ -60,23 +60,23 @@ echo.
 echo [5/7] Iniciando servicios backend...
 echo.
 
-start "API-Gateway:3000" cmd /k "cd /d %~dp0services\api-gateway && npm run start:dev"
+start "API-Gateway:3000" cmd /k "cd /d %~dp0..\..\services\api-gateway && npm run start:dev"
 timeout /t 3 /nobreak >nul
 
-start "Climate:8001" cmd /k "cd /d %~dp0services\ms-climate && .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload"
+start "Climate:8001" cmd /k "cd /d %~dp0..\..\services\ms-climate && .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload"
 timeout /t 2 /nobreak >nul
 
-start "ET-FAO56:8011" cmd /k "cd /d %~dp0services\ms-evapotranspiration && .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8011 --reload"
+start "ET-FAO56:8011" cmd /k "cd /d %~dp0..\..\services\ms-evapotranspiration && .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8011 --reload"
 timeout /t 2 /nobreak >nul
 
-start "Hydrology:8004" cmd /k "cd /d %~dp0services\ms-hydrology && .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8004 --reload"
+start "Hydrology:8004" cmd /k "cd /d %~dp0..\..\services\ms-hydrology && .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8004 --reload"
 timeout /t 2 /nobreak >nul
 
-start "Advisory:3012" cmd /k "cd /d %~dp0services\ms-advisory && npm run start:dev"
+start "Advisory:3012" cmd /k "cd /d %~dp0..\..\services\ms-advisory && npm run start:dev"
 timeout /t 2 /nobreak >nul
 
 echo [6/7] Iniciando Frontend...
-start "Frontend:5173" cmd /k "cd /d %~dp0apps\web && npm run dev"
+start "Frontend:5173" cmd /k "cd /d %~dp0..\..\apps\web && npm run dev"
 
 echo [7/7] Listo!
 echo.
