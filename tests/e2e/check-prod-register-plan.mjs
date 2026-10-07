@@ -92,7 +92,7 @@ export default async function run(page) {
   await sleep(2500);
   await page.fill('input[placeholder="Juan Pérez"]', acc3.full_name).catch(() => {});
   await page.fill('input[placeholder="tu@correo.com"]', acc3.email).catch(() => {});
-  await page.fill('input[placeholder="Mínimo 8 caracteres"]', acc3.password).catch(() => {});
+  await page.fill('input[type="password"]', acc3.password).catch(() => {});
   await page.click('button:has-text("Crear Cuenta")').catch(() => {});
   await sleep(5000);
 
@@ -139,7 +139,7 @@ export default async function run(page) {
   await sleep(2500);
   await page.fill('input[placeholder="Juan Pérez"]', acc4.full_name).catch(() => {});
   await page.fill('input[placeholder="tu@correo.com"]', acc4.email).catch(() => {});
-  await page.fill('input[placeholder="Mínimo 8 caracteres"]', acc4.password).catch(() => {});
+  await page.fill('input[type="password"]', acc4.password).catch(() => {});
   await page.click('button:has-text("Crear Cuenta")').catch(() => {});
   await sleep(5000);
   await page.locator('[data-testid="plan-card-free"]').click().catch(() => {});
