@@ -1,3 +1,5 @@
+import { loginQuick } from './_creds.mjs';
+
 export default async function run(page) {
   const out = [];
   const t = (name, ok, info = '') => out.push({ name, ok: !!ok, info: String(info).slice(0, 300) });
@@ -9,7 +11,7 @@ export default async function run(page) {
   const h1 = await page.locator('main h1, h1').first().innerText().catch(() => '');
   t('login renderiza en prod', h1.length > 0, h1.slice(0, 60));
 
-  await page.getByRole('button', { name: 'Daniel (Agricultor)' }).click();
+  await loginQuick(page, sleep);
   await sleep(5000);
 
   await page.goto(BASE + '/analytics', { waitUntil: 'domcontentloaded' });

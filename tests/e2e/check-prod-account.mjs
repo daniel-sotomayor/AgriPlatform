@@ -1,3 +1,5 @@
+import { loginQuick, qaCreds } from './_creds.mjs';
+
 export default async function run(page) {
   const out = [];
   const t = (name, ok, info = '') => out.push({ name, ok: !!ok, info: String(info).slice(0, 300) });
@@ -10,7 +12,7 @@ export default async function run(page) {
   // 1. Login rápido y abrir Configuración
   await page.goto(base + '/login', { waitUntil: 'domcontentloaded' });
   await sleep(2500);
-  await page.getByRole('button', { name: 'Daniel (Agricultor)' }).click().catch(() => {});
+  await loginQuick(page, sleep);
   await sleep(5000);
   await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
   await sleep(3000);
@@ -28,21 +30,22 @@ export default async function run(page) {
   const confirmField = await page.locator('[data-testid="delete-account-confirm"]').count();
   t('Daniel ve campo de contraseña (no ELIMINAR)', pwdField > 0 && confirmField === 0, `pwd=${pwdField} confirm=${confirmField}`);
 
-  // 4. API: /auth/profile expone has_password
-  const login = await page.evaluate(async (api) => {
+  // 4. API: /auth/profile expone has_password (cuenta QA de producción)
+  const creds = qaCreds();
+  const login = await page.evaluate(async ({ api, creds }) => {
     try {
       const r = await fetch(api + '/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'daniel@agriplatform.com', password: 'Daniel.123' }),
+        body: JSON.stringify(creds),
       });
       const j = await r.json();
       return { status: r.status, token: j.access_token || null, user: j.user || null };
     } catch (e) {
       return { status: -1, token: null, user: null };
     }
-  }, api);
-  t('login API Daniel OK y has_password=true', login.status < 300 && login.user && login.user.has_password === true, JSON.stringify({ s: login.status, hp: login.user?.has_password }));
+  }, { api, creds });
+  t('login API cuenta QA OK y has_password=true', login.status < 300 && login.user && login.user.has_password === true, JSON.stringify({ s: login.status, hp: login.user?.has_password }));
 
   // 5. API: DELETE /auth/account sin token → 401
   const rNoToken = await page.evaluate(async (api) => {
@@ -95,9 +98,9 @@ export default async function run(page) {
         return { status: -1, body: String(e) };
       }
     }, { api, token: login.token });
-    t('cuenta de Daniel intacta tras intentos fallidos', rStill.status === 200 && /daniel/.test(rStill.body), `${rStill.status}`);
+    t('cuenta QA intacta tras intentos fallidos', rStill.status === 200 && rStill.body.includes(creds.email), `${rStill.status}`);
   } else {
-    t('login API Daniel OK y has_password=true', false, `login status=${login.status}`);
+    t('login API cuenta QA OK y has_password=true', false, `login status=${login.status}`);
   }
 
   t('sin pageerror', errors.length === 0, errors.join(' | '));

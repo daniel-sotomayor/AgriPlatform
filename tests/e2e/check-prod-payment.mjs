@@ -1,3 +1,5 @@
+import { loginQuick } from './_creds.mjs';
+
 export default async function run(page) {
   const out = [];
   const t = (name, ok, info = '') => out.push({ name, ok: !!ok, info: String(info).slice(0, 300) });
@@ -10,6 +12,10 @@ export default async function run(page) {
   const stamp = Date.now();
   const acc1 = { email: `paytest1-${stamp}@example.com`, password: 'Pago.12345', full_name: 'Pago Test Uno' };
   const acc2 = { email: `paytest2-${stamp}@example.com`, password: 'Pago.12345', full_name: 'Pago Test Dos' };
+
+  // La fase API corre dentro de la página: hay que navegar antes (desde
+  // about:blank el fetch sale con Origin: null y CORS lo bloquea).
+  await page.goto(base + '/no-existe-404', { waitUntil: 'domcontentloaded' });
 
   // ============ FASE API (en page context, contra producción) ============
   const apiPhase = await page.evaluate(async ({ api, acc1, acc2 }) => {
@@ -103,7 +109,7 @@ export default async function run(page) {
   // ============ FASE UI (Configuración de Daniel) ============
   await page.goto(base + '/login', { waitUntil: 'domcontentloaded' });
   await sleep(2500);
-  await page.getByRole('button', { name: 'Daniel (Agricultor)' }).click().catch(() => {});
+  await loginQuick(page, sleep);
   await sleep(5000);
   await page.goto(base + '/settings', { waitUntil: 'domcontentloaded' });
   await sleep(3000);

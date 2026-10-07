@@ -14,6 +14,10 @@ export default async function run(page) {
   const acc3 = { email: `plantest3-${stamp}@example.com`, password: 'Plan.12345', full_name: 'Plan Test Tres' };
   const acc4 = { email: `plantest4-${stamp}@example.com`, password: 'Plan.12345', full_name: 'Plan Test Cuatro' };
 
+  // La fase API corre dentro de la página: hay que navegar antes (desde
+  // about:blank el fetch sale con Origin: null y CORS lo bloquea).
+  await page.goto(base + '/no-existe-404', { waitUntil: 'domcontentloaded' });
+
   // ============ FASE API ============
   const apiPhase = await page.evaluate(async ({ api, acc1, acc2 }) => {
     const out = {};
