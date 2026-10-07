@@ -13,8 +13,17 @@
  * demo (solo sirven contra un gateway local con NODE_ENV != production).
  */
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/**
+ * Ruta portable para capturas de pantalla (antes rutas absolutas de Windows,
+ * que en Linux creaban una carpeta literal "C:/" en el repo).
+ */
+export function shot(name) {
+  return path.join(tmpdir(), 'agriplatform-shots', name);
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 

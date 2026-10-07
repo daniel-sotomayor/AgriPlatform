@@ -1,4 +1,4 @@
-import { loginQuick } from './_creds.mjs';
+import { loginQuick, shot } from './_creds.mjs';
 
 export default async function run(page) {
   const out = [];
@@ -19,14 +19,14 @@ export default async function run(page) {
   const darkOnLoad = await isDark();
   t('SO oscuro → tema oscuro aplicado de inmediato (sin flash)', darkOnLoad === true, `dark=${darkOnLoad}`);
   await sleep(1500);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-dark-login.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-dark-login.png') }).catch(() => {});
 
   // ---------- 2) SO claro ⇒ tema claro ----------
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(base + '/login', { waitUntil: 'domcontentloaded' });
   t('SO claro → tema claro', (await isDark()) === false);
   await sleep(1200);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-light-login.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-light-login.png') }).catch(() => {});
 
   // ---------- 3) Toggle en el header (sesión demo Daniel) ----------
   await page.evaluate(() => localStorage.clear());
@@ -44,7 +44,7 @@ export default async function run(page) {
   }
   t('toggle llega al modo oscuro', (await isDark()) === true, `theme=${await getTheme()}`);
   await sleep(2500);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-dark-dashboard.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-dark-dashboard.png') }).catch(() => {});
 
   // persistencia tras recarga
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -65,7 +65,7 @@ export default async function run(page) {
   const hint = await page.locator('[data-testid="theme-hint"]').textContent().catch(() => '');
   t('hint del tema activo', /oscuro|claro|sistema/i.test(hint || ''), `hint=[${hint}]`);
   await sleep(1200);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-dark-settings.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-dark-settings.png') }).catch(() => {});
 
   // ---------- 5) vuelve a sistema y limpia ----------
   await page.locator('[data-testid="theme-option-system"]').click();

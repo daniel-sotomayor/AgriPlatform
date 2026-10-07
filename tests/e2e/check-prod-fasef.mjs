@@ -1,4 +1,4 @@
-import { loginQuick, qaCreds } from './_creds.mjs';
+import { loginQuick, qaCreds, shot } from './_creds.mjs';
 
 export default async function run(page) {
   const out = [];
@@ -134,7 +134,7 @@ export default async function run(page) {
   t('UI: countdown mm:ss', /Expira en \d{2}:\d{2}/.test(countdown), countdown);
   const mode = await page.locator('[data-testid="checkout-mode"]').innerText().catch(() => '');
   t('UI: badge MODO DEMO', /MODO DEMO/.test(mode), mode);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-fasef-checkout.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-fasef-checkout.png') }).catch(() => {});
 
   // simular pago → confirmación + sesión actualizada
   await page.locator('[data-testid="checkout-simulate-btn"]').click().catch(() => {});
@@ -142,7 +142,7 @@ export default async function run(page) {
   t('UI: pago confirmado', (await page.locator('[data-testid="checkout-confirmed"]').count()) > 0, page.url());
   const planLocal = await page.evaluate(() => JSON.parse(localStorage.getItem('user') || '{}').plan);
   t('UI: sesión actualizada a pro', planLocal === 'pro', `plan=${planLocal}`);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-fasef-confirmed.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-fasef-confirmed.png') }).catch(() => {});
 
   await page.locator('[data-testid="checkout-settings-btn"]').click().catch(() => page.goto(base + '/settings'));
   await sleep(3500);

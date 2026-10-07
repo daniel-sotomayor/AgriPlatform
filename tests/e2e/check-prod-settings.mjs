@@ -1,3 +1,5 @@
+import { shot } from './_creds.mjs';
+
 export default async function run(page) {
   const out = [];
   const t = (name, ok, info = '') => out.push({ name, ok: !!ok, info: String(info).slice(0, 300) });
@@ -122,7 +124,7 @@ export default async function run(page) {
   const passVisible = (await page.locator('[data-testid="password-form"]').count()) > 0;
   t('toggle despliega el formulario de contraseña', passVisible);
 
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-settings-info.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-settings-info.png') }).catch(() => {});
 
   // editar teléfono desde la UI y guardar
   await page.locator('[data-testid="settings-phone-input"]').fill('+57 300 999 8877').catch(() => {});
@@ -152,7 +154,7 @@ export default async function run(page) {
     return pj.phone ?? null;
   }, { api, acc });
   t('teléfono guardado desde la UI persiste en el backend', phoneAfter === '+573009998877', `phone=${phoneAfter}`);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-settings-saved.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-settings-saved.png') }).catch(() => {});
 
   // ============ LIMPIEZA ============
   const cleanup = await page.evaluate(async ({ api, acc }) => {

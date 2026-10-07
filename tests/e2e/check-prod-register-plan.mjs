@@ -1,3 +1,5 @@
+import { shot } from './_creds.mjs';
+
 export default async function run(page) {
   const out = [];
   const t = (name, ok, info = '') => out.push({ name, ok: !!ok, info: String(info).slice(0, 300) });
@@ -102,7 +104,7 @@ export default async function run(page) {
   t('tres planes visibles (free/pro/business)', freeCard && proCard && bizCard, `${freeCard}/${proCard}/${bizCard}`);
   const payBefore = await page.locator('[data-testid="checkout-page"]').count();
   t('SIN checkout antes de elegir plan', payBefore === 0, `checkout=${payBefore}`);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-plan-step.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-plan-step.png') }).catch(() => {});
 
   await page.locator('[data-testid="plan-card-pro"]').click().catch(() => {});
   await sleep(5000);
@@ -111,7 +113,7 @@ export default async function run(page) {
   t('elegir Pro → abre el checkout cripto', checkoutOpen && checkoutVisible, `url=${page.url()}`);
   const amountTxt = await page.locator('[data-testid="checkout-amount"]').innerText().catch(() => '');
   t('checkout muestra monto USDT con 4 decimales', /9\.\d{4}\s*USDT/.test(amountTxt), amountTxt);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-plan-pro-payment.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-plan-pro-payment.png') }).catch(() => {});
 
   // pago (modo demo en producción) → activa el plan
   await page.locator('[data-testid="checkout-simulate-btn"]').click().catch(() => {});
@@ -128,7 +130,7 @@ export default async function run(page) {
   t('badge de plan "ACTIVO"', /ACTIVO/i.test(planBadge), `badge=[${planBadge}]`);
   const planExpires = await page.locator('[data-testid="current-plan-expires"]').innerText().catch(() => '');
   t('vencimiento del plan visible (30 días)', /hasta/i.test(planExpires), `expires=[${planExpires}]`);
-  await page.screenshot({ path: 'C:/Users/ADMINI~1/AppData/Local/Temp/opencode/prod-plan-settings.png' }).catch(() => {});
+  await page.screenshot({ path: shot('prod-plan-settings.png') }).catch(() => {});
 
   // ============ FASE UI: plan GRATUITO omite el pago ============
   await page.goto(base + '/no-existe-404', { waitUntil: 'domcontentloaded' });
