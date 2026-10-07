@@ -94,37 +94,61 @@ Luego crea el archivo `.env` en `services/api-gateway/` y en
 DATABASE_URL=postgres://agri_user:agri_password@localhost:5432/agricultural_platform
 ```
 En la nube, Render inyecta `DATABASE_URL` automáticamente desde su Postgres
-gratis (definido en `render.yaml`); las tablas se crean solas al arrancar
-(`synchronize: true`).
+gratis (definido en `render.yaml`).
+
+> **TypeORM `synchronize`:** activo por defecto **solo fuera de producción**.
+> En producción (`NODE_ENV=production`) queda desactivado salvo que se defina
+> `DB_SYNCHRONIZE=true` explícitamente (úsalo únicamente en el primer arranque
+> contra una base de datos vacía y quítalo después).
 
 ## Iniciar el Sistema
 
-### Opción 1: Scripts por servicio (Recomendado)
+### Opción 1 — Docker (recomendado)
 
-Infraestructura (PostgreSQL, Redis, Kafka) con Docker:
+Levanta la infraestructura **y todos los servicios backend**:
 ```bash
-docker-compose up -d
+docker compose up -d     # alias: npm run docker:up
 ```
 
-Luego doble clic en cada launcher (o `arrancar_todo.bat`):
+Frontend en otra terminal (necesita `npm install` en la raíz una vez):
 ```bash
-start_gateway.bat      # API Gateway (3000)
-start_frontend.bat     # Frontend (5173)
-start_climate.bat      # Clima (8001)
-start_et.bat           # Evapotranspiración (8011)
-start_hydro.bat        # Hidrología (8004)
-start_advisory.bat     # Asesoría (3012)
+npm run dev -w agri-platform-web     # http://localhost:5173
 ```
 
-### Opción 2: Usar script automático
+### Opción 2 — Manual (Linux / macOS / Windows)
+
+1. PostgreSQL+PostGIS accesible con `DATABASE_URL` (Docker o un servidor propio).
+2. `npm install` en la raíz del repo.
+3. Servicios NestJS (una terminal cada uno):
 ```bash
-# Desde la carpeta raíz del proyecto (Proyecto)
-doble-clic-en: iniciar.bat
+npm run start:dev -w @agricultural-platform/api-gateway   # 3000
+npm run start:dev -w ms-advisory                          # 3012
+npm run start:dev -w ms-knowledge                         # 3014
 ```
+4. Servicios Python (venv + uvicorn por servicio):
+```bash
+cd services/ms-climate
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
+```
+   (Windows: `.venv\Scripts\python -m uvicorn …`). Un servicio por terminal.
 
-### Opción 2: Iniciar manualmente cada servicio
+| Servicio | Puerto | Servicio | Puerto |
+|---|---|---|---|
+| ms-climate | 8001 | ms-crop-health | 8014 |
+| ms-evapotranspiration | 8011 | ms-planning | 8015 |
+| ms-hydrology | 8004 | ms-forecast | 8013 |
+| ms-soil | 8003 | ms-erosion | 8012 |
+| ms-stats | 8005 | | |
 
-Abrir **8 ventanas de comandos (CMD)** separadas:
+5. Frontend: `npm run dev -w agri-platform-web`
+
+### Opción 3 — Launchers de Windows
+
+Doble clic en `scripts\windows\iniciar.bat` (módulo de agua) o
+`scripts\windows\arrancar_todo.bat` (todo junto), o los individuales
+(`start_gateway.bat`, `start_climate.bat`, …). Son rutas relativas al repo:
+funcionan desde cualquier ubicación.
 
 **Ventana 1 - API Gateway (Puerto 3000):**
 ```bash
@@ -220,7 +244,7 @@ npm run dev
 | API Docs (ET) | http://localhost:8011/docs | Swagger UI |
 | API Docs (Hydrology) | http://localhost:8004/docs | Swagger UI |
 
-## Usuario de Prueba
+## Usuario de Prueba (solo desarrollo local)
 
 | Campo | Valor |
 |-------|-------|
@@ -229,6 +253,57 @@ npm run dev
 | Rol | Agricultor |
 
 También hay botones de acceso rápido de demo en la pantalla de login (Agricultor, Gobierno, Admin).
+
+> ⚠️ **Las cuentas demo solo existen en desarrollo.** Desde el endurecimiento
+> de seguridad (ver abajo), en producción no se siembran y las que hubiera
+> quedado **desactivadas automáticamente** al arrancar el gateway.
+
+## Seguridad (endurecimiento 2026-10-06)
+
+- **Cuentas demo:** solo se siembran si `NODE_ENV != 'production'` (y se
+  pueden apagar en local con `SEED_DEMO_USERS=false`). En producción el
+  gateway **desactiva** (`is_active=false`) cualquier cuenta demo existente
+  al arrancar, porque sus contraseñas son públicas en el repositorio.
+- **`JWT_SECRET` obligatorio en producción:** sin la variable el gateway no
+  arranca. En desarrollo hay un valor por defecto inseguro con aviso en
+  consola. En Render lo genera `generateValue` (render.yaml).
+- **Roles:** el registro público siempre crea usuarios `farmer`; el campo
+  `role` ya no se acepta en `POST /auth/register` (peticiones que lo incluyan
+  reciben 400). Los roles elevados se asignan solo por base de datos.
+- **Cuentas desactivadas no pueden entrar**, ni por contraseña ni por Google
+  (el login devuelve el mismo error genérico de credenciales inválidas).
+- **Rate limiting** (`@nestjs/throttler`): 300 req/min por IP global;
+  `/auth/login` y `/auth/register` limitados a 10/min por IP, `/auth/google`
+  a 20/min (respuesta 429 al exceder).
+- **Cabeceras de seguridad** con `helmet` (CSP desactivada solo porque
+  Swagger UI carga scripts inline).
+- **Política de contraseña:** 8-80 caracteres con al menos una letra y un
+  número, en registro, cambio de contraseña y alta por Google. Validada en
+  backend (DTO + `ValidationPipe`) y reflejada en frontend (`RegisterPage`,
+  `SettingsPage`, `GoogleSetupPanel`); el backend es la autoridad (400 si no
+  cumple).
+- **Cuenta QA para pruebas de producción:** los checks no usan ya las cuentas
+  demo. `node tests/e2e/provision-qa.mjs` crea una cuenta QA dedicada, copia
+  sus parcelas y guarda credenciales en `tests/e2e/.env.qa` (gitignored).
+  Batería de verificación: `node tests/e2e/run-checks.mjs` (ver registro de
+  cambios de esta fase).
+
+### Deudas técnicas / infraestructura no integrada
+
+- **Kafka, Keycloak y Redis** existen en `docker-compose.yml` pero la app no
+  depende de ellos: en Render `KAFKA_BROKERS=disabled` y `REDIS_HOST=disabled`
+  (solo lo usa el orquestador, que queda inerte). Si algún día se necesita
+  caché compartida entre instancias, añadir recurso Redis en Render.
+- **Sin framework de migraciones:** el esquema lo define TypeORM
+  (`synchronize=true` en desarrollo, **`false` en producción**), por lo que
+  los cambios de esquema en prod hay que aplicarlos a mano sobre la BD.
+  `infra/init-scripts/02-schema.sql` es solo la referencia inicial de Docker.
+- **Sesión en `localStorage`** (`token`) — riesgo XSS; sustitución por cookie
+  httpOnly + refresh token pendiente (plan de privacidad).
+- **Sin páginas legales ni consentimiento** (términos/privacidad/cookies y
+  checkbox de registro) — pendiente (plan de privacidad).
+- **Reportes PDF/Excel generados en el hilo principal del navegador** — UI se
+  congela con informes grandes; Web Worker + límites pendientes.
 
 ## Login con Google (opcional)
 
@@ -240,6 +315,11 @@ El sistema soporta **"Continuar con Google"** (Google Identity Services). Si no 
    - `services/api-gateway/.env` → `GOOGLE_CLIENT_ID=...`
    - `apps/web/.env` → `VITE_GOOGLE_CLIENT_ID=...` (crea el archivo desde `apps/web/.env.example`)
 4. Reinicia gateway y frontend
+
+> ☁️ **En producción (Render)** estos dos valores **no están en `render.yaml`**:
+> crear las variables de entorno `GOOGLE_CLIENT_ID` y `VITE_GOOGLE_CLIENT_ID`
+> en el dashboard de Render (servicios `agriplatform-api` y `agriplatform-web`)
+> y redeploy. Si faltan, el botón "Continuar con Google" no se muestra.
 
 Flujo: el frontend recibe el ID token de Google → `POST /api/v1/auth/google` → el backend verifica el token con Google → crea/vincula el usuario → devuelve el JWT propio.
 
@@ -301,8 +381,9 @@ Proyecto/
 │   └── init-scripts/           # Scripts de base de datos
 ├── tests/
 │   └── e2e/                    # Suites E2E de navegador (6 archivos)
-├── start_*.bat                 # Launchers por servicio (Windows)
-├── arrancar_todo.bat           # Lanza todo junto
+├── scripts/windows/            # Launchers Windows (.bat con rutas relativas)
+│   ├── arrancar_todo.bat       # Lanza todo junto
+│   └── start_*.bat             # Launchers por servicio
 └── docker-compose.yml          # Infraestructura: PostgreSQL, Redis, Kafka
 ```
 
@@ -329,7 +410,7 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 - Kafka y Redis se desactivan automáticamente en la nube (`KAFKA_BROKERS=disabled`, `REDIS_HOST=disabled`); la app funciona sin ellos.
 - **Importante**: si Render asigna un nombre con sufijo (ej. `agriplatform-web-xxxx`), actualizar `CORS_ORIGINS` del servicio `agriplatform-api` y `VITE_API_URL` del servicio `agriplatform-web` en el dashboard de Render y hacer redeploy.
 - Los servicios *free* duermen tras ~15 min sin tráfico: la primera petición tarda ~30 s en despertar.
-- Para activar Google login en la nube: añadir `https://agriplatform-web.onrender.com` a *Authorized JavaScript origins* en Google Cloud Console (APIs & Services → Credentials).
+- Para activar Google login en la nube: añadir `https://agriplatform-web.onrender.com` a *Authorized JavaScript origins* en Google Cloud Console (APIs & Services → Credentials) **y crear las variables `GOOGLE_CLIENT_ID` (agriplatform-api) y `VITE_GOOGLE_CLIENT_ID` (agriplatform-web) en el dashboard de Render** — `render.yaml` ya no las incluye.
 - **Postgres gratis en Render** (`agriplatform-db`, definido en `render.yaml`):
   **expira a los 30 días**. Al expirar, crear una BD gratis en
   [Neon](https://neon.tech) o un Postgres nuevo en Render y actualizar la
@@ -1176,7 +1257,8 @@ Verificado: pytest ms-climate 2/2, ms-soil 5/5; los 4 endpoints de clima 200.
 - Contraseñas con **bcrypt** (10 rondas; antes SHA-256 sin sal).
 - Nuevo endpoint `POST /api/v1/auth/change-password` (antes simulado en el
   navegador con `localStorage`).
-- Seed de usuarios demo asíncrono con hash bcrypt al arrancar.
+- Seed de usuarios demo (solo desarrollo) asíncrono con hash bcrypt al arrancar;
+  en producción se desactivan las cuentas demo existentes.
 - `DATABASE_URL` con reintentos y fail-fast si falta (ver `.env.example`).
 
 **Servicio de asesoría (ms-advisory):**
