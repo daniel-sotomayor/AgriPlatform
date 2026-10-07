@@ -1,8 +1,14 @@
 import { Controller, Post, Patch, Delete, Body, Get, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { IsEmail, IsString, MinLength, IsOptional, Matches, IsIn } from 'class-validator';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+
+// Política de contraseña compartida: mínimo 8 caracteres con al menos una
+// letra y un dígito. El frontend valida lo mismo (pattern en los inputs).
+const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,80}$/;
+const PASSWORD_MESSAGE = 'La contraseña debe tener mínimo 8 caracteres con letra y número';
 
 class LoginDto {
   @IsEmail()
@@ -13,21 +19,21 @@ class LoginDto {
   password: string;
 }
 
-class RegisterDto {
+export class RegisterDto {
   @IsEmail()
   email: string;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(8, { message: PASSWORD_MESSAGE })
+  @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE })
   password: string;
 
   @IsString()
   @MinLength(1)
   full_name: string;
 
-  @IsOptional()
-  @IsString()
-  role?: string;
+  // Sin campo role: el registro público siempre crea usuarios 'farmer'.
+  // (whitelist/forbidNonWhitelisted rechazan la petición si alguien envía role)
 }
 
 class GoogleLoginDto {
@@ -36,13 +42,14 @@ class GoogleLoginDto {
   credential: string;
 }
 
-class GoogleSetupCompleteDto {
+export class GoogleSetupCompleteDto {
   @IsString()
   @MinLength(10)
   setup_token: string;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(8, { message: PASSWORD_MESSAGE })
+  @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE })
   password: string;
 
   @IsString()
@@ -50,13 +57,14 @@ class GoogleSetupCompleteDto {
   phone: string;
 }
 
-class ChangePasswordDto {
+export class ChangePasswordDto {
   @IsString()
   @MinLength(1)
   current_password: string;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(8, { message: PASSWORD_MESSAGE })
+  @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE })
   new_password: string;
 }
 
@@ -91,6 +99,8 @@ class UpdateProfileDto {
 export class AuthController {
   constructor(private authService: AuthService) {}
 
+  // Anti fuerza bruta: máx. 10 intentos/min por IP en endpoints de autenticación
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post('login')
   @ApiOperation({ summary: 'User login' })
   @ApiResponse({ status: 200, description: 'Login successful' })
@@ -99,6 +109,7 @@ export class AuthController {
     return this.authService.login(loginDto.email, loginDto.password);
   }
 
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post('register')
   @ApiOperation({ summary: 'Register new user' })
   @ApiResponse({ status: 201, description: 'Registration successful' })
@@ -108,10 +119,10 @@ export class AuthController {
       registerDto.email,
       registerDto.password,
       registerDto.full_name,
-      registerDto.role,
     );
   }
 
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
   @Post('google')
   @ApiOperation({ summary: 'Login or register with Google (ID token)' })
   @ApiResponse({

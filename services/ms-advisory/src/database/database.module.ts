@@ -14,11 +14,19 @@ import { ConfigService } from '@nestjs/config';
           );
         }
         const isLocal = /localhost|127\.0\.0\.1/.test(url);
+        // synchronize solo fuera de producción (mismo criterio que api-gateway):
+        // en prod requiere DB_SYNCHRONIZE=true explícito.
+        const synchronize =
+          config.get<string>('NODE_ENV') !== 'production' ||
+          config.get<string>('DB_SYNCHRONIZE') === 'true';
+        console.log(
+          `[DB] synchronize=${synchronize} (NODE_ENV=${config.get<string>('NODE_ENV') || 'undefined'})`,
+        );
         return {
           type: 'postgres' as const,
           url,
           autoLoadEntities: true,
-          synchronize: true,
+          synchronize,
           ssl: isLocal ? undefined : { rejectUnauthorized: false },
           retryAttempts: 15,
           retryDelay: 3000,

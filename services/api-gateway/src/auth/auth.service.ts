@@ -34,7 +34,46 @@ export class AuthService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.seedDemoUsers();
+    const isProduction = process.env.NODE_ENV === 'production';
+    if (isProduction) {
+      await this.disableDemoAccountsInProduction();
+      return;
+    }
+    // Las cuentas demo solo se siembran en desarrollo. Para desactivarlas en
+    // local: SEED_DEMO_USERS=false en el .env del gateway.
+    if ((process.env.SEED_DEMO_USERS || 'true').toLowerCase() !== 'false') {
+      await this.seedDemoUsers();
+    }
+  }
+
+  // Correos demo cuyas contraseñas son públicas (están en el repositorio).
+  private static readonly DEMO_EMAILS = [
+    'admin@agricultural-platform.com',
+    'farmer@example.com',
+    'gov@example.com',
+    'daniel@agriplatform.com',
+  ];
+
+  /**
+   * En producción JAMÁS se siembran usuarios demo. Además, desactiva las
+   * cuentas demo que ya pudieran existir en la base de datos (creadas por
+   * despliegues anteriores): sus contraseñas son públicas y cualquiera
+   * podría entrar con ellas. Se desactivan (is_active=false), no se borran,
+   * para no destruir datos; un admin puede rehabilitarlas cambiándoles la
+   * contraseña primero.
+   */
+  private async disableDemoAccountsInProduction() {
+    for (const email of AuthService.DEMO_EMAILS) {
+      const user = await this.usersRepo.findOne({ where: { email } });
+      if (user && user.is_active) {
+        user.is_active = false;
+        await this.usersRepo.save(user);
+        console.warn(
+          `[AUTH] Cuenta demo desactivada en producción: ${email} ` +
+            '(su contraseña es pública; cámbiala antes de reactivarla)',
+        );
+      }
+    }
   }
 
   private async seedDemoUsers() {
@@ -71,6 +110,12 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    // Mismo mensaje genérico que credenciales inválidas: no revelar que la
+    // cuenta existe pero está desactivada.
+    if (user.is_active === false) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
     const ok = await bcrypt.compare(password, user.password_hash);
     if (!ok) {
       throw new UnauthorizedException('Invalid credentials');
@@ -79,7 +124,9 @@ export class AuthService implements OnModuleInit {
     return this.buildAuthResponse(user);
   }
 
-  async register(email: string, password: string, fullName: string, role: string = 'farmer') {
+  // El rol NUNCA viene del cliente: todo registro público es 'farmer'.
+  // Los roles elevados (admin, government) se asignan solo por base de datos.
+  async register(email: string, password: string, fullName: string) {
     const existing = await this.usersRepo.findOne({ where: { email } });
     if (existing) {
       throw new ConflictException('Email already registered');
@@ -89,7 +136,7 @@ export class AuthService implements OnModuleInit {
       email,
       password_hash: await bcrypt.hash(password, 10),
       full_name: fullName,
-      role,
+      role: 'farmer',
       google_id: null,
       avatar: null,
       is_active: true,
@@ -189,7 +236,7 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('El correo de Google no está verificado');
     }
 
-    let user = await this.usersRepo.findOne({
+    const user = await this.usersRepo.findOne({
       where: [{ google_id: googleUser.sub }, { email: googleUser.email.toLowerCase() }],
     });
 
@@ -204,6 +251,9 @@ export class AuthService implements OnModuleInit {
         dirty = true;
       }
       if (dirty) await this.usersRepo.save(user);
+      if (user.is_active === false) {
+        throw new UnauthorizedException('Esta cuenta está desactivada');
+      }
       return this.buildAuthResponse(user);
     }
 

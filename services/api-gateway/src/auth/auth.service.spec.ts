@@ -501,4 +501,101 @@ describe('AuthService', () => {
       );
     });
   });
+
+  describe('seguridad: cuentas desactivadas y roles', () => {
+    it('login rechaza cuentas desactivadas (is_active=false)', async () => {
+      const daniel = repo.users.find((u) => u.email === 'daniel@agriplatform.com')!;
+      daniel.is_active = false;
+      await expect(service.login('daniel@agriplatform.com', 'Daniel.123')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('login con Google rechaza cuentas desactivadas', async () => {
+      const daniel = repo.users.find((u) => u.email === 'daniel@agriplatform.com')!;
+      daniel.is_active = false;
+      mockVerifyIdToken({
+        sub: 'google-sub-daniel',
+        email: 'daniel@agriplatform.com',
+        email_verified: true,
+      });
+      await expect(service.loginWithGoogle('credential-valido')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('register siempre crea rol farmer (no acepta rol del cliente)', async () => {
+      // Aunque un caller interno pasara un rol elevado, el servicio lo ignora
+      const res: any = await (service.register as any)(
+        'atacante@test.com',
+        'Secret123',
+        'Atacante',
+        'admin',
+      );
+      expect(res.user.role).toBe('farmer');
+      const stored = repo.users.find((u) => u.email === 'atacante@test.com')!;
+      expect(stored.role).toBe('farmer');
+    });
+  });
+
+  describe('semilla de usuarios demo (solo desarrollo)', () => {
+    const originalEnv = { ...process.env };
+
+    afterEach(() => {
+      process.env.NODE_ENV = originalEnv.NODE_ENV;
+      delete process.env.SEED_DEMO_USERS;
+    });
+
+    it('en desarrollo siembra las cuentas demo si no existen', async () => {
+      process.env.NODE_ENV = 'development';
+      repo.users = [];
+      await service.onModuleInit();
+      const emails = repo.users.map((u) => u.email);
+      expect(emails).toContain('admin@agricultural-platform.com');
+      expect(emails).toContain('farmer@example.com');
+      expect(emails).toContain('gov@example.com');
+    });
+
+    it('en desarrollo se puede desactivar la semilla con SEED_DEMO_USERS=false', async () => {
+      process.env.NODE_ENV = 'development';
+      process.env.SEED_DEMO_USERS = 'false';
+      repo.users = [];
+      await service.onModuleInit();
+      expect(repo.users).toHaveLength(0);
+    });
+
+    it('en producción NO siembra y desactiva las cuentas demo existentes', async () => {
+      process.env.NODE_ENV = 'production';
+      repo.users.push({
+        id: randomUUID(),
+        email: 'admin@agricultural-platform.com',
+        password_hash: await bcrypt.hash('admin123', 4),
+        full_name: 'System Admin',
+        role: 'admin',
+        is_active: true,
+      });
+      await service.onModuleInit();
+      const admin = repo.users.find((u) => u.email === 'admin@agricultural-platform.com')!;
+      expect(admin.is_active).toBe(false);
+      // No se crearon las otras cuentas demo
+      expect(repo.users.find((u) => u.email === 'farmer@example.com')).toBeUndefined();
+    });
+
+    it('en producción una cuenta demo desactivada ya no puede entrar', async () => {
+      process.env.NODE_ENV = 'production';
+      repo.users = [];
+      repo.users.push({
+        id: randomUUID(),
+        email: 'admin@agricultural-platform.com',
+        password_hash: await bcrypt.hash('admin123', 4),
+        full_name: 'System Admin',
+        role: 'admin',
+        is_active: true,
+      });
+      await service.onModuleInit();
+      await expect(service.login('admin@agricultural-platform.com', 'admin123')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+  });
 });

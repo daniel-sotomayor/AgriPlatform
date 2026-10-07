@@ -34,8 +34,9 @@ services:
         value: disabled
       - key: REDIS_HOST
         value: disabled
-      - key: GOOGLE_CLIENT_ID
-        value: 112201600019-em0rkr73lbo0mrdsiegqb38n0df7fmrp.apps.googleusercontent.com
+      # GOOGLE_CLIENT_ID: NO se fija aquí (no debe vivir en el repo).
+      # Configúralo en el dashboard de Render → agriplatform-api → Environment
+      # (mismo valor que VITE_GOOGLE_CLIENT_ID en agriplatform-web).
       # Fase F — pagos cripto (USDT/BSC → cuenta Binance)
       # demo: botón "Simular pago" sin cobrar | live: verificación on-chain real
       # Para cobrar de verdad: PAYMENTS_MODE=live + RECEIVE_WALLET_ADDRESS=0x… (tu
@@ -260,5 +261,7 @@ services:
         value: https://agriplatform-erosion.onrender.com
       - key: VITE_STATS_URL
         value: https://agriplatform-stats.onrender.com
-      - key: VITE_GOOGLE_CLIENT_ID
-        value: 112201600019-em0rkr73lbo0mrdsiegqb38n0df7fmrp.apps.googleusercontent.com
+      # VITE_GOOGLE_CLIENT_ID: NO se fija aquí (no debe vivir en el repo).
+      # Configúralo en el dashboard de Render → agriplatform-web → Environment
+      # (mismo valor que GOOGLE_CLIENT_ID en agriplatform-api). Si falta, el
+      # botón "Continuar con Google" simplemente no se muestra.

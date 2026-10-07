@@ -109,7 +109,10 @@ services:
       - KAFKA_BROKERS=kafka:29092
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - JWT_SECRET=agricultural-platform-secret-2026
+      # En local usa este valor de desarrollo; en producción NUNCA se define
+      # aquí: Render lo genera con generateValue (render.yaml). Para usar un
+      # secreto propio en local, define JWT_SECRET en tu entorno o .env.
+      - JWT_SECRET=${JWT_SECRET:-dev-only-secret-do-not-use-in-prod}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
     depends_on:
       kafka:

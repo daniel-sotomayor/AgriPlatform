@@ -25,6 +25,7 @@
     "@nestjs/platform-express": "^10.3.0",
     "@nestjs/swagger": "^7.2.0",
     "@nestjs/terminus": "^10.0.1",
+    "@nestjs/throttler": "^6.7.1",
     "@nestjs/typeorm": "^12.0.1",
     "bcryptjs": "^3.0.3",
     "class-transformer": "^0.5.1",
