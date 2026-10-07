@@ -3,6 +3,21 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Parcel } from '../database/parcel.entity';
 
+export interface PaginatedParcels {
+  items: Parcel[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
+export interface ListParcelsOptions {
+  page?: number;
+  limit?: number;
+}
+
+const MAX_PARCELS_PER_PAGE = 200;
+
 export interface CreateParcelDto {
   name: string;
   geometry: any;
@@ -34,11 +49,34 @@ export class ParcelsService {
     return this.parcelsRepo.save(parcel);
   }
 
-  async findAllByUser(userId: string): Promise<Parcel[]> {
-    return this.parcelsRepo.find({
+  async findAllByUser(
+    userId: string,
+    options?: ListParcelsOptions,
+  ): Promise<Parcel[] | PaginatedParcels> {
+    // Sin page/limit se mantiene el contrato histórico (array completo).
+    // Con page o limit se pagina con take/skip y se devuelve el envelope.
+    if (options?.page === undefined && options?.limit === undefined) {
+      return this.parcelsRepo.find({
+        where: { user_id: userId },
+        order: { created_at: 'DESC' },
+      });
+    }
+
+    // Math.max(NaN, 1) es NaN: normalizamos antes de tocar take/skip
+    const rawLimit = Number(options.limit ?? 50);
+    const limit = Math.min(
+      Math.max(Number.isFinite(rawLimit) ? rawLimit : 50, 1),
+      MAX_PARCELS_PER_PAGE,
+    );
+    const rawPage = Number(options.page ?? 1);
+    const page = Math.max(Number.isFinite(rawPage) ? rawPage : 1, 1);
+    const [items, total] = await this.parcelsRepo.findAndCount({
       where: { user_id: userId },
       order: { created_at: 'DESC' },
+      take: limit,
+      skip: (page - 1) * limit,
     });
+    return { items, total, page, limit, pages: Math.ceil(total / limit) };
   }
 
   async findOne(id: string, userId: string): Promise<Parcel> {

@@ -4,7 +4,6 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
-  Index,
 } from 'typeorm';
 
 @Entity('users')
@@ -12,7 +11,8 @@ export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Index({ unique: true })
+  // Único declarado solo en @Column (unique: true). El @Index({unique:true})
+  // anterior creaba un segundo índice redundante con el mismo criterio.
   @Column({ type: 'varchar', length: 255, unique: true })
   email: string;
 
@@ -25,7 +25,6 @@ export class User {
   @Column({ type: 'varchar', length: 50, default: 'farmer' })
   role: string;
 
-  @Index({ unique: true })
   @Column({ name: 'google_id', type: 'varchar', length: 64, nullable: true, unique: true })
   google_id: string | null;
 
