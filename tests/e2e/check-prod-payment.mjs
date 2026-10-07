@@ -119,6 +119,12 @@ export default async function run(page) {
   const cardText = await card.innerText().catch(() => '');
   t('texto modo demo + últimos 4 dígitos', /demostración/i.test(cardText) && /últimos 4/i.test(cardText), cardText.slice(0, 160));
 
+  // limpiar residuos de corridas anteriores (el storage de tarjetas persiste)
+  for (let i = 0; i < 5 && (await page.locator('[data-testid="payment-method-delete"]').count()) > 0; i++) {
+    await page.locator('[data-testid="payment-method-delete"]').first().click().catch(() => {});
+    await sleep(2000);
+  }
+
   await page.locator('[data-testid="payment-add-toggle"]').click().catch(() => {});
   await sleep(600);
   const form = page.locator('[data-testid="setcard-form"]');
@@ -145,9 +151,13 @@ export default async function run(page) {
   const itemText = itemCount > 0 ? await items.first().innerText().catch(() => '') : '';
   t('lista muestra marca y últimos 4 dígitos', /visa/i.test(itemText) && /4242/.test(itemText), itemText.slice(0, 120));
 
-  // eliminarla vía UI
+  // eliminarla vía UI (espera a que desaparezca; si queda alguno, falla)
   await page.locator('[data-testid="payment-method-delete"]').first().click().catch(() => {});
-  await sleep(3000);
+  await page
+    .locator('[data-testid="payment-method-item"]')
+    .first()
+    .waitFor({ state: 'detached', timeout: 15000 })
+    .catch(() => {});
   const afterDelete = await page.locator('[data-testid="payment-method-item"]').count();
   t('eliminar vía UI vacía la lista', afterDelete === 0, `items=${afterDelete}`);
 

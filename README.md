@@ -290,6 +290,11 @@ También hay botones de acceso rápido de demo en la pantalla de login (Agricult
 
 ### Deudas técnicas / infraestructura no integrada
 
+- **`POST/PUT /parcels` no valida la geometría:** un `Polygon` con anillo
+  de menos de 4 posiciones (visto en "Lote Prod") hace crashear
+  `/parcels/:id` (`coordinates[0][2][0]` → ErrorBoundary). Falta validador
+  en el DTO + guarda defensiva en `ParcelDetailPage`/`MapView`.
+
 - **Kafka, Keycloak y Redis** existen en `docker-compose.yml` pero la app no
   depende de ellos: en Render `KAFKA_BROKERS=disabled` y `REDIS_HOST=disabled`
   (solo lo usa el orquestador, que queda inerte). Si algún día se necesita
@@ -418,6 +423,35 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-10-06 — Endurecimiento de seguridad en producción (`dev` → `main`)
+
+- **Commits en `dev` → merge a `main`** (bundle `index-D2ijUQmo.js`):
+  `c5cb643` endurecimiento (helmet, DTOs de contraseña, `@Throttle`,
+  registro sin `role`, `JWT_SECRET` obligatorio, demos desactivadas en
+  prod, `synchronize=false`), `e6f4cdd` cuenta QA + `provision-qa.mjs`,
+  `2894533` limpieza de launchers, `51fe7d2` sección de seguridad en este
+  README, `8baec0f` capturas portables con `os.tmpdir()`.
+- **Batería de producción completa: 148/148 aserciones verdes** con la
+  cuenta QA (`check-prod-account` 10, `dark` 10, `env` 9, `fasef` 25,
+  `forecast` 4, `google` 12, `m5` 7, `payment` 19, `register-plan` 20,
+  `report` 7, `settings` 18, `check-prod` 7).
+- **Rate limiting en vivo (prod):** 10 logins fallidos consecutivos →
+  401 y el **11.º → 429** ✓.
+- **Smoke manual post-deploy:** 0 botones de demo en el bundle, login
+  `daniel@` → 401 (deshabilitadas por diseño), login QA → 201, contraseña
+  débil → 400, registro con `role` → 400, cabeceras helmet presentes.
+- **Fixes de la batería:** placeholder de contraseña en
+  `check-prod-register-plan` (el texto de `RegisterPage` cambió);
+  `check-prod-payment` limpia métodos residuales antes de añadir y espera
+  con `waitFor(detached)` el borrado (flake por ítems entre corridas).
+- **Datos QA corregidos:** "Lote Prod" tenía `crop_id=null` (el guard de
+  `CropHealthPage` ocultaba todo el módulo 4) y un anillo de 2 puntos que
+  rompía `ParcelDetailPage` con ErrorBoundary (`coordinates[0][2][0]` →
+  `undefined`); ambos corregidos vía `PATCH /parcels/:id`.
+- **Nota:** las cuentas demo (incluida `daniel@agriplatform.com`)
+  quedaron desactivadas en producción; para reactivarlas cambiar la
+  contraseña y `UPDATE users SET is_active=true WHERE email IN (…)`.
 
 ### 2026-09-28 — Fase F: pagos reales en cripto (USDT/BSC → cuenta Binance) (`dev` → `main`)
 
