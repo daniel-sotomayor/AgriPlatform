@@ -424,6 +424,37 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-10-06 — Fase B1: queries e índices para escala (`dev` → `main`)
+
+- **Paginación opcional en `GET /parcels`**: sin parámetros devuelve el
+  array completo (contrato histórico intacto, el frontend no cambia);
+  con `?page=` y/o `?limit=` pagina con `take/skip` y devuelve
+  `{ items, total, page, limit, pages }`. `limit` se recorta a **200**,
+  `page`/`limit` no numéricos caen a defaults (el test destapó
+  `Math.max(NaN,1)=NaN`, corregido en el service y no solo en el
+  controller).
+- **`EnsureIndexesService`** (`database/ensure-indexes.service.ts`):
+  al arrancar aplica `CREATE INDEX IF NOT EXISTS` sobre
+  `parcels(user_id, created_at DESC)`,
+  `payment_intents(user_id, created_at DESC)` y
+  `payment_methods(user_id)` — en producción (`synchronize=false`) es
+  la única vía para garantizarlos; un índice que falla no bloquea el
+  arranque (warn + sigue).
+- **Índices únicos duplicados eliminados** en `user.entity.ts`
+  (email/google_id tenían `@Index({unique:true})` **y**
+  `@Column({unique:true})` → dos índices con el mismo criterio; se
+  mantiene solo el de columna).
+- **Historial de pagos** ya limitado a `take: 20` (se verificó, sin
+  cambio).
+- **Verificación**: jest **80/80** (+7 parcels, +2 ensure-indexes),
+  `tsc` ✓, `nest build` ✓, eslint ✓; smoke local en vivo (envelope,
+  clamp 200, array sin parámetros); batería local 69/71 + planning 6/6
+  en reintento (flake de servicio frío). **Producción** (`b7205c8`):
+  envelope `{"items":2,"total":5,"pages":3}` ✓, array sin parámetros
+  ✓, clamp ✓, rate-limit 10×401+429 ✓, batería prod **148/148**
+  (la primera corrida tras el deploy flaqueó 4 aserciones de
+  `check-prod-account` por cold start; reintento 10/10).
+
 ### 2026-10-06 — Endurecimiento de seguridad en producción (`dev` → `main`)
 
 - **Commits en `dev` → merge a `main`** (bundle `index-D2ijUQmo.js`):
