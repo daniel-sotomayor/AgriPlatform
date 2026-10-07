@@ -29,8 +29,8 @@ export default function GoogleSetupPanel({ onSetupDone }: GoogleSetupPanelProps)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) {
-      toast.error('La contraseña debe tener al menos 6 caracteres');
+    if (password.length < 8 || !/^(?=.*[A-Za-z])(?=.*\d)/.test(password)) {
+      toast.error('La contraseña debe tener mínimo 8 caracteres con letra y número');
       return;
     }
     if (password !== confirmPassword) {
@@ -96,8 +96,10 @@ export default function GoogleSetupPanel({ onSetupDone }: GoogleSetupPanelProps)
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="input-field pr-10"
-              placeholder="Mínimo 6 caracteres"
-              minLength={6}
+              placeholder="Mínimo 8 caracteres, con letra y número"
+              minLength={8}
+              pattern="(?=.*[A-Za-z])(?=.*\d).{8,}"
+              title="Mínimo 8 caracteres, con letra y número"
               required
             />
             <button
@@ -118,7 +120,9 @@ export default function GoogleSetupPanel({ onSetupDone }: GoogleSetupPanelProps)
             onChange={(e) => setConfirmPassword(e.target.value)}
             className="input-field"
             placeholder="Repite tu contraseña"
-            minLength={6}
+            minLength={8}
+            pattern="(?=.*[A-Za-z])(?=.*\d).{8,}"
+            title="Mínimo 8 caracteres, con letra y número"
             required
           />
         </div>

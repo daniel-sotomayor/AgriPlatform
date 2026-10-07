@@ -1,7 +1,7 @@
 @echo off
 title AGRICULTURAL PLATFORM - START ALL
 color 0A
-set ROOT=C:\Users\Administrador\Desktop\desarrollo\Proyecto
+set "ROOT=%~dp0..\.."
 
 echo Starting all services...
 

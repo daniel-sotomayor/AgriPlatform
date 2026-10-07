@@ -25,8 +25,16 @@ export default function RegisterPage() {
       await register(email, password, fullName);
       // Cuenta creada → siguiente paso: elegir plan
       setStage('plan');
-    } catch (error) {
-      toast.error('Error al crear cuenta');
+    } catch (error: any) {
+      // El backend valida la política de contraseña y devuelve un mensaje
+      // concreto (también 400 si el campo role no está permitido).
+      const msg =
+        error?.response?.data?.message !== undefined
+          ? Array.isArray(error.response.data.message)
+            ? error.response.data.message.join(', ')
+            : error.response.data.message
+          : 'Error al crear cuenta';
+      toast.error(msg);
     }
   };
 
@@ -115,8 +123,10 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="input-field pr-10"
-                  placeholder="Mínimo 8 caracteres"
+                  placeholder="Mínimo 8 caracteres, con letra y número"
                   minLength={8}
+                  pattern="(?=.*[A-Za-z])(?=.*\d).{8,}"
+                  title="Mínimo 8 caracteres, con letra y número"
                   required
                 />
                 <button

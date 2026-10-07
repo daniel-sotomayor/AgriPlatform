@@ -9,6 +9,7 @@ import { JwtStrategy } from './jwt.strategy';
 import { User } from '../database/user.entity';
 import { Parcel } from '../database/parcel.entity';
 import { PaymentMethod } from '../payments/payment-method.entity';
+import { resolveJwtSecret } from './jwt-secret';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { PaymentMethod } from '../payments/payment-method.entity';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET', 'agricultural-platform-secret'),
+        secret: resolveJwtSecret(configService),
         signOptions: {
           expiresIn: configService.get<string>('JWT_EXPIRES_IN', '1h'),
         },

@@ -188,8 +188,8 @@ export default function SettingsPage() {
       toast.error('Las contraseñas no coinciden');
       return;
     }
-    if (passwordForm.new.length < 6) {
-      toast.error('La contraseña debe tener al menos 6 caracteres');
+    if (passwordForm.new.length < 8 || !/^(?=.*[A-Za-z])(?=.*\d)/.test(passwordForm.new)) {
+      toast.error('La contraseña debe tener mínimo 8 caracteres con letra y número');
       return;
     }
     try {
@@ -362,7 +362,9 @@ export default function SettingsPage() {
                       onChange={(e) => setPasswordForm({ ...passwordForm, new: e.target.value })}
                       className="input-field"
                       required
-                      minLength={6}
+                      minLength={8}
+                      pattern="(?=.*[A-Za-z])(?=.*\d).{8,}"
+                      title="Mínimo 8 caracteres, con letra y número"
                       data-testid="password-new"
                     />
                   </div>
@@ -374,7 +376,9 @@ export default function SettingsPage() {
                       onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
                       className="input-field"
                       required
-                      minLength={6}
+                      minLength={8}
+                      pattern="(?=.*[A-Za-z])(?=.*\d).{8,}"
+                      title="Mínimo 8 caracteres, con letra y número"
                       data-testid="password-confirm"
                     />
                   </div>

@@ -1,3 +1,5 @@
+import { loginQuick, qaCreds } from './_creds.mjs';
+
 export default async function run(page) {
   const out = [];
   const t = (name, ok, info = '') => out.push({ name, ok: !!ok, info: String(info).slice(0, 300) });
@@ -130,9 +132,7 @@ export default async function run(page) {
   // 7. Login por contraseña sigue funcionando (regresión)
   await page.goto(base + '/login', { waitUntil: 'domcontentloaded' });
   await sleep(2500);
-  await page.fill('input[type="email"]', 'daniel@agriplatform.com');
-  await page.fill('input[type="password"]', 'Daniel.123');
-  await page.click('button[type="submit"]');
+  await loginQuick(page, sleep);
   await page.waitForURL('**/', { timeout: 20000 }).catch(() => {});
   await sleep(5000);
   t('LOGIN por contraseña OK', (await page.locator('main').innerText().catch(() => '')).includes('Dashboard'));

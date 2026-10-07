@@ -145,6 +145,10 @@ export default function LoginPage() {
 
           <GoogleLoginButton onSuccess={handleGoogleLogin} mode="continue" />
 
+          {/* Acceso rápido demo: solo en desarrollo (vite dev). En el build
+              de producción no se muestra: las cuentas demo se desactivan en
+              el gateway cuando NODE_ENV=production. */}
+          {import.meta.env.DEV && (
           <div className="mt-6">
             <p className="text-sm text-gray-500 dark:text-gray-400 text-center mb-3">Acceso rápido de demostración</p>
             <div className="grid grid-cols-2 gap-2 mb-2">
@@ -176,6 +180,7 @@ export default function LoginPage() {
               </button>
             </div>
           </div>
+          )}
 
           <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
             ¿No tienes cuenta?{' '}
