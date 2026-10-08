@@ -607,7 +607,7 @@ export async function downloadFullReport(): Promise<number> {
     throw e;
   }
   if (!sections.length) throw new Error('Sin datos para el informe');
-  downloadPDFReport(
+  await downloadPDFReport(
     'Informe completo de mi finca',
     `Todos los servicios de AgriPlatform en un solo documento · ${today()} · fuentes: Open-Meteo, Sentinel-2, World Bank/FAO, SoilGrids, USDA, NASA, CMIP6`,
     sections,
