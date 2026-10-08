@@ -424,6 +424,61 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-10-08 — Fase C: landing de marketing pública con testimonios (`dev` → `main`)
+
+- **Rutas**: la landing vive en `/` (pública, SEO/OG ya apuntaban ahí); el
+  dashboard pasa a **`/dashboard`** y el resto de rutas de la app se
+  conservan (`/parcels`, `/weather`, …) envueltas en una *layout route* con
+  `ProtectedRoute`. Se migraron `navigate('/login→/dashboard')` tras login
+  (Login/Register), el link del Sidebar de Dashboard, el CTA "Ir al panel"
+  de Checkout, y los tests e2e (`waitForURL('**/dashboard')` en 01–06,
+  check-export, check-prod-report, check-prod-google, check-prod-register-plan).
+- **Landing (`LandingPage` + `components/landing/`)**: navbar sticky con
+  anclas y CTA "Iniciar sesión"; hero "Decide con datos, no con intuición"
+  con **globo terráqueo 3D en canvas 2D** (`EarthGlobe`: dot-globe de
+  continentes, meridianos, estaciones de datos con arcos pulsantes,
+  parallax con el cursor, respeta `prefers-reduced-motion`); métricas
+  reales animadas (11 microservicios, 7+ fuentes, 16 días de pronóstico,
+  10 m Sentinel-2); problema/solución; 9 módulos reales con *tilt 3D*
+  (`TiltCard` + `framer-motion` en `Reveal`); cómo funciona; fuentes de
+  datos verificables con links; **mapa satelital interactivo**
+  (Leaflet + Esri World Imagery, mismas capas que `MapView`, con 3
+  parcelas demo y tooltips); precios reales de `lib/plans.ts`
+  (Gratuito $0 / Pro $9 / Empresarial $29); FAQ acordeón; CTA final;
+  footer con privacidad. Tema claro/oscuro respetado vía clases `dark:`.
+- **Testimonios (backend `TestimonialsModule`)**: tabla `testimonials`
+  creada de forma idempotente en `EnsureIndexesService`
+  (`CREATE TABLE IF NOT EXISTS` + índices; 6/6 al arrancar — prod corre
+  con `synchronize=false`) y añadida a `infra/init-scripts/02-schema.sql`.
+  `GET /public/testimonials` público (sin `user_id`/email; `author_name`
+  oculto si es anónimo; `mine` se marca solo con JWT válido),
+  `POST /testimonials` (JwtAuthGuard + `@Throttle` 3/min + máximo
+  **3 por usuario**, rating 1–10, contenido 10–600 chars) y
+  `DELETE /testimonials/:id` (solo el dueño). `JwtModule` exportado desde
+  `AuthModule`. Frontend: sección en la landing con formulario
+  (rating 1–10, casilla anónimo, nombre opcional), lista pública y borrado
+  de los propios.
+- **E2E nuevos**: `check-landing.mjs` (local, 22 aserciones: hero, globo,
+  métricas, módulos, fuentes, mapa con tiles+polígonos, testimonios,
+  precios, FAQ, CTA→register, footer, overflow, tema oscuro) y
+  `check-prod-landing.mjs` (prod, 16). Fixes e2e derivados: suites 01–06
+  aceptan el banner de cookies (B4), `01` idempotente al limpiar parcelas
+  "Parcela E2E" residuales, espera explícita de la card tras volver a
+  `/parcels`, y `check-planning` espera 75 s (ms-planning tarda ~17 s en
+  frío con SoilGrids/Climate reales).
+- **Verificación**: `tsc` + `vite build` limpios (bundle
+  `index-RyF0Pmyf.js` local) · jest gateway **96/96** (8 nuevos de
+  testimonials + spec de EnsureIndexes actualizado a 6 statements) ·
+  batería local **195/195** (10 checks: env 9, erosion 8, export 12,
+  forecast 8, landing 22, legal 12, seo 11, soilcap 9, stats 7,
+  weather-loc 4 + suites 01–06: 93) · flujo testimonios probado por curl
+  en local y en prod (create/list/mine/delete/límite) · **producción
+  193/193** en 14 scripts check-prod (bundle `index-DGe1ORyz.js`,
+  `GET /public/testimonials` → `[]` con la tabla creada por el DDL al
+  arrancar, check-prod-landing 16/16, retry de register-plan 20/20 tras
+  ajustar la aserción a `/dashboard`). Commits `bbbb18f`, `f57fb9a`,
+  merge `e3e7c64`.
+
 ### 2026-10-08 — Fase B4: privacidad base y portabilidad de datos (`dev` → `main`)
 
 - **`GET /auth/export`** (JwtAuthGuard): devuelve JSON

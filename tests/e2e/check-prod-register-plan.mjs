@@ -146,7 +146,7 @@ export default async function run(page) {
   await sleep(5000);
   const urlFinal = page.url();
   const payOnFree = await page.locator('[data-testid="checkout-page"]').count();
-  t('plan free → entra directo sin checkout de pago', payOnFree === 0 && /\/$/.test(new URL(urlFinal).pathname), `url=${urlFinal} checkout=${payOnFree}`);
+  t('plan free → entra directo sin checkout de pago', payOnFree === 0 && /\/dashboard$/.test(new URL(urlFinal).pathname), `url=${urlFinal} checkout=${payOnFree}`);
 
   // persistencia del plan free vía API (cuenta4)
   const freeCheck = await page.evaluate(async ({ api, acc4 }) => {
