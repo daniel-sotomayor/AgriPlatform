@@ -76,7 +76,12 @@ export default function ParcelsPage() {
           </button>
           <button
             data-testid="export-xlsx"
-            onClick={() => downloadXLSX([{ name: 'Parcelas', rows: toParcelRows() }], `parcelas-${today()}`)}
+            onClick={() => {
+              void downloadXLSX(
+                [{ name: 'Parcelas', rows: toParcelRows() }],
+                `parcelas-${today()}`
+              ).catch((e) => console.error(e));
+            }}
             className="btn-secondary flex items-center gap-2 text-sm"
             title="Descargar parcelas en Excel"
           >

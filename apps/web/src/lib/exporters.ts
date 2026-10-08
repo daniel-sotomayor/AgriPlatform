@@ -2,6 +2,18 @@ import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
 import { Parcel } from '@/types';
 
+export const EXPORT_LIMITS = {
+  maxSheets: 20,
+  maxRowsPerSheet: 10_000,
+  maxPdfSections: 60,
+  maxPdfRowsPerSection: 500,
+  maxChartPoints: 60,
+  workerTimeoutMs: 30_000,
+} as const;
+
+const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const MIME_PDF = 'application/pdf';
+
 function escapeCSV(v: unknown): string {
   const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
   return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -57,6 +69,61 @@ export function downloadGeoJSON(parcels: Parcel[], filename: string) {
   downloadBlob(JSON.stringify(parcelsToGeoJSON(parcels), null, 2), name, 'application/geo+json');
 }
 
+export type ReportWorkerRequest =
+  | { kind: 'pdf'; title: string; subtitle: string; sections: PDFSection[] }
+  | { kind: 'xlsx'; sheets: SheetDef[] };
+
+export type ReportWorkerResponse = { ok: true; blob: Blob } | { ok: false; error: string };
+
+function reportInWorker(req: ReportWorkerRequest): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    if (typeof Worker === 'undefined') {
+      reject(new Error('Web Worker no soportado'));
+      return;
+    }
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./report.worker.ts', import.meta.url), { type: 'module' });
+    } catch (e) {
+      reject(e instanceof Error ? e : new Error(String(e)));
+      return;
+    }
+    const fail = (err: Error) => {
+      clearTimeout(timer);
+      worker.terminate();
+      reject(err);
+    };
+    const timer = setTimeout(
+      () => fail(new Error(`worker timeout (${EXPORT_LIMITS.workerTimeoutMs} ms)`)),
+      EXPORT_LIMITS.workerTimeoutMs
+    );
+    worker.onmessage = (ev: MessageEvent<ReportWorkerResponse>) => {
+      clearTimeout(timer);
+      worker.terminate();
+      const data = ev.data;
+      if (data && data.ok) resolve(data.blob);
+      else reject(new Error(data && !data.ok ? data.error : 'respuesta inválida del worker'));
+    };
+    worker.onerror = (ev) => fail(new Error(ev.message || 'error en el worker de reportes'));
+    try {
+      worker.postMessage(req);
+    } catch (e) {
+      fail(new Error(e instanceof Error ? e.message : 'payload no clonable'));
+    }
+  });
+}
+
+async function generateBlob(
+  req: ReportWorkerRequest,
+  fallback: () => Blob | null
+): Promise<Blob | null> {
+  try {
+    return await reportInWorker(req);
+  } catch {
+    return fallback();
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Excel (.xlsx) — una hoja por sección, con anchos de columna ajustados
 // ---------------------------------------------------------------------------
@@ -66,19 +133,29 @@ export interface SheetDef {
   rows: Record<string, unknown>[];
 }
 
-export function downloadXLSX(sheets: SheetDef[], filename: string) {
+export function buildXLSXBlob(sheets: SheetDef[]): Blob | null {
   const wb = XLSX.utils.book_new();
-  for (const s of sheets) {
-    if (!s.rows.length) continue;
-    const ws = XLSX.utils.json_to_sheet(s.rows);
-    const cols = Object.keys(s.rows[0]);
+  for (const s of sheets.slice(0, EXPORT_LIMITS.maxSheets)) {
+    const raw = s.rows;
+    if (!raw.length) continue;
+    const truncated = raw.length > EXPORT_LIMITS.maxRowsPerSheet;
+    const cols = Object.keys(raw[0]);
+    const rows = truncated
+      ? [
+          ...raw.slice(0, EXPORT_LIMITS.maxRowsPerSheet),
+          {
+            [cols[0]]: `…${raw.length - EXPORT_LIMITS.maxRowsPerSheet} filas omitidas (límite ${EXPORT_LIMITS.maxRowsPerSheet})`,
+          } as Record<string, unknown>,
+        ]
+      : raw;
+    const ws = XLSX.utils.json_to_sheet(rows, { header: cols });
     ws['!cols'] = cols.map((c) => ({
       wch: Math.min(
         48,
         Math.max(
           c.length + 3,
           11,
-          ...s.rows.map((r) => String(r[c] ?? '').length + 2)
+          ...raw.slice(0, EXPORT_LIMITS.maxRowsPerSheet).map((r) => String(r[c] ?? '').length + 2)
         )
       ),
     }));
@@ -86,12 +163,27 @@ export function downloadXLSX(sheets: SheetDef[], filename: string) {
       s.name.replace(/[\\/?*[\]]/g, '').slice(0, 31) || `Hoja${wb.SheetNames.length + 1}`;
     XLSX.utils.book_append_sheet(wb, ws, safeName);
   }
-  if (!wb.SheetNames.length) return;
+  if (sheets.length > EXPORT_LIMITS.maxSheets) {
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.aoa_to_sheet([
+        ['Nota', `${sheets.length - EXPORT_LIMITS.maxSheets} hojas omitidas (límite ${EXPORT_LIMITS.maxSheets})`],
+      ]),
+      'Nota'
+    );
+  }
+  if (!wb.SheetNames.length) return null;
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  return new Blob([out], { type: MIME_XLSX });
+}
+
+export async function downloadXLSX(sheets: SheetDef[], filename: string): Promise<void> {
+  const blob = await generateBlob({ kind: 'xlsx', sheets }, () => buildXLSXBlob(sheets));
+  if (!blob) return;
   downloadBlob(
-    out,
+    blob,
     filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`,
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    MIME_XLSX
   );
 }
 
@@ -247,12 +339,42 @@ function drawBarChart(
   doc.setTextColor(0, 0, 0);
 }
 
-export function downloadPDFReport(
+function limitPdfSections(sections: PDFSection[]): PDFSection[] {
+  const max = EXPORT_LIMITS.maxPdfSections;
+  const out = sections.slice(0, max).map((s) => {
+    let sec = s;
+    if (s.rows && s.rows.length > EXPORT_LIMITS.maxPdfRowsPerSection) {
+      sec = { ...sec, rows: s.rows.slice(0, EXPORT_LIMITS.maxPdfRowsPerSection) };
+    }
+    if (s.chart && s.chart.values.length > EXPORT_LIMITS.maxChartPoints) {
+      sec = {
+        ...sec,
+        chart: {
+          ...s.chart,
+          labels: s.chart.labels.slice(0, EXPORT_LIMITS.maxChartPoints),
+          values: s.chart.values.slice(0, EXPORT_LIMITS.maxChartPoints),
+        },
+      };
+    }
+    return sec;
+  });
+  if (sections.length > max) {
+    out.push({
+      heading: `${max + 1}. Secciones omitidas`,
+      rows: [
+        ['Nota', `${sections.length - max} secciones omitidas (límite ${max})`],
+      ],
+    });
+  }
+  return out;
+}
+
+export function buildPDFBlob(
   title: string,
   subtitle: string,
-  sections: PDFSection[],
-  filename: string
-) {
+  sections: PDFSection[]
+): Blob {
+  const limited = limitPdfSections(sections);
   const doc = new jsPDF();
   let y = 0;
 
@@ -295,7 +417,7 @@ export function downloadPDFReport(
   y += 8;
   doc.setTextColor(60, 70, 65);
 
-  for (const s of sections) {
+  for (const s of limited) {
     // encabezado de sección con marcador de color
     ensure(16);
     doc.setFillColor(...GREEN);
@@ -374,7 +496,21 @@ export function downloadPDFReport(
     doc.text(`${p} / ${pages}`, 196, 292, { align: 'right' });
   }
 
-  doc.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
+  return doc.output('blob');
+}
+
+export async function downloadPDFReport(
+  title: string,
+  subtitle: string,
+  sections: PDFSection[],
+  filename: string
+): Promise<void> {
+  const blob = await generateBlob(
+    { kind: 'pdf', title, subtitle, sections },
+    () => buildPDFBlob(title, subtitle, sections)
+  );
+  if (!blob) return;
+  downloadBlob(blob, filename.endsWith('.pdf') ? filename : `${filename}.pdf`, MIME_PDF);
 }
 
 export function today(): string {

@@ -311,21 +311,27 @@ export default function AnalyticsPage() {
     toast.success('CSV de análisis descargado');
   };
 
-  const exportAnalyticsXLSX = () => {
+  const exportAnalyticsXLSX = async () => {
     const rows = buildAnalyticsRows();
     if (!rows.length) {
       toast.error('No hay datos para exportar todavía');
       return;
     }
     const blocks = [...new Set(rows.map((r) => String(r.bloque)))];
-    downloadXLSX(
-      blocks.map((b) => ({ name: b.slice(0, 31), rows: rows.filter((r) => r.bloque === b) })),
-      `analisis-${today()}`
-    );
+    try {
+      await downloadXLSX(
+        blocks.map((b) => ({ name: b.slice(0, 31), rows: rows.filter((r) => r.bloque === b) })),
+        `analisis-${today()}`
+      );
+    } catch (e) {
+      console.error(e);
+      toast.error('No se pudo generar el Excel');
+      return;
+    }
     toast.success('Excel de análisis descargado');
   };
 
-  const exportAnalyticsPDF = () => {
+  const exportAnalyticsPDF = async () => {
     if (!buildAnalyticsRows().length) {
       toast.error('No hay datos para exportar todavía');
       return;
@@ -419,7 +425,13 @@ export default function AnalyticsPage() {
       toast.error('No hay datos para exportar todavia');
       return;
     }
-    downloadPDFReport('Informe de Analisis Agricola', `AgriPlatform - ${today()}`, sections, `analisis-${today()}`);
+    try {
+      await downloadPDFReport('Informe de Analisis Agricola', `AgriPlatform - ${today()}`, sections, `analisis-${today()}`);
+    } catch (e) {
+      console.error(e);
+      toast.error('No se pudo generar el PDF');
+      return;
+    }
     toast.success('Informe PDF descargado');
   };
 

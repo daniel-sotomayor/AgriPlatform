@@ -62,7 +62,7 @@ export default function AlertsPage() {
 
   const exportAlertsXLSX = () => {
     if (!alerts.length) return;
-    downloadXLSX(
+    void downloadXLSX(
       [
         { name: 'Alertas', rows: alertRows() },
         {
@@ -74,7 +74,7 @@ export default function AlertsPage() {
         },
       ],
       `alertas-${today()}`
-    );
+    ).catch((e) => console.error(e));
   };
 
   const getSeverityIcon = (type: string) => {

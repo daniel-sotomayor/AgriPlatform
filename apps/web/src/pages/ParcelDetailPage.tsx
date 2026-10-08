@@ -159,7 +159,7 @@ export default function ParcelDetailPage() {
     : '—';
 
   const exportParcelPDF = () => {
-    downloadPDFReport(
+    void downloadPDFReport(
       `Ficha de Parcela: ${parcel.name}`,
       `AgriPlatform - Reporte ${today()}`,
       [
@@ -264,8 +264,12 @@ export default function ParcelDetailPage() {
         },
       ],
       `parcela-${parcel.name}-${today()}`
-    );
-    toast.success('Ficha PDF descargada');
+    )
+      .then(() => toast.success('Ficha PDF descargada'))
+      .catch((e) => {
+        console.error(e);
+        toast.error('No se pudo generar la ficha PDF');
+      });
   };
 
   const buildParcelRows = (): Record<string, unknown>[] => [
@@ -317,8 +321,12 @@ export default function ParcelDetailPage() {
     downloadXLSX(
       secciones.map((s) => ({ name: s, rows: rows.filter((r) => r.seccion === s) })),
       `parcela-${parcel.name}-${today()}`
-    );
-    toast.success('Excel descargado');
+    )
+      .then(() => toast.success('Excel descargado'))
+      .catch((e) => {
+        console.error(e);
+        toast.error('No se pudo generar el Excel');
+      });
   };
 
   const handleSave = async () => {
