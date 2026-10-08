@@ -2,6 +2,18 @@
 
 Sistema completo de gestión agrícola con módulo de agua y riego.
 
+## 📚 Documentación para usuarios (Wiki)
+
+Si buscas **cómo usar AgriPlatform** o quieres conocer el proyecto a fondo, entra a la wiki:
+
+**👉 [docs/wiki/README.md](docs/wiki/README.md)**
+
+Incluye: qué es la plataforma y sus beneficios, inicio rápido, manuales de cada módulo (parcelas, clima y riego, salud de cultivos, suelos, alertas, análisis), planes y precios, privacidad, glosario técnico y preguntas frecuentes — con lenguaje sencillo y ejemplos.
+
+**🎬 Guion del video promocional** (identidad visual + storyboard 90s/30s): [docs/marketing/guion-video-promocional.md](docs/marketing/guion-video-promocional.md)
+
+> La documentación de usuarios vive en `dev`; la producción (`main`) solo lleva la app desplegada.
+
 ## Flujo de ramas
 
 | Rama | Uso |
@@ -423,6 +435,40 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-10-08 — Guion del video promocional (`dev`)
+
+- **`docs/marketing/guion-video-promocional.md`**: documento para producir
+  el video promocional — resumen del proyecto, identidad visual oficial
+  (paleta Tailwind `primary #22c55e` / `water #3b82f6`, Inter, logo
+  Sprout, mensajes clave con cifras reales), guion escena por escena de
+  **90 s** (problema → presentación → parcelas satelite → riego FAO-56 →
+  NDVI → alertas → cierre) y **versión corta 30 s** vertical para redes,
+  consejos de producción y copy para publicar. **Parte 8**: prompts
+  listos para pegar en Veo 3 / Sora / Runway / Kling (maestro bilingüe +
+  8 escenas), con tips de generación. Enlazado desde el README y la wiki.
+
+### 2026-10-08 — Ajustes de landing (mapa, satélites, privacidad, plantas) + wiki de usuario (`dev`)
+
+- **Landing post-Fase C** (`57ff55f`, `4e5ccca`, `f6eaf45` → prod): mapa
+  satelital **sin parcelas demo** (solo vista Esri de la zona agrícola);
+  ancla "Beneficios" del navbar corregida a `#problema`; **3 satélites
+  orbitando el globo canvas** (órbitas inclinadas, anillo tenue,
+  ocultación tras la Tierra); **modal de política de privacidad**
+  (`PrivacyModal` + `privacyStore`) abierto desde el aviso de cookies y
+  el footer; **animaciones de plantas** en Beneficios (`PlantScene`:
+  mata seca marchitándose y planta sana creciendo con cielo, nubes,
+  montículos de tierra, flor y abejita; respeta
+  `prefers-reduced-motion`). Prod verificado 21/21 + 10/10 legal
+  (bundle `index-fA30TbuR.js`).
+- **Wiki de usuario** (`1160c78`, solo `dev` según la convención): 13
+  documentos en `docs/wiki/` — índice, qué es AgriPlatform e inicio
+  rápido, manuales de parcelas/clima-riego/salud-análisis/suelos-plan/
+  alertas/noticias-ayuda, planes y precios, privacidad, glosario y FAQ,
+  con ejemplos y lenguaje humano, verificados contra el código real.
+  Enlazada desde el README principal.
+- **Verificación**: `tsc` ✓, `check-landing` 28/28, `check-legal` 12/12,
+  `check-prod-landing` 21/21 y `check-prod-legal` 10/10.
 
 ### 2026-10-08 — Fase C: landing de marketing pública con testimonios (`dev` → `main`)
 

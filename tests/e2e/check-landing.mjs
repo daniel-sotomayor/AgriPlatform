@@ -20,6 +20,10 @@ export default async function run(page) {
   const metrics = await page.locator('[data-testid="landing-metrics"]').innerText().catch(() => '');
   t('LANDING: métricas (11 microservicios)', /11/.test(metrics) && /microservicios/.test(metrics), metrics.slice(0, 80).replace(/\n/g, ' '));
 
+  // Video explicativo
+  t('LANDING: sección de video', await page.locator('[data-testid="landing-video"]').isVisible().catch(() => false));
+  t('LANDING: botón play del video', (await page.locator('[data-testid="landing-video-play"]').count()) > 0);
+
   // Módulos
   const modCards = await page.locator('#modulos .rounded-2xl').count();
   t('LANDING: ≥6 módulos', modCards >= 6, `cards=${modCards}`);

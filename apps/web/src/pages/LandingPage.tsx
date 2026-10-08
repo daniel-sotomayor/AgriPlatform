@@ -5,6 +5,7 @@ import LandingFooter from '@/components/landing/LandingFooter';
 import EarthGlobe from '@/components/landing/EarthGlobe';
 import Reveal from '@/components/landing/Reveal';
 import MetricsBar from '@/components/landing/MetricsBar';
+import VideoSection from '@/components/landing/VideoSection';
 import ProblemSolution from '@/components/landing/ProblemSolution';
 import ModulesSection from '@/components/landing/ModulesSection';
 import HowItWorks from '@/components/landing/HowItWorks';
@@ -69,6 +70,7 @@ export default function LandingPage() {
       </section>
 
       <MetricsBar />
+      <VideoSection />
       <ProblemSolution />
       <ModulesSection />
       <HowItWorks />

@@ -4,6 +4,7 @@ import { Sprout, Menu, X } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 
 const SECTIONS = [
+  { id: 'video', label: 'Video' },
   { id: 'problema', label: 'Beneficios' },
   { id: 'modulos', label: 'Módulos' },
   { id: 'fuentes', label: 'Datos' },
