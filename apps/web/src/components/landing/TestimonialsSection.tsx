@@ -16,7 +16,86 @@ interface Testimonial {
   mine: boolean;
 }
 
-const RATING_OPTIONS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const ratingLabel = (r: number) => {
+  if (r >= 9) return 'Excelente';
+  if (r >= 7) return 'Muy buena';
+  if (r >= 5) return 'Buena';
+  if (r >= 3) return 'Aceptable';
+  return 'Mala';
+};
+
+function StarRatingInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const active = hover ?? value;
+  return (
+    <div
+      className="flex items-center gap-1"
+      data-testid="testimonial-rating"
+      data-value={value}
+      onMouseLeave={() => setHover(null)}
+    >
+      {[1, 2, 3, 4, 5].map((i) => {
+        const full = active >= i * 2;
+        const half = !full && active >= i * 2 - 1;
+        const fillPct = full ? '100%' : half ? '50%' : '0%';
+        return (
+          <span key={i} className="relative inline-block">
+            <Star className="h-8 w-8 text-slate-300 dark:text-slate-600" strokeWidth={1.5} />
+            <span
+              className="pointer-events-none absolute inset-0 overflow-hidden transition-[width] duration-100"
+              style={{ width: fillPct }}
+              aria-hidden="true"
+            >
+              <Star className="h-8 w-8 text-amber-400 fill-amber-400" strokeWidth={1.5} />
+            </span>
+            <button
+              type="button"
+              aria-label={`${i * 2 - 1} estrellas`}
+              className="absolute left-0 top-0 h-full w-1/2 cursor-pointer"
+              onMouseEnter={() => setHover(i * 2 - 1)}
+              onFocus={() => setHover(i * 2 - 1)}
+              onClick={() => onChange(i * 2 - 1)}
+            />
+            <button
+              type="button"
+              aria-label={`${i * 2} estrellas`}
+              className="absolute right-0 top-0 h-full w-1/2 cursor-pointer"
+              onMouseEnter={() => setHover(i * 2)}
+              onFocus={() => setHover(i * 2)}
+              onClick={() => onChange(i * 2)}
+            />
+          </span>
+        );
+      })}
+      <span className="ml-2 text-sm font-semibold text-amber-500">{ratingLabel(active)}</span>
+      <span className="ml-1 text-xs text-slate-400">{active}/10</span>
+    </div>
+  );
+}
+
+function StarRatingDisplay({ rating }: { rating: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" title={`${rating}/10 — ${ratingLabel(rating)}`}>
+      {[1, 2, 3, 4, 5].map((i) => {
+        const full = rating >= i * 2;
+        const half = !full && rating >= i * 2 - 1;
+        return (
+          <span key={i} className="relative inline-block">
+            <Star className="h-3.5 w-3.5 text-amber-300 dark:text-amber-700" strokeWidth={2} />
+            <span
+              className="pointer-events-none absolute inset-0 overflow-hidden"
+              style={{ width: full ? '100%' : half ? '50%' : '0%' }}
+              aria-hidden="true"
+            >
+              <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" strokeWidth={2} />
+            </span>
+          </span>
+        );
+      })}
+      <span className="ml-1 font-bold">{rating}/10</span>
+    </span>
+  );
+}
 
 export default function TestimonialsSection() {
   const { isAuthenticated } = useAuthStore();
@@ -112,21 +191,14 @@ export default function TestimonialsSection() {
               className="mt-3 w-full resize-none rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               data-testid="testimonial-content"
             />
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-                Calificación
-                <select
-                  value={rating}
-                  onChange={(e) => setRating(Number(e.target.value))}
-                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                  data-testid="testimonial-rating"
-                >
-                  {RATING_OPTIONS.map((r) => (
-                    <option key={r} value={r}>{r}/10</option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <div>
+                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Calificación
+                </p>
+                <StarRatingInput value={rating} onChange={setRating} />
+              </div>
+              <label className="flex items-center gap-2 self-end pb-1 text-sm text-slate-600 dark:text-slate-400">
                 <input
                   type="checkbox"
                   checked={isAnonymous}
@@ -142,7 +214,7 @@ export default function TestimonialsSection() {
                 disabled={isAnonymous}
                 maxLength={120}
                 placeholder="Tu nombre (opcional)"
-                className="ml-auto w-44 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="ml-auto w-44 self-end rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 data-testid="testimonial-name"
               />
             </div>
@@ -186,10 +258,7 @@ export default function TestimonialsSection() {
               <Reveal key={t.id} delay={(i % 3) * 0.06} y={16} className="h-full">
                 <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900" data-testid="testimonial-item">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                      <Star className="h-3 w-3 fill-current" />
-                      {t.rating}/10
-                    </span>
+                    <StarRatingDisplay rating={t.rating} />
                     {t.mine && (
                       <button
                         onClick={() => remove(t.id)}
