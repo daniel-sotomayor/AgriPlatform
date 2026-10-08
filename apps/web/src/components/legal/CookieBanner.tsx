@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Cookie, X } from 'lucide-react';
+import { usePrivacyStore } from '@/stores/privacyStore';
 
 const CONSENT_KEY = 'cookie-consent';
 
@@ -8,6 +8,7 @@ export default function CookieBanner() {
   const [visible, setVisible] = useState(
     () => localStorage.getItem(CONSENT_KEY) !== 'accepted'
   );
+  const openPrivacy = usePrivacyStore((s) => s.openPrivacy);
 
   if (!visible) return null;
 
@@ -29,9 +30,14 @@ export default function CookieBanner() {
           Usamos almacenamiento local en tu navegador para mantener tu sesión, tema y
           preferencias; no usamos cookies de publicidad. Si inicias sesión con Google, su
           script se carga según la política de Google.{' '}
-          <Link to="/privacy" className="text-primary-600 hover:text-primary-700 dark:text-primary-300 font-medium">
+          <button
+            type="button"
+            onClick={openPrivacy}
+            data-testid="cookie-privacy"
+            className="text-primary-600 hover:text-primary-700 dark:text-primary-300 font-medium"
+          >
             Más información en la política de privacidad
-          </Link>
+          </button>
           .
         </p>
         <div className="flex items-center gap-2">

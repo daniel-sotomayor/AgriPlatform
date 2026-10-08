@@ -71,11 +71,40 @@ export default async function run(page) {
   await sleep(1000);
   t('LANDING: nav login → /login', page.url().includes('/login'), page.url());
 
-  // Footer: privacidad
+  // Aviso de cookies: enlace abre el modal de privacidad
   await page.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded' });
   await sleep(1000);
-  const priv = await page.locator('footer a[href="/privacy"]').count();
-  t('LANDING: footer link privacidad', priv > 0);
+  const bannerPrivacy = page.locator('[data-testid="cookie-privacy"]');
+  if ((await bannerPrivacy.count()) > 0) {
+    await bannerPrivacy.click().catch(() => {});
+    await sleep(500);
+    t('LANDING: banner cookies → abre modal', await page.locator('[data-testid="privacy-modal"]').isVisible().catch(() => false));
+    await page.locator('[data-testid="privacy-modal-close"]').click().catch(() => {});
+    await sleep(300);
+    await page.locator('[data-testid="cookie-accept"]').click().catch(() => {});
+    await sleep(400);
+  }
+  t('LANDING: banner aceptado (no visible)', (await page.locator('[data-testid="cookie-banner"]').count()) === 0);
+
+  // Footer: modal de privacidad
+  const footerPrivacy = page.locator('[data-testid="footer-privacy"]');
+  t('LANDING: footer con botón de privacidad', (await footerPrivacy.count()) > 0);
+  await footerPrivacy.first().scrollIntoViewIfNeeded().catch(() => {});
+  await footerPrivacy.first().click().catch(() => {});
+  await sleep(500);
+  t('LANDING: modal de privacidad abierto', await page.locator('[data-testid="privacy-modal"]').isVisible().catch(() => false));
+  t('LANDING: modal menciona datos y cookies', await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="privacy-modal"]');
+    const txt = el?.textContent || '';
+    return /datos/i.test(txt) && /cookies/i.test(txt);
+  }));
+  await page.locator('[data-testid="privacy-modal-close"]').click().catch(() => {});
+  await sleep(400);
+  t('LANDING: modal de privacidad cerrado', (await page.locator('[data-testid="privacy-modal"]').count()) === 0);
+
+  // Animaciones de plantas en beneficios
+  const plants = await page.locator('#problema canvas[data-testid^="plant-"]').count();
+  t('LANDING: animaciones de plantas en beneficios', plants === 2, `plants=${plants}`);
 
   // Sin scroll horizontal
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
