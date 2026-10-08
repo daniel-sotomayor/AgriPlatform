@@ -424,6 +424,40 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-10-06 — Fase B2: caché multinivel sin Redis (`dev` → `main`)
+
+- **Nivel cliente**: `@tanstack/react-query` (^5.104) con
+  `QueryClientProvider` en `main.tsx` (staleTime 30 s, gcTime 5 min,
+  retry 1, sin refetch por foco); `DashboardPage` migrado a
+  `useQuery` (deduplica llamadas concurrentes y evita re-fetch en cada
+  mount; la query se habilita al terminar de cargar parcelas y se
+  re-ejecuta si cambia el conjunto).
+- **Nivel HTTP**:
+  - Gateway Nest: middleware `cacheControlMiddleware` →
+    `Cache-Control: private, max-age=5, must-revalidate` en GET
+    exitosos **excepto** `/auth`, `/payments` y `/payment-methods`
+    (sesión/planes siempre frescos) y excepto errores.
+  - Los 9 servicios Python: middleware FastAPI →
+    `Cache-Control: public, max-age=30` en GET 200.
+- **Nivel servicio (donde Redis está inerte en prod)**: `CacheService`
+  de ms-climate, ms-evapotranspiration y ms-hydrology reescrito con
+  (1) **memoria in-process con TTL** (siempre activa; con capa defensiva
+  de10 000 claves) — antes, con `REDIS_HOST=disabled`, la caché era un
+  no-op y cada visita re-hacía llamadas a Open-Meteo/NASA/USGS; y (2)
+  **`get_or_set(key, factory, ttl)` con single-flight por clave**:
+  peticiones concurrentes de la misma clave comparten una sola
+  ejecución (anti-stampede); si la factory falla, todos reciben el
+  error y la clave queda libre para reintentar. Routers migrados:
+  climate (5 endpoints), irrigation (2) y river_flow (3).
+- **Verificación**: pytest **231/231** (+27 tests de cache, +6 de
+  headers, con `conftest.py` que limpia la caché de módulo entre tests);
+  jest gateway **84/84** (+4 middleware); `tsc` ✓ `vite build` ✓;
+  en vivo local: `public, max-age=30` en los 9 servicios,
+  `private, max-age=5` en el gateway y0 en `/auth`,
+  segunda petición de `/weather/current` → `cached:true`;
+  batería local e2e **75/75** (planning flakeó en la primera pasada
+  tras reinicio de servicios y pasó6/6 en el reintento).
+
 ### 2026-10-06 — Fase B1: queries e índices para escala (`dev` → `main`)
 
 - **Paginación opcional en `GET /parcels`**: sin parámetros devuelve el
