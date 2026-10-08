@@ -42,7 +42,7 @@ export default function VideoSection() {
         >
           <video
             ref={videoRef}
-            src="/AgriPlatform.mp4"
+            poster="/AgriPlatform-poster.jpg"
             preload="metadata"
             playsInline
             controls={playing}
@@ -50,6 +50,8 @@ export default function VideoSection() {
             onPause={() => setPlaying(false)}
             className="h-full w-full object-cover"
           >
+            <source src="/AgriPlatform.webm" type="video/webm" />
+            <source src="/AgriPlatform.mp4" type="video/mp4" />
             Tu navegador no soporta la reproducción de video.
           </video>
           {!playing && (
