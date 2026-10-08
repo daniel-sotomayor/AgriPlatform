@@ -39,6 +39,7 @@ Esta wiki está pensada para ti: productores, técnicos agrícolas, consultoras,
 
 - **Probar AgriPlatform**: [agriplatform-web.onrender.com](https://agriplatform-web.onrender.com)
 - **Política de privacidad completa**: [/privacy](https://agriplatform-web.onrender.com/privacy)
+- **🎬 Guion del video promocional**: [docs/marketing/guion-video-promocional.md](../marketing/guion-video-promocional.md)
 - **Repositorio del proyecto**: [github.com/daniel-sotomayor/AgriPlatform](https://github.com/daniel-sotomayor/AgriPlatform)
 
 ## 💡 Consejo

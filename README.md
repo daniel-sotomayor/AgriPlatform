@@ -10,6 +10,8 @@ Si buscas **cómo usar AgriPlatform** o quieres conocer el proyecto a fondo, ent
 
 Incluye: qué es la plataforma y sus beneficios, inicio rápido, manuales de cada módulo (parcelas, clima y riego, salud de cultivos, suelos, alertas, análisis), planes y precios, privacidad, glosario técnico y preguntas frecuentes — con lenguaje sencillo y ejemplos.
 
+**🎬 Guion del video promocional** (identidad visual + storyboard 90s/30s): [docs/marketing/guion-video-promocional.md](docs/marketing/guion-video-promocional.md)
+
 > La documentación de usuarios vive en `dev`; la producción (`main`) solo lleva la app desplegada.
 
 ## Flujo de ramas
@@ -433,6 +435,17 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   dashboard → redeploy (los datos viven en la BD, la app se reconecta sola).
 
 ## Registro de cambios
+
+### 2026-10-08 — Guion del video promocional (`dev`)
+
+- **`docs/marketing/guion-video-promocional.md`**: documento para producir
+  el video promocional — resumen del proyecto, identidad visual oficial
+  (paleta Tailwind `primary #22c55e` / `water #3b82f6`, Inter, logo
+  Sprout, mensajes clave con cifras reales), guion escena por escena de
+  **90 s** (problema → presentación → parcelas satelite → riego FAO-56 →
+  NDVI → alertas → cierre) y **versión corta 30 s** vertical para redes,
+  consejos de producción y copy para publicar. Enlazado desde el README y
+  la wiki.
 
 ### 2026-10-08 — Ajustes de landing (mapa, satélites, privacidad, plantas) + wiki de usuario (`dev`)
 
