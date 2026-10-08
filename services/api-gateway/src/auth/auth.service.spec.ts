@@ -54,6 +54,13 @@ class FakeUserRepo {
 
 class FakeParcelsRepo {
   parcels: any[] = [];
+  find = jest.fn(async (opts: any) =>
+    opts?.where
+      ? this.parcels.filter((p: any) =>
+          Object.entries(opts.where).every(([k, v]) => p[k] === v),
+        )
+      : this.parcels,
+  );
   delete = jest.fn(async (criteria: any) => {
     const before = this.parcels.length;
     this.parcels = this.parcels.filter(
@@ -65,6 +72,13 @@ class FakeParcelsRepo {
 
 class FakePaymentMethodsRepo {
   methods: any[] = [];
+  find = jest.fn(async (opts: any) =>
+    opts?.where
+      ? this.methods.filter((m: any) =>
+          Object.entries(opts.where).every(([k, v]) => m[k] === v),
+        )
+      : this.methods,
+  );
   delete = jest.fn(async (criteria: any) => {
     const before = this.methods.length;
     this.methods = this.methods.filter(
@@ -74,11 +88,23 @@ class FakePaymentMethodsRepo {
   });
 }
 
+class FakePaymentIntentsRepo {
+  intents: any[] = [];
+  find = jest.fn(async (opts: any) =>
+    opts?.where
+      ? this.intents.filter((i: any) =>
+          Object.entries(opts.where).every(([k, v]) => i[k] === v),
+        )
+      : this.intents,
+  );
+}
+
 describe('AuthService', () => {
   let service: AuthService;
   let repo: FakeUserRepo;
   let parcelsRepo: FakeParcelsRepo;
   let paymentsRepo: FakePaymentMethodsRepo;
+  let paymentIntentsRepo: FakePaymentIntentsRepo;
   // Round-trip JWT simulado: sign() registra el payload y verify() lo devuelve,
   // igual que el JwtService real (mismo secreto para firma y verificación).
   const setupTokenStore = new Map<string, any>();
@@ -113,6 +139,7 @@ describe('AuthService', () => {
     repo = new FakeUserRepo();
     parcelsRepo = new FakeParcelsRepo();
     paymentsRepo = new FakePaymentMethodsRepo();
+    paymentIntentsRepo = new FakePaymentIntentsRepo();
     setupTokenStore.clear();
     repo.users.push({
       id: randomUUID(),
@@ -126,7 +153,13 @@ describe('AuthService', () => {
       is_active: true,
       email_verified: true,
     });
-    service = new AuthService(jwtService as any, repo as any, parcelsRepo as any, paymentsRepo as any);
+    service = new AuthService(
+      jwtService as any,
+      repo as any,
+      parcelsRepo as any,
+      paymentsRepo as any,
+      paymentIntentsRepo as any,
+    );
     setGoogleConfig('test-client-id.apps.googleusercontent.com');
   });
 
@@ -594,6 +627,47 @@ describe('AuthService', () => {
       });
       await service.onModuleInit();
       await expect(service.login('admin@agricultural-platform.com', 'admin123')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+  });
+
+  describe('exportUserData (portabilidad de datos)', () => {
+    it('devuelve el export sin password_hash ni hash en el JSON', async () => {
+      const user = repo.users[0];
+      const out = await service.exportUserData(user.id);
+      expect(out.format).toBe('agriplatform-datos-personales-v1');
+      expect(out.exported_at).toBeDefined();
+      expect(out.user.email).toBe(user.email);
+      expect(out.user).not.toHaveProperty('password_hash');
+      expect(JSON.stringify(out)).not.toContain('password_hash');
+      expect(JSON.stringify(out)).not.toContain('Daniel.123');
+    });
+
+    it('incluye parcelas, tarjetas (sin PAN) y pagos del usuario', async () => {
+      const user = repo.users[0];
+      parcelsRepo.parcels.push({ id: 'p1', user_id: user.id, name: 'Lote A', area_ha: 2 });
+      paymentsRepo.methods.push({ id: 'm1', user_id: user.id, brand: 'visa', last4: '4242' });
+      paymentIntentsRepo.intents.push({ id: 'i1', user_id: user.id, plan: 'pro', amount_usd: 9 });
+      const out = await service.exportUserData(user.id);
+      expect(out.parcels).toHaveLength(1);
+      expect(out.parcels[0].name).toBe('Lote A');
+      expect(out.payment_methods).toHaveLength(1);
+      expect(out.payment_methods[0]).toMatchObject({ brand: 'visa', last4: '4242' });
+      expect(out.payment_intents).toHaveLength(1);
+      expect(out.payment_intents[0].plan).toBe('pro');
+    });
+
+    it('no incluye datos de otros usuarios', async () => {
+      const user = repo.users[0];
+      parcelsRepo.parcels.push({ id: 'p1', user_id: user.id, name: 'Mia' });
+      parcelsRepo.parcels.push({ id: 'p2', user_id: 'otro-id', name: 'Ajena' });
+      const out = await service.exportUserData(user.id);
+      expect(out.parcels.map((p: any) => p.name)).toEqual(['Mia']);
+    });
+
+    it('lanza Unauthorized si el usuario no existe', async () => {
+      await expect(service.exportUserData('id-inexistente')).rejects.toThrow(
         UnauthorizedException,
       );
     });

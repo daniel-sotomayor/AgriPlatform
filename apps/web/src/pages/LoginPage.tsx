@@ -188,6 +188,11 @@ export default function LoginPage() {
               Regístrate
             </Link>
           </p>
+          <p className="mt-2 text-center text-xs text-gray-400 dark:text-gray-500">
+            <Link to="/privacy" className="hover:text-gray-600 dark:hover:text-gray-300">
+              Política de privacidad
+            </Link>
+          </p>
             </>
           )}
         </div>

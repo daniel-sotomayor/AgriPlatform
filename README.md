@@ -424,6 +424,35 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-10-08 — Fase B4: privacidad base y portabilidad de datos (`dev` → `main`)
+
+- **`GET /auth/export`** (JwtAuthGuard): devuelve JSON
+  `agriplatform-datos-personales-v1` con el perfil del usuario
+  **sin `password_hash`**, sus parcelas, sus tarjetas (solo marca/
+  últimos 4 dígitos/vencimiento) y sus pagos; nunca incluye datos de
+  otros usuarios. `AuthModule` pasa a inyectar `PaymentIntent`.
+- **Botón «Descargar mis datos (JSON)»** en Mi Perfil → descarga vía
+  `downloadBlob` con el JSON del endpoint.
+- **Página pública `/privacy`**: política de privacidad base (datos
+  recogidos, con quién se comparten, finalidad, conservación, derechos
+  de acceso/rectificación/supresión/portabilidad, cómo exportar o
+  borrar los datos, menores de edad) con **nota explícita de que el
+  texto está pendiente de revisión legal** (la LOFATDP no se pudo
+  verificar — el buscador web devolvió403). Enlace desde el login y
+  desde el banner.
+- **`CookieBanner`** (`components/legal/`): aviso informativo sobre
+  `localStorage` (sesión/tema/preferencias), el script de Google al
+  usar «Continuar con Google» y la ausencia de cookies de publicidad;
+  consentimiento persistido en `localStorage` (`cookie-consent`) y
+  montado en `App` (visible también en `/login` y `/privacy`).
+- **Verificación**: jest gateway **88/88** (+4 tests de
+  `exportUserData`: sin hash, sin PAN, filtrado por usuario, 404);
+  `tsc --noEmit` ✓ `vite build` ✓; e2e local **87/87** incluido el
+  nuevo `check-legal.mjs` **12/12** (política accesible sin sesión,
+  banner visible y persistente tras «Entendido», descarga del JSON con
+  formato v1, sin `password_hash` ni contraseña en claro);
+  `check-planning` flakeó por cold start y pasó6/6 en el reintento.
+
 ### 2026-10-08 — Fase B3: reportes en Web Worker + límites de exportación (`dev` → `main`)
 
 - **Generación fuera del hilo principal**: `downloadPDFReport` y

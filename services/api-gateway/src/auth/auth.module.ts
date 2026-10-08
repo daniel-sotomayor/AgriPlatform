@@ -9,11 +9,12 @@ import { JwtStrategy } from './jwt.strategy';
 import { User } from '../database/user.entity';
 import { Parcel } from '../database/parcel.entity';
 import { PaymentMethod } from '../payments/payment-method.entity';
+import { PaymentIntent } from '../payments/payment-intent.entity';
 import { resolveJwtSecret } from './jwt-secret';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Parcel, PaymentMethod]),
+    TypeOrmModule.forFeature([User, Parcel, PaymentMethod, PaymentIntent]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
