@@ -452,6 +452,12 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   banner visible y persistente tras «Entendido», descarga del JSON con
   formato v1, sin `password_hash` ni contraseña en claro);
   `check-planning` flakeó por cold start y pasó6/6 en el reintento.
+- **Producción** (merge `559bfff`): bundle `index-DxtPiKr_.js` ✓,
+  `GET /auth/export` devuelve401 sin token ✓, `check-prod-legal.mjs`
+  **10/10** (política pública, banner, export QA con5 parcelas y sin
+  `password_hash`); batería prod **158/158** (13/13 scripts —
+  `dark`/`report`/`settings`/`check-prod` requirieron reintento por
+  cold start y red, mismo patrón que en B2/B3; locales **87/87**).
 
 ### 2026-10-08 — Fase B3: reportes en Web Worker + límites de exportación (`dev` → `main`)
 
