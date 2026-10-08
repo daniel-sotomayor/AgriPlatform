@@ -48,7 +48,31 @@ export default async function run(page) {
 
   await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
   await sleep(1500);
-  t('LANDING: footer link privacidad (prod)', (await page.locator('footer a[href="/privacy"]').count()) > 0);
+
+  const bannerPrivacy = page.locator('[data-testid="cookie-privacy"]');
+  if ((await bannerPrivacy.count()) > 0) {
+    await bannerPrivacy.click().catch(() => {});
+    await sleep(600);
+    t('LANDING: banner cookies → modal (prod)', await page.locator('[data-testid="privacy-modal"]').isVisible().catch(() => false));
+    await page.locator('[data-testid="privacy-modal-close"]').click().catch(() => {});
+    await sleep(400);
+    await page.locator('[data-testid="cookie-accept"]').click().catch(() => {});
+    await sleep(400);
+  }
+  t('LANDING: banner aceptado (prod)', (await page.locator('[data-testid="cookie-banner"]').count()) === 0);
+
+  const footerPrivacy = page.locator('[data-testid="footer-privacy"]');
+  t('LANDING: footer con botón de privacidad (prod)', (await footerPrivacy.count()) > 0);
+  await footerPrivacy.first().scrollIntoViewIfNeeded().catch(() => {});
+  await footerPrivacy.first().click().catch(() => {});
+  await sleep(600);
+  t('LANDING: modal de privacidad (prod)', await page.locator('[data-testid="privacy-modal"]').isVisible().catch(() => false));
+  await page.locator('[data-testid="privacy-modal-close"]').click().catch(() => {});
+  await sleep(400);
+  t('LANDING: modal cerrado (prod)', (await page.locator('[data-testid="privacy-modal"]').count()) === 0);
+
+  const plants = await page.locator('#problema canvas[data-testid^="plant-"]').count();
+  t('LANDING: animaciones de plantas (prod)', plants === 2, `plants=${plants}`);
 
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   const iw = await page.evaluate(() => window.innerWidth);

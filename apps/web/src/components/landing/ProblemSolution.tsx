@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Reveal from './Reveal';
+import PlantScene from './PlantScene';
 
 const PROBLEMS = [
   'El clima del celular no coincide con tu parcela',
@@ -25,6 +26,10 @@ export default function ProblemSolution() {
               <AlertTriangle className="h-5 w-5" />
               <h2 className="text-xl font-bold">El día a día sin datos</h2>
             </div>
+            <PlantScene
+              variant="dying"
+              className="mt-5 h-44 w-full rounded-xl bg-gradient-to-b from-amber-100/60 to-amber-200/40 dark:from-amber-950/40 dark:to-amber-900/30"
+            />
             <ul className="mt-6 space-y-4">
               {PROBLEMS.map((p) => (
                 <li key={p} className="flex gap-3 text-slate-700 dark:text-slate-300">
@@ -41,6 +46,10 @@ export default function ProblemSolution() {
               <CheckCircle2 className="h-5 w-5" />
               <h2 className="text-xl font-bold">Con AgriPlatform</h2>
             </div>
+            <PlantScene
+              variant="growing"
+              className="mt-5 h-44 w-full rounded-xl bg-gradient-to-b from-sky-100/60 to-emerald-100/40 dark:from-sky-950/40 dark:to-emerald-950/30"
+            />
             <ul className="mt-6 space-y-4">
               {SOLUTIONS.map((s) => (
                 <li key={s} className="flex gap-3 text-slate-700 dark:text-slate-300">

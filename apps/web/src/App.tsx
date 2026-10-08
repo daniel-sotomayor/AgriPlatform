@@ -22,6 +22,7 @@ import TerritorialPlanningPage from '@/pages/TerritorialPlanningPage';
 import SoilConservationPage from '@/pages/SoilConservationPage';
 import CheckoutPage from '@/pages/CheckoutPage';
 import CookieBanner from '@/components/legal/CookieBanner';
+import PrivacyModal from '@/components/legal/PrivacyModal';
 import { useEffect } from 'react';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -40,6 +41,7 @@ export default function App() {
     <BrowserRouter>
       <Toaster position="top-right" />
       <CookieBanner />
+      <PrivacyModal />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />

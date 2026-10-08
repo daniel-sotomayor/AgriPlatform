@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Sprout } from 'lucide-react';
+import { usePrivacyStore } from '@/stores/privacyStore';
 
 const SOURCE_LINKS = [
   { label: 'Open-Meteo', href: 'https://open-meteo.com/' },
@@ -10,6 +11,7 @@ const SOURCE_LINKS = [
 ];
 
 export default function LandingFooter() {
+  const openPrivacy = usePrivacyStore((s) => s.openPrivacy);
   return (
     <footer className="border-t border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-4">
@@ -30,7 +32,16 @@ export default function LandingFooter() {
           <ul className="mt-3 space-y-2 text-sm text-slate-500 dark:text-slate-400">
             <li><Link to="/register" className="hover:text-primary-600">Crear cuenta</Link></li>
             <li><Link to="/login" className="hover:text-primary-600">Iniciar sesión</Link></li>
-            <li><Link to="/privacy" className="hover:text-primary-600">Política de privacidad</Link></li>
+            <li>
+              <button
+                type="button"
+                onClick={openPrivacy}
+                data-testid="footer-privacy"
+                className="hover:text-primary-600"
+              >
+                Política de privacidad
+              </button>
+            </li>
           </ul>
         </div>
         <div>
