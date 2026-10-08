@@ -449,6 +449,13 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   creación del worker confirmada en vivo con Playwright
   (`page.on('worker')` → `report.worker.ts?worker_file&type=module`) y
   descarga efectuada por el worker, no por el fallback.
+- **Producción** (merge `ce42863`): bundle `index-Dqvkwg-j.js` con
+  código B3 ✓, chunk `report.worker-Cgo53zkR.js` descargable (684 KB)
+  ✓; verificación funcional del worker en prod **6/6** (login QA,
+  parcelas, export Excel y PDF de ficha — ambos generados por
+  `report.worker-*.js`, no por el fallback); batería prod **148/148**
+  (12/12 scripts; `dark` requirió4 intentos y `payment2` por la
+  intermitencia de red del sandbox→Render, misma nota que en B2).
 
 ### 2026-10-06 — Fase B2: caché multinivel sin Redis (`dev` → `main`)
 
