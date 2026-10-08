@@ -29,6 +29,15 @@ app = FastAPI(
     version="1.0.0",
 )
 
+@app.middleware("http")
+async def add_cache_control_header(request, call_next):
+    """Caché HTTP de 30 s para GET exitosos (nivel HTTP de la caché multinivel)."""
+    response = await call_next(request)
+    if request.method == "GET" and response.status_code == 200:
+        response.headers.setdefault("Cache-Control", "public, max-age=30")
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { useQuery } from '@tanstack/react-query';
 import {
   Droplets,
   Map,
@@ -20,18 +21,37 @@ import { resolveLocation } from '@/lib/parcelLocation';
 import { downloadFullReport } from '@/lib/fullReport';
 
 export default function DashboardPage() {
-  const { parcels, fetchParcels } = useParcelStore();
+  const { parcels, fetchParcels, isLoading: parcelsLoading } = useParcelStore();
   const { alerts, refreshAlerts } = useAlertStore();
-  const [weather, setWeather] = useState<CurrentWeather | null>(null);
-  const [forecast, setForecast] = useState<DailyForecast[]>([]);
-  const [loadingWeather, setLoadingWeather] = useState(true);
-  const [locationLabel, setLocationLabel] = useState('');
   const [reporting, setReporting] = useState(false);
 
   useEffect(() => {
-    fetchParcels().then(() => loadWeather());
+    fetchParcels();
     refreshAlerts();
   }, [fetchParcels, refreshAlerts]);
+
+  // Caché del cliente: se ejecuta tras cargar parcelas (para resolver la
+  // ubicación) y se re-ejecuta solo si cambia el conjunto de parcelas.
+  const parcelsKey = parcels.map((p) => p.id).join(',');
+  const weatherQuery = useQuery({
+    queryKey: ['dashboard-weather', parcelsKey],
+    enabled: !parcelsLoading,
+    queryFn: async () => {
+      const { lat, lon, label } = await resolveLocation(
+        useParcelStore.getState().parcels
+      );
+      const [cur, fc] = await Promise.all([
+        weatherAPI.getCurrent(lat, lon),
+        weatherAPI.getForecast(lat, lon, 7),
+      ]);
+      return { cur, fc, label };
+    },
+    staleTime: 60_000,
+  });
+  const weather = weatherQuery.data?.cur ?? null;
+  const forecast = weatherQuery.data?.fc ?? [];
+  const loadingWeather = weatherQuery.isPending;
+  const locationLabel = weatherQuery.data?.label ?? '';
 
   const handleFullReport = async () => {
     if (reporting) return;
@@ -48,26 +68,6 @@ export default function DashboardPage() {
       );
     } finally {
       setReporting(false);
-    }
-  };
-
-  const loadWeather = async () => {
-    setLoadingWeather(true);
-    try {
-      const { lat, lon, label } = await resolveLocation(
-        useParcelStore.getState().parcels
-      );
-      const [cur, fc] = await Promise.all([
-        weatherAPI.getCurrent(lat, lon),
-        weatherAPI.getForecast(lat, lon, 7),
-      ]);
-      setWeather(cur);
-      setForecast(fc);
-      setLocationLabel(label);
-    } catch (e) {
-      console.error('Error loading weather:', e);
-    } finally {
-      setLoadingWeather(false);
     }
   };
 
@@ -101,7 +101,10 @@ export default function DashboardPage() {
             <Download className={`w-4 h-4 ${reporting ? 'animate-pulse' : ''}`} />
             Informe completo (PDF)
           </button>
-          <button onClick={loadWeather} className="btn-secondary flex items-center gap-2 text-sm">
+          <button
+            onClick={() => weatherQuery.refetch()}
+            className="btn-secondary flex items-center gap-2 text-sm"
+          >
             <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
             Actualizar
           </button>
@@ -148,7 +151,10 @@ export default function DashboardPage() {
           <div className="card">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Clima Actual</h2>
-              <button onClick={loadWeather} className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
+              <button
+                onClick={() => weatherQuery.refetch()}
+                className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
+              >
                 <RefreshCw className={`w-4 h-4 text-gray-400 ${loadingWeather ? 'animate-spin' : ''}`} />
               </button>
             </div>

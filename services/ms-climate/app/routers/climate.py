@@ -30,16 +30,22 @@ async def get_current_weather(
     lon: float = Query(..., ge=-180, le=180, description="Longitude"),
 ):
     cache_key = f"weather:current:{lat}:{lon}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return WeatherResponse(**cached, cached=True)
-
     try:
-        data = await open_meteo.get_current_weather(lat, lon)
-        await cache.set(cache_key, _to_dict(data), ttl_seconds=3600)
-        return WeatherResponse(**_to_dict(data), cached=False)
+        data, cached = await cache.get_or_set(
+            cache_key,
+            lambda: _fetch_current(lat, lon),
+            ttl_seconds=3600,
+        )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching weather data: {str(e)}")
+    return WeatherResponse(**data, cached=cached)
+
+
+async def _fetch_current(lat: float, lon: float) -> dict:
+    data = await open_meteo.get_current_weather(lat, lon)
+    return _to_dict(data)
 
 
 @router.get("/forecast", response_model=ForecastResponse)
@@ -49,16 +55,22 @@ async def get_forecast(
     days: int = Query(7, ge=1, le=16, description="Forecast days"),
 ):
     cache_key = f"weather:forecast:{lat}:{lon}:{days}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return ForecastResponse(**cached, cached=True)
-
     try:
-        data = await open_meteo.get_forecast(lat, lon, days)
-        await cache.set(cache_key, _to_dict(data), ttl_seconds=1800)
-        return ForecastResponse(**_to_dict(data), cached=False)
+        data, cached = await cache.get_or_set(
+            cache_key,
+            lambda: _fetch_forecast(lat, lon, days),
+            ttl_seconds=1800,
+        )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching forecast: {str(e)}")
+    return ForecastResponse(**data, cached=cached)
+
+
+async def _fetch_forecast(lat: float, lon: float, days: int) -> dict:
+    data = await open_meteo.get_forecast(lat, lon, days)
+    return _to_dict(data)
 
 
 @router.get("/historical", response_model=HistoricalResponse)
@@ -69,16 +81,22 @@ async def get_historical(
     end_date: date = Query(default=date.today()),
 ):
     cache_key = f"weather:historical:{lat}:{lon}:{start_date}:{end_date}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return HistoricalResponse(**cached, cached=True)
-
     try:
-        data = await nasa_power.get_historical_data(lat, lon, start_date, end_date)
-        await cache.set(cache_key, _to_dict(data), ttl_seconds=86400)
-        return HistoricalResponse(**_to_dict(data), cached=False)
+        data, cached = await cache.get_or_set(
+            cache_key,
+            lambda: _fetch_historical(lat, lon, start_date, end_date),
+            ttl_seconds=86400,
+        )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching historical data: {str(e)}")
+    return HistoricalResponse(**data, cached=cached)
+
+
+async def _fetch_historical(lat: float, lon: float, start_date: date, end_date: date) -> dict:
+    data = await nasa_power.get_historical_data(lat, lon, start_date, end_date)
+    return _to_dict(data)
 
 
 @router.get("/soil-moisture", response_model=SoilMoistureResponse)
@@ -89,16 +107,17 @@ async def get_soil_moisture(
 ):
     """4.4 - Monitoreo de humedad superficial (capas0-1,1-3,3-9 cm)."""
     cache_key = f"weather:soil-moisture:{lat}:{lon}:{days}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return SoilMoistureResponse(**cached, cached=True)
-
     try:
-        data = await open_meteo.get_soil_moisture(lat, lon, days)
-        await cache.set(cache_key, data, ttl_seconds=10800)
-        return SoilMoistureResponse(**data, cached=False)
+        data, cached = await cache.get_or_set(
+            cache_key,
+            lambda: open_meteo.get_soil_moisture(lat, lon, days),
+            ttl_seconds=10800,
+        )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching soil moisture: {str(e)}")
+    return SoilMoistureResponse(**data, cached=cached)
 
 
 @router.get("/et0")
@@ -108,23 +127,29 @@ async def get_et0(
     date: date = Query(default=date.today()),
 ):
     cache_key = f"weather:et0:{lat}:{lon}:{date}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return {"et0_mm": cached["et0_mm"], "date": str(date), "cached": True}
-
     try:
-        weather_data = await nasa_power.get_daily_data(lat, lon, date)
-        requeridos = ("temperature_2m", "humidity_2m", "solar_radiation", "wind_speed_2m")
-        if any(weather_data.get(k) is None for k in requeridos):
-            raise HTTPException(
-                status_code=502,
-                detail=f"NASA POWER sin datos aún para {date} (retraso habitual de 1-2 días)",
-            )
-        et0 = calculate_et0_penman_monteith(weather_data)
-        await cache.set(cache_key, {"et0_mm": et0}, ttl_seconds=86400)
-        return {"et0_mm": et0, "date": str(date), "cached": False}
+        cached, is_cached = await cache.get_or_set(
+            cache_key,
+            lambda: _fetch_et0(lat, lon, date),
+            ttl_seconds=86400,
+        )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error calculating ET0: {str(e)}")
+    return {"et0_mm": cached["et0_mm"], "date": str(date), "cached": is_cached}
+
+
+async def _fetch_et0(lat: float, lon: float, day: date) -> dict:
+    weather_data = await nasa_power.get_daily_data(lat, lon, day)
+    requeridos = ("temperature_2m", "humidity_2m", "solar_radiation", "wind_speed_2m")
+    if any(weather_data.get(k) is None for k in requeridos):
+        raise HTTPException(
+            status_code=502,
+            detail=f"NASA POWER sin datos aún para {day} (retraso habitual de 1-2 días)",
+        )
+    et0 = calculate_et0_penman_monteith(weather_data)
+    return {"et0_mm": et0}
 
 
 def calculate_et0_penman_monteith(data: dict) -> float:
