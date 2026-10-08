@@ -424,6 +424,32 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
 
 ## Registro de cambios
 
+### 2026-10-08 — Fase B3: reportes en Web Worker + límites de exportación (`dev` → `main`)
+
+- **Generación fuera del hilo principal**: `downloadPDFReport` y
+  `downloadXLSX` ahora construyen el archivo en un **module worker**
+  (`src/lib/report.worker.ts`, chunk `report.worker-*.js` cargado solo
+  al exportar) — antes jsPDF/XLSX corrían en el hilo principal y
+  congelaban la pestaña con informes grandes. Si el worker falla o
+  supera su timeout (30 s), se usa **fallback síncrono** en el hilo
+  principal: la descarga nunca se pierde.
+- **Builders puros**: `buildPDFBlob`/`buildXLSXBlob` (sin DOM) extraídos
+  de las funciones de descarga; el worker y el fallback comparten la
+  misma lógica. `download*` devuelven `Promise<void>`; los call sites
+  con toast await/catch (Analytics, ParcelDetail) y los botones sin
+  toast encadenan `.catch(console.error)`.
+- **Límites** (`EXPORT_LIMITS`):20 hojas /10 000 filas por hoja en Excel
+  (con fila marcadora "…N filas omitidas" y hoja "Nota"), y60 secciones
+  /500 filas /60 puntos de gráfica en PDF (con sección "Secciones
+  omitidas") — acota CPU/memoria ante datos inesperadamente grandes.
+- **Vite**: `worker.format: 'es'` en `vite.config.ts` (el formato iife
+  por defecto no soporta code-splitting con jsPDF/xlsx).
+- **Verificación**: `tsc --noEmit` ✓, `vite build` ✓ (chunk
+  `report.worker-*.js` generado); e2e local **74/74** (export 12/12);
+  creación del worker confirmada en vivo con Playwright
+  (`page.on('worker')` → `report.worker.ts?worker_file&type=module`) y
+  descarga efectuada por el worker, no por el fallback.
+
 ### 2026-10-06 — Fase B2: caché multinivel sin Redis (`dev` → `main`)
 
 - **Nivel cliente**: `@tanstack/react-query` (^5.104) con
