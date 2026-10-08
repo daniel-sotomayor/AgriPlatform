@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useAuthStore } from '@/stores/authStore';
 import { useParcelStore } from '@/stores/parcelStore';
 import { useAlertStore } from '@/stores/alertStore';
+import { authAPI } from '@/services/api';
+import { downloadBlob } from '@/lib/exporters';
 import {
   User,
   Map,
@@ -13,6 +16,7 @@ import {
   Mail,
   Phone,
   Activity,
+  Download,
 } from 'lucide-react';
 
 export default function ProfilePage() {
@@ -21,6 +25,25 @@ export default function ProfilePage() {
   const { alerts } = useAlertStore();
   const [settings, setSettings] = useState<any>({});
   const [calcCount, setCalcCount] = useState(0);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportData = async () => {
+    setExporting(true);
+    try {
+      const res = await authAPI.exportData();
+      downloadBlob(
+        JSON.stringify(res.data, null, 2),
+        `agriplatform-datos-${new Date().toISOString().slice(0, 10)}.json`,
+        'application/json'
+      );
+      toast.success('Datos descargados');
+    } catch (e) {
+      console.error(e);
+      toast.error('No se pudieron descargar los datos');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     fetchParcels();
@@ -179,6 +202,33 @@ export default function ProfilePage() {
               Editar Preferencias
             </Link>
           </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 className="font-semibold flex items-center gap-2">
+              <Download className="w-4 h-4 text-primary-600" />
+              Mis datos
+            </h3>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+              Descarga un JSON con tu cuenta, parcelas, tarjetas (solo últimos 4 dígitos) y
+              pagos.{' '}
+              <Link to="/privacy" className="text-primary-600 hover:text-primary-700 dark:text-primary-300">
+                Política de privacidad
+              </Link>
+            </p>
+          </div>
+          <button
+            onClick={handleExportData}
+            disabled={exporting}
+            data-testid="export-my-data"
+            className="btn-secondary flex items-center gap-2 text-sm"
+          >
+            <Download className="w-4 h-4" />
+            {exporting ? 'Generando…' : 'Descargar mis datos (JSON)'}
+          </button>
         </div>
       </div>
     </div>

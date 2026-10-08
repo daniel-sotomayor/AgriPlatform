@@ -16,9 +16,11 @@ import CropHealthPage from '@/pages/CropHealthPage';
 import AnalyticsPage from '@/pages/AnalyticsPage';
 import NewsPage from '@/pages/NewsPage';
 import HelpPage from '@/pages/HelpPage';
+import PrivacyPage from '@/pages/PrivacyPage';
 import TerritorialPlanningPage from '@/pages/TerritorialPlanningPage';
 import SoilConservationPage from '@/pages/SoilConservationPage';
 import CheckoutPage from '@/pages/CheckoutPage';
+import CookieBanner from '@/components/legal/CookieBanner';
 import { useEffect } from 'react';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -36,9 +38,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <Toaster position="top-right" />
+      <CookieBanner />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route
           path="/"
           element={

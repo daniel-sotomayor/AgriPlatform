@@ -13,6 +13,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { User } from '../database/user.entity';
 import { Parcel } from '../database/parcel.entity';
 import { PaymentMethod } from '../payments/payment-method.entity';
+import { PaymentIntent } from '../payments/payment-intent.entity';
 
 export interface UserPayload {
   sub: string;
@@ -31,6 +32,7 @@ export class AuthService implements OnModuleInit {
     @InjectRepository(User) private usersRepo: Repository<User>,
     @InjectRepository(Parcel) private parcelsRepo: Repository<Parcel>,
     @InjectRepository(PaymentMethod) private paymentMethodsRepo: Repository<PaymentMethod>,
+    @InjectRepository(PaymentIntent) private paymentIntentsRepo: Repository<PaymentIntent>,
   ) {}
 
   async onModuleInit() {
@@ -421,6 +423,46 @@ export class AuthService implements OnModuleInit {
       plan: user.plan || 'free',
       plan_expires_at: user.plan_expires_at ?? null,
       has_password: Boolean(user.password_hash),
+    };
+  }
+
+
+  async exportUserData(userId: string) {
+    const user = await this.usersRepo.findOne({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('Usuario no encontrado');
+    const parcels = await this.parcelsRepo.find({ where: { user_id: userId } });
+    const paymentMethods = await this.paymentMethodsRepo.find({ where: { user_id: userId } });
+    const paymentIntents = await this.paymentIntentsRepo.find({ where: { user_id: userId } });
+    return {
+      format: 'agriplatform-datos-personales-v1',
+      exported_at: new Date().toISOString(),
+      user: {
+        id: user.id,
+        email: user.email,
+        full_name: user.full_name,
+        role: user.role,
+        phone: user.phone,
+        plan: user.plan || 'free',
+        plan_expires_at: user.plan_expires_at ?? null,
+        avatar: user.avatar ?? null,
+        google_id: user.google_id ?? null,
+        is_active: user.is_active,
+        email_verified: user.email_verified,
+        created_at: user.created_at ?? null,
+        updated_at: user.updated_at ?? null,
+      },
+      parcels,
+      payment_methods: paymentMethods.map((m) => ({
+        id: m.id,
+        brand: m.brand,
+        last4: m.last4,
+        exp_month: m.exp_month,
+        exp_year: m.exp_year,
+        holder: m.holder,
+        is_default: m.is_default,
+        created_at: m.created_at,
+      })),
+      payment_intents: paymentIntents,
     };
   }
 

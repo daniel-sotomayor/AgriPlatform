@@ -201,4 +201,16 @@ export class AuthController {
   async updateProfile(@Request() req: any, @Body() dto: UpdateProfileDto) {
     return this.authService.updateProfile(req.user.id, dto);
   }
+
+  @Get('export')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Download all personal data of the authenticated user (data portability)',
+  })
+  @ApiResponse({ status: 200, description: 'JSON with the user data export' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async exportUserData(@Request() req: any) {
+    return this.authService.exportUserData(req.user.id);
+  }
 }
