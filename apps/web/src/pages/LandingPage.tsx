@@ -1,29 +1,24 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Sparkles, Database, Satellite, Sprout } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import LandingNavbar from '@/components/landing/LandingNavbar';
 import LandingFooter from '@/components/landing/LandingFooter';
 import EarthGlobe from '@/components/landing/EarthGlobe';
 import Reveal from '@/components/landing/Reveal';
+import MetricsBar from '@/components/landing/MetricsBar';
+import ProblemSolution from '@/components/landing/ProblemSolution';
+import ModulesSection from '@/components/landing/ModulesSection';
+import HowItWorks from '@/components/landing/HowItWorks';
+import DataSourcesSection from '@/components/landing/DataSourcesSection';
+import SatelliteMapSection from '@/components/landing/SatelliteMapSection';
+import TestimonialsSection from '@/components/landing/TestimonialsSection';
+import PricingSection from '@/components/landing/PricingSection';
+import FaqSection from '@/components/landing/FaqSection';
 
 const HERO_STATS = [
-  { value: '8+', label: 'módulos integrados' },
-  { value: '8', label: 'fuentes de datos abiertos' },
+  { value: '11', label: 'microservicios de datos' },
+  { value: '7+', label: 'fuentes abiertas' },
   { value: '24/7', label: 'monitoreo continuo' },
 ];
-
-function SectionShell({ id, title, subtitle, children }: { id: string; title: string; subtitle?: string; children?: React.ReactNode }) {
-  return (
-    <section id={id} className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-      <Reveal>
-        <h2 className="text-center text-3xl font-bold text-slate-900 dark:text-white sm:text-4xl">{title}</h2>
-        {subtitle && (
-          <p className="mx-auto mt-4 max-w-2xl text-center text-slate-600 dark:text-slate-400">{subtitle}</p>
-        )}
-      </Reveal>
-      {children && <div className="mt-12">{children}</div>}
-    </section>
-  );
-}
 
 export default function LandingPage() {
   return (
@@ -73,33 +68,15 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Secciones — contenido completo en la siguiente fase */}
-      <SectionShell
-        id="beneficios"
-        title="Todo tu campo en una sola pantalla"
-        subtitle="Sin planillas dispersas ni suscripciones a cada servicio por separado."
-      >
-        <div className="grid gap-6 sm:grid-cols-3">
-          {[
-            { icon: Database, title: 'Datos abiertos', text: 'Open-Meteo, NASA POWER, SoilGrids, FAO y más, sin costos ocultos de API.' },
-            { icon: Satellite, title: 'Vista satelital', text: 'Imágenes de alta resolución y monitoreo de cultivos sobre tus parcelas.' },
-            { icon: Sprout, title: 'Hecho para productores', text: 'Lenguaje claro, alertas por WhatsApp y decisiones accionables.' },
-          ].map((f) => (
-            <div key={f.title} className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-              <f.icon className="h-6 w-6 text-primary-600" />
-              <h3 className="mt-4 font-semibold">{f.title}</h3>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{f.text}</p>
-            </div>
-          ))}
-        </div>
-      </SectionShell>
-
-      <SectionShell id="modulos" title="Módulos que trabajan juntos" subtitle="Módulos del ecosistema AgriPlatform." />
-      <SectionShell id="fuentes" title="Fuentes de datos verificables" subtitle="Todas públicas y auditables." />
-      <SectionShell id="mapa" title="Mapa satelital de tus parcelas" subtitle="La misma tecnología que usa la aplicación." />
-      <SectionShell id="testimonios" title="Lo que dicen los productores" subtitle="Testimonios reales de la comunidad." />
-      <SectionShell id="precios" title="Planes para cada etapa" subtitle="Empieza gratis y crece cuando lo necesites." />
-      <SectionShell id="faq" title="Preguntas frecuentes" />
+      <MetricsBar />
+      <ProblemSolution />
+      <ModulesSection />
+      <HowItWorks />
+      <DataSourcesSection />
+      <SatelliteMapSection />
+      <TestimonialsSection />
+      <PricingSection />
+      <FaqSection />
 
       {/* CTA final */}
       <section className="border-t border-slate-200 bg-gradient-to-b from-white to-primary-50/60 py-20 dark:border-slate-800 dark:from-slate-950 dark:to-primary-950/30">

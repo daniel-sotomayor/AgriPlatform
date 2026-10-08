@@ -12,6 +12,19 @@ const INDEX_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS "IDX_payment_intents_user_created" ON "payment_intents" ("user_id", "created_at" DESC)`,
   // Métodos de pago por usuario
   `CREATE INDEX IF NOT EXISTS "IDX_payment_methods_user" ON "payment_methods" ("user_id")`,
+  // Landing: testimonios (tabla creada aquí por idempotencia; prod corre con synchronize=false)
+  `CREATE TABLE IF NOT EXISTS testimonials (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id varchar(64) NOT NULL,
+    author_name varchar(120),
+    rating int NOT NULL,
+    content text NOT NULL,
+    is_anonymous boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT testimonials_rating_check CHECK (rating BETWEEN 1 AND 10)
+  )`,
+  `CREATE INDEX IF NOT EXISTS "IDX_testimonials_created" ON testimonials (created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS "IDX_testimonials_user" ON testimonials (user_id)`,
 ];
 
 @Injectable()

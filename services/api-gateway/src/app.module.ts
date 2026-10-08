@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { ParcelsModule } from './parcels/parcels.module';
 import { OrchestratorModule } from './orchestrator/orchestrator.module';
 import { PaymentMethodsModule } from './payments/payments.module';
+import { TestimonialsModule } from './testimonials/testimonials.module';
 import { KafkaModule } from './kafka/kafka.module';
 import { RedisModule } from './redis/redis.module';
 
@@ -25,6 +26,7 @@ import { RedisModule } from './redis/redis.module';
     ParcelsModule,
     OrchestratorModule,
     PaymentMethodsModule,
+    TestimonialsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

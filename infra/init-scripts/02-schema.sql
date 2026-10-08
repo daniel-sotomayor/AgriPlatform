@@ -312,6 +312,23 @@ CREATE INDEX idx_audit_action ON agricultural.audit_log(action);
 CREATE INDEX idx_audit_created ON agricultural.audit_log(created_at DESC);
 
 -- =============================================
+-- TESTIMONIOS (landing pública)
+-- =============================================
+
+CREATE TABLE IF NOT EXISTS agricultural.testimonials (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id VARCHAR(64) NOT NULL,
+    author_name VARCHAR(120),
+    rating INT NOT NULL CHECK (rating BETWEEN 1 AND 10),
+    content TEXT NOT NULL,
+    is_anonymous BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_testimonials_created ON agricultural.testimonials(created_at DESC);
+CREATE INDEX idx_testimonials_user ON agricultural.testimonials(user_id);
+
+-- =============================================
 -- FUNCTIONS AND TRIGGERS
 -- =============================================
 

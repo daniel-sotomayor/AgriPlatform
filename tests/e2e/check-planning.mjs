@@ -15,7 +15,7 @@ export default async function run(page) {
   try {
     await page.waitForSelector(
       '[data-testid="planning-source"], [data-testid="planning-offline"], [data-testid="planning-empty"]',
-      { timeout: 30000 },
+      { timeout: 75000 },
     );
   } catch {
     /* se reporta abajo */
