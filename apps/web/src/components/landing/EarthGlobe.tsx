@@ -58,6 +58,13 @@ const LAND_DOTS: [number, number][] = (() => {
 const D2R = Math.PI / 180;
 const TAU = Math.PI * 2;
 
+// Satélites artificiales en órbita inclinada (orb: radio relativo al globo, incl en radianes)
+const SATELLITES = [
+  { orb: 1.36, incl: 0, speed: 0.32, phase: 0.4, size: 1.0 },
+  { orb: 1.5, incl: 63 * D2R, speed: 0.24, phase: 2.2, size: 1.15 },
+  { orb: 1.28, incl: 45 * D2R, speed: 0.46, phase: 4.1, size: 0.85 },
+];
+
 export default function EarthGlobe({ className = '' }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -252,6 +259,66 @@ export default function EarthGlobe({ className = '' }: { className?: string }) {
       ctx.fillStyle = shade;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
+
+      // Satélites orbitando la Tierra (fuera del clip: se ocultan tras el disco)
+      const st = Math.sin(tilt);
+      const ct = Math.cos(tilt);
+      const satPos = (sat: (typeof SATELLITES)[number], angle: number) => {
+        const ox = Math.cos(angle) * sat.orb;
+        const oy = Math.sin(angle) * sat.orb;
+        const py = oy * Math.cos(sat.incl);
+        const pz = oy * Math.sin(sat.incl);
+        const y2 = py * ct - pz * st;
+        const z2 = py * st + pz * ct;
+        return { x: cx + ox * R, y: cy - y2 * R, z: z2 };
+      };
+      const tt = reduced ? 0 : t;
+      for (const sat of SATELLITES) {
+        const angle = tt * sat.speed + sat.phase;
+        // Anillo de órbita (tenue, más claro de frente)
+        ctx.lineWidth = Math.max(0.6, dpr * 0.6);
+        let prev: ReturnType<typeof satPos> | null = null;
+        for (let k = 0; k <= 64; k++) {
+          const p = satPos(sat, (k / 64) * TAU);
+          if (prev) {
+            ctx.strokeStyle = prev.z > 0 && p.z > 0
+              ? 'rgba(125,211,252,0.28)'
+              : 'rgba(125,211,252,0.1)';
+            ctx.beginPath();
+            ctx.moveTo(prev.x, prev.y);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+          }
+          prev = p;
+        }
+        // Cuerpo del satélite
+        const p = satPos(sat, angle);
+        const behind = p.z <= 0;
+        const distToCenter = Math.hypot(p.x - cx, p.y - cy);
+        if (behind && distToCenter < R * 0.985) continue; // oculto tras la Tierra
+        const s = sat.size * dpr;
+        const alpha = behind ? 0.55 : 1;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.sin(angle) * 0.35 + angle * 0.08);
+        ctx.shadowColor = 'rgba(125,211,252,0.8)';
+        ctx.shadowBlur = 8 * dpr;
+        // Paneles solares
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillRect(-11.5 * s, -1.7 * s, 6.5 * s, 3.4 * s);
+        ctx.fillRect(5 * s, -1.7 * s, 6.5 * s, 3.4 * s);
+        // Cuerpo
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-4.2 * s, -2.6 * s, 8.4 * s, 5.2 * s);
+        // Antena
+        ctx.shadowBlur = 4 * dpr;
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(0, -4 * s, 1.5 * s, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Borde de la esfera
       ctx.strokeStyle = 'rgba(148,197,255,0.35)';

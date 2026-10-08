@@ -35,7 +35,7 @@ export default async function run(page) {
   const tiles = await page.locator('#mapa img.leaflet-tile').count();
   t('LANDING: tiles satelitales cargando', tiles >= 1, `tiles=${tiles}`);
   const polys = await page.locator('#mapa path.leaflet-interactive').count();
-  t('LANDING: parcelas demo dibujadas', polys >= 3, `polys=${polys}`);
+  t('LANDING: sin parcelas dibujadas en el mapa', polys === 0, `polys=${polys}`);
 
   // Testimonios (C3): sección + formulario + lista o empty-state
   await page.locator('#testimonios').scrollIntoViewIfNeeded().catch(() => {});

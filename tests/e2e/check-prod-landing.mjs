@@ -29,7 +29,7 @@ export default async function run(page) {
   const tiles = await page.locator('#mapa img.leaflet-tile').count();
   t('LANDING: tiles satelitales (prod)', tiles >= 1, `tiles=${tiles}`);
   const polys = await page.locator('#mapa path.leaflet-interactive').count();
-  t('LANDING: parcelas demo (prod)', polys >= 3, `polys=${polys}`);
+  t('LANDING: sin parcelas dibujadas (prod)', polys === 0, `polys=${polys}`);
 
   t('LANDING: sección testimonios (prod)', (await page.locator('[data-testid="landing-testimonials"]').count()) > 0);
   t('LANDING: formulario testimonio (prod)', (await page.locator('[data-testid="testimonial-form"]').count()) > 0);
