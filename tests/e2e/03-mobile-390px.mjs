@@ -14,6 +14,8 @@ export default async function run(page, ui) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('http://localhost:5173/login', { waitUntil: 'domcontentloaded' });
     await sleep(1200);
+    const cookieBtn = page.locator('[data-testid="cookie-accept"]');
+    if (await cookieBtn.isVisible().catch(() => false)) await cookieBtn.click().catch(() => {});
     t('LOGIN visible en móvil', await page.locator('text=Iniciar Sesión').first().isVisible().catch(() => false));
     await overflowCheck('login');
 
@@ -21,7 +23,7 @@ export default async function run(page, ui) {
     await page.fill('input[type="email"]', 'daniel@agriplatform.com');
     await page.fill('input[type="password"]', 'Daniel.123');
     await page.click('button:has-text("Iniciar Sesión")');
-    await page.waitForURL('**/', { timeout: 15000 }).catch(() => {});
+    await page.waitForURL('**/dashboard', { timeout: 15000 }).catch(() => {});
     await sleep(4000);
     const dashTxt = await page.locator('main').innerText().catch(() => '');
     t('DASHBOARD carga en móvil', /Dashboard/.test(dashTxt) && dashTxt.length > 100, dashTxt.slice(0, 60));

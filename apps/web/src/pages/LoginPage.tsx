@@ -24,7 +24,7 @@ export default function LoginPage() {
       if (plan.id === 'free') {
         await authAPI.updatePlan('free');
         toast.success('Plan Gratuito activado');
-        navigate('/');
+        navigate('/dashboard');
       } else {
         // Pago cripto real: el plan se activa al confirmar el pago
         const r = await paymentsAPI.createIntent(plan.id as 'pro' | 'business');
@@ -42,7 +42,7 @@ export default function LoginPage() {
     try {
       await login(email, password);
       toast.success('¡Bienvenido!');
-      navigate('/');
+      navigate('/dashboard');
     } catch (error) {
       toast.error('Credenciales inválidas');
     }
@@ -55,7 +55,7 @@ export default function LoginPage() {
       // → el panel de GoogleSetupPanel reemplaza el formulario automáticamente.
       if (useAuthStore.getState().googleSetup) return;
       toast.success('¡Bienvenido con Google!');
-      navigate('/');
+      navigate('/dashboard');
     } catch (error) {
       toast.error('No se pudo iniciar sesión con Google');
     }
@@ -74,7 +74,7 @@ export default function LoginPage() {
     try {
       await login(cred.email, cred.password);
       toast.success('¡Bienvenido!');
-      navigate('/');
+      navigate('/dashboard');
     } catch (error) {
       toast.error('Error al iniciar sesión');
     }

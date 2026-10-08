@@ -44,7 +44,7 @@ export default function RegisterPage() {
       if (plan.id === 'free') {
         await authAPI.updatePlan('free');
         toast.success('¡Cuenta creada! Plan Gratuito activado');
-        navigate('/');
+        navigate('/dashboard');
       } else {
         // Pago cripto real: el plan se activa al confirmar el pago
         const r = await paymentsAPI.createIntent(plan.id as 'pro' | 'business');
@@ -64,7 +64,7 @@ export default function RegisterPage() {
       // GoogleSetupPanel reemplaza el formulario automáticamente.
       if (useAuthStore.getState().googleSetup) return;
       toast.success('¡Cuenta creada con Google!');
-      navigate('/');
+      navigate('/dashboard');
     } catch (error) {
       toast.error('No se pudo registrar con Google');
     }

@@ -44,6 +44,14 @@ export const authAPI = {
   exportData: () => api.get('/auth/export'),
 };
 
+// Testimonios de la landing (GET público; POST/DELETE requieren sesión)
+export const testimonialsAPI = {
+  list: () => api.get('/public/testimonials'),
+  create: (data: { content: string; rating: number; is_anonymous: boolean; author_name?: string }) =>
+    api.post('/testimonials', data),
+  remove: (id: string) => api.delete(`/testimonials/${id}`),
+};
+
 // Payment methods API (modo demo: sólo marca + últimos 4 dígitos se guardan)
 export const paymentAPI = {
   list: () => api.get('/payment-methods'),

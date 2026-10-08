@@ -18,7 +18,7 @@ export default async function run(page, ui) {
     await page.fill('input[type="email"]', 'daniel@agriplatform.com');
     await page.fill('input[type="password"]', 'Daniel.123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('**/', { timeout: 15000 }).catch(() => {});
+    await page.waitForURL('**/dashboard', { timeout: 15000 }).catch(() => {});
     await sleep(3500);
     t('LOGIN por contraseña OK', (await page.locator('main').innerText()).includes('Dashboard'));
 

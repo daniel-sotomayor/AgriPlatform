@@ -323,7 +323,7 @@ export default function CheckoutPage() {
             <Link to="/settings" className="btn-primary" data-testid="checkout-settings-btn">
               Ver mi plan en Configuración
             </Link>
-            <Link to="/" className="btn-secondary" data-testid="checkout-dashboard-btn">
+            <Link to="/dashboard" className="btn-secondary" data-testid="checkout-dashboard-btn">
               Ir al panel
             </Link>
           </div>

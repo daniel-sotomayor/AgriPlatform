@@ -133,7 +133,7 @@ export default async function run(page) {
   await page.goto(base + '/login', { waitUntil: 'domcontentloaded' });
   await sleep(2500);
   await loginQuick(page, sleep);
-  await page.waitForURL('**/', { timeout: 20000 }).catch(() => {});
+  await page.waitForURL('**/dashboard', { timeout: 20000 }).catch(() => {});
   await sleep(5000);
   t('LOGIN por contraseña OK', (await page.locator('main').innerText().catch(() => '')).includes('Dashboard'));
 

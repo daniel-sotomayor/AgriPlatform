@@ -19,7 +19,7 @@ export default async function run(page) {
   await sleep(2500);
   await loginQuick(page, sleep);
   await sleep(5000);
-  await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+  await page.goto(base + '/dashboard', { waitUntil: 'domcontentloaded' });
   await sleep(4000);
 
   try {
