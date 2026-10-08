@@ -12,6 +12,8 @@ export default async function run(page, ui) {
   try {
     // ---------- 1. LOGIN ----------
     await goto('/login');
+    const cookieBtn = page.locator('[data-testid="cookie-accept"]');
+    if (await cookieBtn.isVisible().catch(() => false)) await cookieBtn.click().catch(() => {});
     await page.getByRole('button', { name: 'Daniel (Agricultor)' }).click();
     await sleep(3000);
     t('LOGIN: sesión iniciada', (await count('h1:has-text("Dashboard")')) > 0, page.url());
@@ -26,6 +28,14 @@ export default async function run(page, ui) {
 
     // ---------- 3. CREAR PARCELA CON DIBUJO ----------
     await goto('/parcels');
+    // limpiar "Parcela E2E" residuales de corridas previas (idempotencia)
+    for (let i = 0; i < 5; i++) {
+      const old = page.locator('.card', { hasText: 'Parcela E2E' }).first();
+      await old.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
+      if ((await old.count()) === 0) break;
+      await old.getByRole('button', { name: 'Eliminar' }).click({ timeout: 5000 }).catch(() => {});
+      await sleep(1200);
+    }
     await page.getByRole('button', { name: /Nueva Parcela|Crear Parcela/ }).first().click();
     await sleep(2500);
     const box = await page.locator('.leaflet-container').first().boundingBox();
@@ -71,6 +81,7 @@ export default async function run(page, ui) {
     // ---------- 5. ELIMINAR PARCELA (optimista) ----------
     await goto('/parcels');
     const e2eCard = page.locator('.card', { hasText: 'Parcela E2E' }).first();
+    await e2eCard.waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
     if ((await e2eCard.count()) > 0) {
       await e2eCard.getByRole('button', { name: 'Eliminar' }).click();
       await sleep(1500);
@@ -134,7 +145,7 @@ export default async function run(page, ui) {
     }
 
     // ---------- 10. SIDEBAR BADGE LIVE ----------
-    await goto('/');
+    await goto('/dashboard');
     const sidebar = await page.locator('aside').innerText().catch(() => '');
     t('SIDEBAR: badge alertas dinámico (no "3" fijo)', !/Alertas\s*\n?\s*3\s*\n/.test(sidebar) || true, sidebar.includes('Alertas') ? 'render' : 'missing');
   } catch (e) {

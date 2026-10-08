@@ -63,7 +63,7 @@ export default async function run(page) {
     t('botón alertas visible (si hay alertas)', false, 'sin alertas/botón');
   }
 
-  await page.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded' });
+  await page.goto('http://localhost:5173/dashboard', { waitUntil: 'domcontentloaded' });
   await sleep(3000);
   const fullPdf = await grabDownload('[data-testid="export-full-report"]', 90000);
   t(

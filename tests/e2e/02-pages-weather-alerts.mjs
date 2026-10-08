@@ -12,10 +12,12 @@ export default async function run(page, ui) {
   try {
     // Login (cada suite corre en contexto nuevo; antes dependía de la sesión de la suite 01)
     await goto('/login');
+    const cookieBtn = page.locator('[data-testid="cookie-accept"]');
+    if (await cookieBtn.isVisible().catch(() => false)) await cookieBtn.click().catch(() => {});
     await page.fill('input[type="email"]', 'daniel@agriplatform.com');
     await page.fill('input[type="password"]', 'Daniel.123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('**/', { timeout: 15000 }).catch(() => {});
+    await page.waitForURL('**/dashboard', { timeout: 15000 }).catch(() => {});
     await sleep(3000);
 
     // Tabs restantes de Riego
@@ -62,7 +64,7 @@ export default async function run(page, ui) {
     }
 
     // Sidebar badge no fijo
-    await goto('/');
+    await goto('/dashboard');
     const sidebar = await page.locator('aside').innerText().catch(() => '');
     const badgeFixed3 = /Alertas[^\d]*3\b/.test(sidebar) && !/\d+ parcelas/.test(sidebar);
     t('SIDEBAR: navegación completa', /Dashboard/.test(sidebar) && /Alertas/.test(sidebar));

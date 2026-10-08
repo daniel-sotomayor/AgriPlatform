@@ -18,10 +18,12 @@ export default async function run(page, ui) {
 
     await page.goto('http://localhost:5173/login', { waitUntil: 'domcontentloaded' });
     await sleep(1200);
+    const cookieBtn = page.locator('[data-testid="cookie-accept"]');
+    if (await cookieBtn.isVisible().catch(() => false)) await cookieBtn.click().catch(() => {});
     await page.fill('input[type="email"]', 'daniel@agriplatform.com');
     await page.fill('input[type="password"]', 'Daniel.123');
     await page.click('button:has-text("Iniciar Sesión")');
-    await page.waitForURL('**/', { timeout: 15000 }).catch(() => {});
+    await page.waitForURL('**/dashboard', { timeout: 15000 }).catch(() => {});
     await sleep(3000);
 
     for (const [path, marker] of [

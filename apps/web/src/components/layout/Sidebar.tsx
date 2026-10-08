@@ -18,7 +18,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { planDef } from '@/lib/plans';
 
 const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Mis Parcelas', href: '/parcels', icon: Map },
   { name: 'Agua y Riego', href: '/irrigation', icon: Droplets },
   { name: 'Conservación de Suelos', href: '/soil-conservation', icon: Mountain },
