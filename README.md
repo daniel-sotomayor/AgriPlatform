@@ -457,6 +457,14 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   segunda petición de `/weather/current` → `cached:true`;
   batería local e2e **75/75** (planning flakeó en la primera pasada
   tras reinicio de servicios y pasó6/6 en el reintento).
+- **Producción** (merge `1c0a405`): bundle nuevo `index-D_Y_flIN.js`,
+  header `private, max-age=5` en el gateway de Render y
+  `public, max-age=30` en ms-erosion de Render; batería prod **148/148**
+  aserciones (12/12 scripts). Nota: los scripts verdes se acumularon
+  en corridas sucesivas porque el tier gratuito de Render y la red del
+  sandbox presentaron intermitencias durante la sesión
+  (`ERR_ADDRESS_UNREACHABLE`, servicios en frío y429 de rate-limit al
+  repetir corridas); **ningún fallo fue de lógica de la app**.
 
 ### 2026-10-06 — Fase B1: queries e índices para escala (`dev` → `main`)
 
