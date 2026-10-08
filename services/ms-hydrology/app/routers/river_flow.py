@@ -29,12 +29,11 @@ async def get_river_sites(
 ):
     """Get active river monitoring sites by state."""
     cache_key = f"sites:{state_code}:{parameter_code}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return cached
-
-    result = await usgs_client.get_sites_by_state(state_code, site_type, parameter_code)
-    await cache.set(cache_key, result, ttl_seconds=86400)  # Cache for 24h
+    result, _ = await cache.get_or_set(
+        cache_key,
+        lambda: usgs_client.get_sites_by_state(state_code, site_type, parameter_code),
+        ttl_seconds=86400,  # Cache for 24h
+    )
     return result
 
 
@@ -51,17 +50,19 @@ async def get_site_info(site_id: str):
 async def get_realtime_flow(site_id: str):
     """Get real-time (instantaneous) river flow data."""
     cache_key = f"realtime:{site_id}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return cached
+    result, _ = await cache.get_or_set(
+        cache_key,
+        lambda: _fetch_realtime_flow(usgs_client, site_id),
+        ttl_seconds=900,  # Cache 15 min
+    )
+    return result
 
-    result = await usgs_client.get_realtime_flow(site_id)
+
+async def _fetch_realtime_flow(client, site_id: str):
+    result = await client.get_realtime_flow(site_id)
     if not result:
         raise HTTPException(status_code=404, detail=f"No real-time data for {site_id}")
-
-    parsed = usgs_client.parse_flow_data(result)
-    await cache.set(cache_key, parsed, ttl_seconds=900)  # Cache 15 min
-    return parsed
+    return client.parse_flow_data(result)
 
 
 @router.get("/sites/{site_id}/daily")
@@ -78,17 +79,19 @@ async def get_daily_flow(
         raise HTTPException(status_code=400, detail="Date range cannot exceed 5 years")
 
     cache_key = f"daily:{site_id}:{start_date}:{end_date}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return cached
+    parsed, _ = await cache.get_or_set(
+        cache_key,
+        lambda: _fetch_daily_flow(usgs_client, site_id, start_date, end_date),
+        ttl_seconds=3600,  # Cache 1h
+    )
+    return parsed
 
-    result = await usgs_client.get_daily_flow(site_id, start_date, end_date)
+
+async def _fetch_daily_flow(client, site_id: str, start_date: date, end_date: date):
+    result = await client.get_daily_flow(site_id, start_date, end_date)
     if not result:
         raise HTTPException(status_code=404, detail=f"No daily data for {site_id}")
-
-    parsed = usgs_client.parse_flow_data(result)
-    await cache.set(cache_key, parsed, ttl_seconds=3600)  # Cache 1h
-    return parsed
+    return client.parse_flow_data(result)
 
 
 @router.get("/sites/{site_id}/statistics")

@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { cacheControlMiddleware } from './common/cache-control.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -10,6 +11,9 @@ async function bootstrap() {
   // Cabeceras de seguridad HTTP. CSP desactivada porque Swagger UI
   // (/api/docs) carga scripts inline; el resto de protecciones quedan activas.
   app.use(helmet({ contentSecurityPolicy: false }));
+
+  // Caché HTTP de corta vida para GETs de lectura (auth/payments excluidos).
+  app.use(cacheControlMiddleware);
 
   app.enableCors({
     origin: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:3000'],

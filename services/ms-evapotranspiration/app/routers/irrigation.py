@@ -59,25 +59,30 @@ async def calculate_et0(request: ET0Request):
     This is the core calculation for the irrigation module.
     """
     cache_key = f"et0:{request.temperature}:{request.humidity}:{request.solar_radiation}:{request.wind_speed}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return ET0Response(**cached, cached=True)
-
     try:
-        result = fao56.calculate_et0(
-            temperature=request.temperature,
-            humidity=request.humidity,
-            solar_radiation=request.solar_radiation,
-            wind_speed=request.wind_speed,
-            wind_height=request.wind_height,
-            altitude_m=request.altitude_m,
-            temperature_max=request.temperature_max,
-            temperature_min=request.temperature_min,
+        result, cached = await cache.get_or_set(
+            cache_key,
+            lambda: _compute_et0(request),
+            ttl_seconds=3600,
         )
-        await cache.set(cache_key, result, ttl_seconds=3600)
-        return ET0Response(**result, cached=False)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"ET0 calculation error: {str(e)}")
+    return ET0Response(**result, cached=cached)
+
+
+async def _compute_et0(request: ET0Request) -> dict:
+    return fao56.calculate_et0(
+        temperature=request.temperature,
+        humidity=request.humidity,
+        solar_radiation=request.solar_radiation,
+        wind_speed=request.wind_speed,
+        wind_height=request.wind_height,
+        altitude_m=request.altitude_m,
+        temperature_max=request.temperature_max,
+        temperature_min=request.temperature_min,
+    )
 
 
 @router.post("/etc", response_model=EtcResponse)
@@ -107,25 +112,30 @@ async def generate_irrigation_schedule(request: IrrigationScheduleRequest):
     exactly when and how much to irrigate.
     """
     cache_key = f"schedule:{request.crop_id}:{len(request.etc_daily)}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return IrrigationScheduleResponse(**cached, cached=True)
-
     try:
-        result = irrigation_engine.generate_irrigation_schedule(
-            etc_daily=request.etc_daily,
-            rainfall_forecast=request.rainfall_forecast,
-            field_capacity=request.field_capacity,
-            wilting_point=request.wilting_point,
-            current_moisture=request.current_moisture,
-            root_depth_m=request.root_depth_m,
-            irrigation_method=request.irrigation_method,
-            crop_id=request.crop_id,
+        result, cached = await cache.get_or_set(
+            cache_key,
+            lambda: _compute_schedule(request),
+            ttl_seconds=1800,
         )
-        await cache.set(cache_key, result, ttl_seconds=1800)
-        return IrrigationScheduleResponse(**result, cached=False)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Schedule generation error: {str(e)}")
+    return IrrigationScheduleResponse(**result, cached=cached)
+
+
+async def _compute_schedule(request: IrrigationScheduleRequest) -> dict:
+    return irrigation_engine.generate_irrigation_schedule(
+        etc_daily=request.etc_daily,
+        rainfall_forecast=request.rainfall_forecast,
+        field_capacity=request.field_capacity,
+        wilting_point=request.wilting_point,
+        current_moisture=request.current_moisture,
+        root_depth_m=request.root_depth_m,
+        irrigation_method=request.irrigation_method,
+        crop_id=request.crop_id,
+    )
 
 
 @router.post("/irrigation/water-balance", response_model=SoilWaterBalanceResponse)
