@@ -36,6 +36,15 @@ export default async function run(page) {
 
   t('LANDING: sección testimonios (prod)', (await page.locator('[data-testid="landing-testimonials"]').count()) > 0);
   t('LANDING: formulario testimonio (prod)', (await page.locator('[data-testid="testimonial-form"]').count()) > 0);
+  const starEight = page.locator('[data-testid="testimonial-rating"] button[aria-label="8 estrellas"]');
+  if ((await starEight.count()) > 0) {
+    await starEight.click().catch(() => {});
+    await sleep(300);
+    const val = await page.locator('[data-testid="testimonial-rating"]').getAttribute('data-value');
+    t('LANDING: estrellas clickeables (prod)', val === '8', `data-value=${val}`);
+  } else {
+    t('LANDING: estrellas clickeables (prod)', false, 'botón no encontrado');
+  }
 
   const proPrice = await page.locator('[data-testid="landing-plan-pro"]').innerText().catch(() => '');
   t('LANDING: plan Pro $9/mes (prod)', /\$9/.test(proPrice), proPrice.slice(0, 40).replace(/\n/g, ' '));

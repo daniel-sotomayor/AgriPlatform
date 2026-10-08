@@ -46,6 +46,16 @@ export default async function run(page) {
   await sleep(1200);
   t('LANDING: sección testimonios', await page.locator('[data-testid="landing-testimonials"]').isVisible().catch(() => false));
   t('LANDING: formulario testimonio', await page.locator('[data-testid="testimonial-form"]').isVisible().catch(() => false));
+  // Selector de estrellas tipo Play Store: clic en "8 estrellas" → rating 8
+  const starEight = page.locator('[data-testid="testimonial-rating"] button[aria-label="8 estrellas"]');
+  if ((await starEight.count()) > 0) {
+    await starEight.click().catch(() => {});
+    await sleep(200);
+    const val = await page.locator('[data-testid="testimonial-rating"]').getAttribute('data-value');
+    t('LANDING: estrellas clickeables (rating → 8)', val === '8', `data-value=${val}`);
+  } else {
+    t('LANDING: estrellas clickeables (rating → 8)', false, 'botón 8 estrellas no encontrado');
+  }
   const tItems = await page.locator('[data-testid="testimonial-item"]').count();
   const tEmpty = await page.locator('[data-testid="testimonials-empty"]').count();
   t('LANDING: lista de testimonios o empty-state', tItems > 0 || tEmpty > 0, `items=${tItems} empty=${tEmpty}`);
