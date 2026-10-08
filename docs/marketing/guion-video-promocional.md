@@ -316,6 +316,65 @@ Copia y pega estos textos al subir el video:
 
 ---
 
+## Parte 8 — Prompts listos para IA de video (Veo 3 / Sora / Runway / Kling)
+
+Los modelos de video generan clips de **4–10 segundos por tanda**. Por eso aquí tienes:
+1. Un **prompt maestro** para la versión corta (30 s o lo que el modelo permita).
+2. **Prompts escena por escena** para armar la versión completa (90 s): genera un clip por prompt y luego los une en CapCut con la narración del guion.
+
+> 💡 **Consejo**: los modelos responden mejor en **inglés**; cada prompt va bilingüe (primero listo para pegar en inglés, y su traducción al español por si prefieres el modelo en español). Añade siempre al final: *"no include any readable text or logos in the shot"* si no quieres que invente texto — el texto en pantalla lo agregas tú en el editor (o pídelo explícitamente cuando lo quieras quemado).
+
+### 8.1 Prompt maestro — Versión corta (todo el resumen en un clip)
+
+**Inglés (pegar directo en Veo 3 / Sora / Runway):**
+
+> Cinematic promotional video for "AgriPlatform", an open-data farming platform. A frustrated farmer checks a wrong phone weather forecast in his field under cloudy skies; transition to a sleek tablet where a finger draws a crop field polygon over a high-resolution satellite map; animated charts of weather, smart irrigation water drops, and a green satellite crop-health light; a nighttime frost alert glowing on a phone with a protected field at sunrise; final shot of the smiling farmer in a lush green field, modern sans-serif text "Decide with data, not intuition" in a green-to-blue gradient (#22c55e to #3b82f6), and the URL agriplatform-web.onrender.com. Professional agritech ad style, natural light, hopeful acoustic-tech background music, color palette green #22c55e and blue #3b82f6, shot on 35mm, 16:9.
+
+**Español:**
+
+> Video promocional cinematográfico de AgriPlatform, una plataforma agrícola de datos abiertos. Un productor frustrado revisa un pronóstico erróneo en su celular en el campo; transición a una tableta elegante donde un dedo dibuja una parcela sobre un mapa satelital de alta resolución; gráficas animadas de clima, gotas de riego inteligente y un semáforo verde de salud de cultivos satelital; una alerta de helada nocturna brillando en un celular con el campo protegido al amanecer; plano final del productor sonriendo en un campo verde y frondoso, texto moderno "Decide con datos, no con intuición" en degradado verde a azul (#22c55e a #3b82f6) y la URL agriplatform-web.onrender.com. Estilo publicidad agtech profesional, luz natural, música esperanzadora, paleta verde #22c55e y azul #3b82f6, 16:9.
+
+### 8.2 Prompts escena por escena — Versión completa (90 s)
+
+Genera **un clip por escena** (8–10 s cada uno), luego únelos siguiendo el guion de la Parte 4 y añade la voz en off con **ElevenLabs** (o tu narrador).
+
+**Escena 1 — El problema (frustración):**
+> Close-up of a frustrated farmer in a Latin American field looking at a smartphone weather app showing wrong forecast, cloudy sky, golden hour light turning desaturated to grey, documentary style, handheld camera, no readable text.
+
+**Escena 2 — Presentación del globo (marca):**
+> A dark elegant background with a slowly rotating digital Earth globe made of glowing green dots, thin orbital rings, and small artificial satellites orbiting it, blue and green data nodes pulsing, cinematic tech motion graphics, then the brand feeling emerging, no text.
+
+**Escena 3 — Parcelas sobre satélite:**
+> Overhead top-down view of farmland transitioning into a satellite map interface where a green crop-field polygon is being drawn with a fingertip on a tablet, realistic screen glow, clean modern UI in green and white, agtech, no readable text.
+
+**Escena 4 — Riego inteligente (agua):**
+> Slow-motion water drops falling from a drip-irrigation emitter onto dark soil with young green seedlings, sunlight refracting through the drops, blue and green color grade, macro lens, hopeful and precise, no text.
+
+**Escena 5 — Salud de cultivos (satélite/semáforo):**
+> Split-screen style transition: on the left a dry cracked field with withered brown crops, on the right the same field lush and green with healthy plants, satellite view zooming in, concept of crop health recovery, cinematic aerial drone shot, no text.
+
+**Escena 6 — Alerta de helada (solución):**
+> Nighttime agricultural field covered in frost under a cold blue moonlight, a smartphone screen glowing with a red alert notification in the foreground, then sunrise melting the frost on green crops, dramatic and hopeful, no readable text.
+
+**Escena 7 — Beneficios rápidos (todo en una app):**
+> Fast montage motion graphics of modern agritech dashboards floating in 3D space: weather chart, water irrigation calculator, PDF report icon, green checkmarks, floating cards with soft shadows, clean UI concept, green and blue accents, no readable text.
+
+**Escena 8 — Cierre esperanzador (CTA):**
+> A smiling farmer standing confidently in a vast lush green field at golden hour, tablet in hand, looking at the horizon, cinematic wide shot, warm sunlight, hopeful mood, shallow depth of field, brand green tones, no text.
+
+### 8.3 Tips finales de generación
+
+| Tema | Recomendación |
+|------|---------------|
+| **Modelo** | Veo 3 (calidad + audio), Sora (realismo), Runway Gen-4 (control e image-to-video), Kling (buen coste) |
+| **Relación de aspecto** | Genera en **16:9** para web/YouTube; si es para Reels/TikTok pide **9:16** en el prompt |
+| **Sin texto inventado** | Añade *"no readable text, no logos, no watermarks"* — tú agregas los textos en el editor |
+| **Consistencia de marca** | Repite al inicio de cada prompt: *"professional agritech ad, green #22c55e and blue #3b82f6 color palette"* |
+| **Ensamblado** | Une los clips en **CapCut/Descript**, pon la narración (ElevenLabs con la voz del guion), textos en Inter y exporta 1080p |
+| **Grabaciones reales** | Donde el guion pide la app (escenas 3, 4, 5, 7), usa **capturas reales** de `agriplatform-web.onrender.com` en vez de IA: se ve más creíble |
+
+---
+
 ## Resumen rápido (checklist antes de publicar)
 
 - [ ] Paleta verde `#22c55e` + azul `#3b82f6` respetada.
@@ -327,6 +386,7 @@ Copia y pega estos textos al subir el video:
 - [ ] Versión 16:9 y versión 9:16 exportadas.
 - [ ] Subtítulos quemados (para ver sin sonido).
 - [ ] Copy de redes listo (Parte 7).
+- [ ] Prompts de IA listos y clips generados (Parte 8) — o capturas reales para las escenas de la app.
 
 ---
 

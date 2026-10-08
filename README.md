@@ -444,8 +444,9 @@ Cada `git push` a `main` redespliega automáticamente los servicios modificados.
   Sprout, mensajes clave con cifras reales), guion escena por escena de
   **90 s** (problema → presentación → parcelas satelite → riego FAO-56 →
   NDVI → alertas → cierre) y **versión corta 30 s** vertical para redes,
-  consejos de producción y copy para publicar. Enlazado desde el README y
-  la wiki.
+  consejos de producción y copy para publicar. **Parte 8**: prompts
+  listos para pegar en Veo 3 / Sora / Runway / Kling (maestro bilingüe +
+  8 escenas), con tips de generación. Enlazado desde el README y la wiki.
 
 ### 2026-10-08 — Ajustes de landing (mapa, satélites, privacidad, plantas) + wiki de usuario (`dev`)
 
