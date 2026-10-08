@@ -2,6 +2,16 @@
 
 Sistema completo de gestión agrícola con módulo de agua y riego.
 
+## 📚 Documentación para usuarios (Wiki)
+
+Si buscas **cómo usar AgriPlatform** o quieres conocer el proyecto a fondo, entra a la wiki:
+
+**👉 [docs/wiki/README.md](docs/wiki/README.md)**
+
+Incluye: qué es la plataforma y sus beneficios, inicio rápido, manuales de cada módulo (parcelas, clima y riego, salud de cultivos, suelos, alertas, análisis), planes y precios, privacidad, glosario técnico y preguntas frecuentes — con lenguaje sencillo y ejemplos.
+
+> La documentación de usuarios vive en `dev`; la producción (`main`) solo lleva la app desplegada.
+
 ## Flujo de ramas
 
 | Rama | Uso |
