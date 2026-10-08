@@ -18,6 +18,9 @@ export default async function run(page) {
   const metrics = await page.locator('[data-testid="landing-metrics"]').innerText().catch(() => '');
   t('LANDING: métricas (prod)', /microservicios/.test(metrics), metrics.slice(0, 60).replace(/\n/g, ' '));
 
+  t('LANDING: sección de video (prod)', await page.locator('[data-testid="landing-video"]').isVisible().catch(() => false));
+  t('LANDING: botón play video (prod)', (await page.locator('[data-testid="landing-video-play"]').count()) > 0);
+
   const modCards = await page.locator('#modulos .rounded-2xl').count();
   t('LANDING: ≥6 módulos (prod)', modCards >= 6, `cards=${modCards}`);
 
