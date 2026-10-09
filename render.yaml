@@ -81,6 +81,28 @@ services:
         fromDatabase:
           name: agriplatform-db
           property: connectionString
+      # Fase D2 — cron de alertas automáticas + email. El cron pide el clima a
+      # ms-climate por HTTP; si CLIMATE_SERVICE_URL falta, usa localhost (solo dev).
+      - key: CLIMATE_SERVICE_URL
+        value: https://agriplatform-climate.onrender.com
+      # Desactiva el cron (default: activo). Útil para debugging.
+      - key: ALERTS_CRON_ENABLED
+        value: "true"
+      # SMTP de Gmail para alertas por correo (mismo patrón que agriplatform-api).
+      # Se configuran en el dashboard → agriplatform-advisory → Environment.
+      # Si faltan, los emails se OMITEN en silencio (el cron sigue generando alertas).
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: APP_URL
+        sync: false
 
   # ---------- Base de Conocimiento (NestJS) ----------
   - type: web

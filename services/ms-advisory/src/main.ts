@@ -6,6 +6,10 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  // Permite cierre limpio (graceful shutdown) al recibir señal: relevante con
+  // el cron de alertas para no cortar un ciclo a medias.
+  app.enableShutdownHooks();
+
   app.enableCors();
 
   app.useGlobalPipes(new ValidationPipe({

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
+import { EnsureSchemaService } from './ensure-schema.service';
 
 @Module({
   imports: [
@@ -35,5 +36,8 @@ import { ConfigService } from '@nestjs/config';
       },
     }),
   ],
+  // DDL idempotente (ADD COLUMN IF NOT EXISTS) al arrancar: en prod
+  // (synchronize=false) es la única vía de mantener el esquema al día.
+  providers: [EnsureSchemaService],
 })
 export class DatabaseModule {}
