@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/authStore';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import ServiceStatusBanner from '@/components/services/ServiceStatusBanner';
+import EmailVerifyBanner from '@/components/auth/EmailVerifyBanner';
 
 export default function Layout() {
   const { isAuthenticated } = useAuthStore();
@@ -25,6 +26,7 @@ export default function Layout() {
         <Header onMenuClick={() => setMobileMenuOpen(true)} />
         <ServiceStatusBanner />
         <main className="p-4 md:p-6">
+          <EmailVerifyBanner />
           <Outlet />
         </main>
       </div>

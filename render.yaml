@@ -43,6 +43,26 @@ services:
       # dirección de depósito USDT-BEP20 de Binance) en Environment del servicio.
       - key: PAYMENTS_MODE
         value: demo
+      # Fase D1 — email (nodemailer / SMTP). NO se fija aquí (credenciales).
+      # Configúralo en el dashboard de Render → agriplatform-api → Environment:
+      #   SMTP_HOST=smtp.gmail.com  SMTP_PORT=465
+      #   SMTP_USER=<tu correo>     SMTP_PASS=<contraseña de aplicación de Gmail>
+      #   EMAIL_FROM=AgriPlatform <tu correo>
+      #   APP_URL=https://agriplatform-web.onrender.com
+      # Si faltan, el envío se OMITE en silencio (el registro/login siguen funcionando).
+      # En Gmail: activa 2FA y crea una "Contraseña de aplicación" (Google → Seguridad).
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: APP_URL
+        sync: false
 
   # ---------- Servicio de Asesoría (NestJS) ----------
   - type: web

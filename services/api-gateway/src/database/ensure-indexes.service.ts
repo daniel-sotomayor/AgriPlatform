@@ -1,10 +1,10 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
-// CREATE INDEX IF NOT EXISTS: seguro ante re-arranques y ante synchronize.
-// En producción (synchronize=false) es la única vía para garantizar los
-// índices de los listados más consultados; en desarrollo convive con los
-// índices que crea TypeORM por decorador sin duplicarlos (mismo nombre).
+// CREATE INDEX IF NOT EXISTS / ADD COLUMN IF NOT EXISTS: seguro ante
+// re-arranques y ante synchronize. En producción (synchronize=false) es la
+// única vía para mantener el esquema; en desarrollo convive con lo que crea
+// TypeORM por decorador sin duplicarlos (mismo nombre).
 const INDEX_STATEMENTS: string[] = [
   // GET /parcels: lista por usuario ordenada por fecha de creación
   `CREATE INDEX IF NOT EXISTS "IDX_parcels_user_created" ON "parcels" ("user_id", "created_at" DESC)`,
@@ -25,6 +25,12 @@ const INDEX_STATEMENTS: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS "IDX_testimonials_created" ON testimonials (created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS "IDX_testimonials_user" ON testimonials (user_id)`,
+  // Fase D1 — verificación de correo y restablecimiento de contraseña.
+  // En prod (synchronize=false) estas columnas no las crea TypeORM: aquí sí.
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "verification_token" varchar(128)`,
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "verification_expires_at" timestamptz`,
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "reset_token" varchar(128)`,
+  `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "reset_expires_at" timestamptz`,
 ];
 
 @Injectable()

@@ -21,6 +21,9 @@ import PrivacyPage from '@/pages/PrivacyPage';
 import TerritorialPlanningPage from '@/pages/TerritorialPlanningPage';
 import SoilConservationPage from '@/pages/SoilConservationPage';
 import CheckoutPage from '@/pages/CheckoutPage';
+import VerifyEmailPage from '@/pages/VerifyEmailPage';
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import CookieBanner from '@/components/legal/CookieBanner';
 import PrivacyModal from '@/components/legal/PrivacyModal';
 import { useEffect } from 'react';
@@ -47,6 +50,9 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route
           element={
             <ProtectedRoute>

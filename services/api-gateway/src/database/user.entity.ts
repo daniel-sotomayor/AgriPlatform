@@ -48,6 +48,21 @@ export class User {
   @Column({ name: 'email_verified', type: 'boolean', default: false })
   email_verified: boolean;
 
+  // Token aleatorio de verificación de correo (caduca en 24 h).
+  // Se limpia al verificar (o al regenerar uno nuevo).
+  @Column({ name: 'verification_token', type: 'varchar', length: 128, nullable: true })
+  verification_token: string | null;
+
+  @Column({ name: 'verification_expires_at', type: 'timestamptz', nullable: true })
+  verification_expires_at: Date | null;
+
+  // Token aleatorio de restablecimiento de contraseña (caduca en 1 h).
+  @Column({ name: 'reset_token', type: 'varchar', length: 128, nullable: true })
+  reset_token: string | null;
+
+  @Column({ name: 'reset_expires_at', type: 'timestamptz', nullable: true })
+  reset_expires_at: Date | null;
+
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
 

@@ -94,6 +94,33 @@ class UpdateProfileDto {
   phone?: string;
 }
 
+export class VerifyEmailDto {
+  @IsString()
+  @MinLength(16)
+  token: string;
+}
+
+export class ResendVerificationDto {
+  @IsEmail()
+  email: string;
+}
+
+export class ForgotPasswordDto {
+  @IsEmail()
+  email: string;
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  @MinLength(16)
+  token: string;
+
+  @IsString()
+  @MinLength(8, { message: PASSWORD_MESSAGE })
+  @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE })
+  new_password: string;
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -120,6 +147,42 @@ export class AuthController {
       registerDto.password,
       registerDto.full_name,
     );
+  }
+
+  // ── Verificación de correo y restablecimiento de contraseña ──────────────
+
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @Post('verify-email')
+  @ApiOperation({ summary: 'Verify email address using the token sent by email' })
+  @ApiResponse({ status: 201, description: 'Email verified' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired token' })
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
+  }
+
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @Post('resend-verification')
+  @ApiOperation({ summary: 'Resend the email verification link' })
+  @ApiResponse({ status: 201, description: 'Generic success (does not reveal if email exists)' })
+  async resendVerification(@Body() dto: ResendVerificationDto) {
+    return this.authService.resendVerification(dto.email);
+  }
+
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @Post('forgot-password')
+  @ApiOperation({ summary: 'Request a password reset link (generic response)' })
+  @ApiResponse({ status: 201, description: 'Generic success (does not reveal if email exists)' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto.email);
+  }
+
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Post('reset-password')
+  @ApiOperation({ summary: 'Set a new password using the reset token' })
+  @ApiResponse({ status: 201, description: 'Password updated' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired token, or invalid password' })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto.token, dto.new_password);
   }
 
   @Throttle({ default: { ttl: 60_000, limit: 20 } })

@@ -4,16 +4,19 @@ import {
   UnauthorizedException,
   ConflictException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { User } from '../database/user.entity';
 import { Parcel } from '../database/parcel.entity';
 import { PaymentMethod } from '../payments/payment-method.entity';
 import { PaymentIntent } from '../payments/payment-intent.entity';
+import { EmailService } from '../email/email.service';
 
 export interface UserPayload {
   sub: string;
@@ -23,12 +26,18 @@ export interface UserPayload {
 
 export type { User };
 
+// Vigencia de los tokens de correo (en milisegundos).
+const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 h
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 h
+
 @Injectable()
 export class AuthService implements OnModuleInit {
   private googleClient: OAuth2Client | null = null;
+  private readonly logger = new Logger(AuthService.name);
 
   constructor(
     private jwtService: JwtService,
+    private emailService: EmailService,
     @InjectRepository(User) private usersRepo: Repository<User>,
     @InjectRepository(Parcel) private parcelsRepo: Repository<Parcel>,
     @InjectRepository(PaymentMethod) private paymentMethodsRepo: Repository<PaymentMethod>,
@@ -134,6 +143,7 @@ export class AuthService implements OnModuleInit {
       throw new ConflictException('Email already registered');
     }
 
+    const verificationToken = this.newToken();
     const newUser = this.usersRepo.create({
       email,
       password_hash: await bcrypt.hash(password, 10),
@@ -143,10 +153,118 @@ export class AuthService implements OnModuleInit {
       avatar: null,
       is_active: true,
       email_verified: false,
+      verification_token: verificationToken,
+      verification_expires_at: new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS),
     });
     await this.usersRepo.save(newUser);
 
+    // Fire-and-forget: un fallo de SMTP no debe impedir el registro.
+    // (El usuario queda operativo con un banner "verifica tu correo".)
+    void this.emailService.sendVerificationEmail(newUser.email, newUser.full_name, verificationToken);
+
     return this.buildAuthResponse(newUser);
+  }
+
+  /** Verifica el correo con el token recibido por email (flujo público). */
+  async verifyEmail(token: string) {
+    if (!token || token.length < 16) {
+      throw new BadRequestException('Token de verificación inválido');
+    }
+    const user = await this.usersRepo.findOne({ where: { verification_token: token } });
+    if (!user) {
+      throw new BadRequestException('El enlace de verificación no es válido o ya fue usado');
+    }
+    if (
+      !user.verification_expires_at ||
+      user.verification_expires_at.getTime() < Date.now()
+    ) {
+      throw new BadRequestException('El enlace de verificación ha expirado. Solicita uno nuevo.');
+    }
+
+    user.email_verified = true;
+    user.verification_token = null;
+    user.verification_expires_at = null;
+    await this.usersRepo.save(user);
+
+    void this.emailService.sendWelcomeEmail(user.email, user.full_name);
+
+    return {
+      success: true,
+      message: 'Correo verificado correctamente',
+      email: user.email,
+    };
+  }
+
+  /** Regenera y reenvía el correo de verificación (throttle 1/min en controller). */
+  async resendVerification(email: string) {
+    const user = await this.usersRepo.findOne({ where: { email } });
+    // Respuesta genérica: no revelar si el correo está registrado.
+    if (!user) {
+      return {
+        success: true,
+        message: 'Si el correo está registrado, le enviamos un enlace de verificación',
+      };
+    }
+    if (user.email_verified) {
+      return { success: true, message: 'Este correo ya está verificado' };
+    }
+
+    const token = this.newToken();
+    user.verification_token = token;
+    user.verification_expires_at = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
+    await this.usersRepo.save(user);
+    void this.emailService.sendVerificationEmail(user.email, user.full_name, token);
+
+    return {
+      success: true,
+      message: 'Si el correo está registrado, le enviamos un enlace de verificación',
+    };
+  }
+
+  /** Inicia el restablecimiento de contraseña. Siempre responde 200 genérico. */
+  async forgotPassword(email: string) {
+    const user = await this.usersRepo.findOne({ where: { email } });
+    if (user && user.is_active !== false) {
+      const token = this.newToken();
+      user.reset_token = token;
+      user.reset_expires_at = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+      await this.usersRepo.save(user);
+      void this.emailService.sendPasswordResetEmail(user.email, user.full_name, token);
+    }
+    return {
+      success: true,
+      message: 'Si el correo está registrado, le enviamos un enlace para restablecer la contraseña',
+    };
+  }
+
+  /** Aplica la nueva contraseña usando el token del correo de reset. */
+  async resetPassword(token: string, newPassword: string) {
+    if (!token || token.length < 16) {
+      throw new BadRequestException('Token de restablecimiento inválido');
+    }
+    const user = await this.usersRepo.findOne({ where: { reset_token: token } });
+    if (!user) {
+      throw new BadRequestException(
+        'El enlace de restablecimiento no es válido o ya fue usado',
+      );
+    }
+    if (!user.reset_expires_at || user.reset_expires_at.getTime() < Date.now()) {
+      throw new BadRequestException(
+        'El enlace de restablecimiento ha expirado. Solicita uno nuevo.',
+      );
+    }
+
+    user.password_hash = await bcrypt.hash(newPassword, 10);
+    user.reset_token = null;
+    user.reset_expires_at = null;
+    await this.usersRepo.save(user);
+
+    this.logger.log(`Contraseña restablecida para ${user.email}`);
+    return { success: true, message: 'Contraseña actualizada correctamente' };
+  }
+
+  private newToken(): string {
+    return randomBytes(32).toString('hex');
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string) {
@@ -381,6 +499,7 @@ export class AuthService implements OnModuleInit {
         plan: user.plan || 'free',
         plan_expires_at: user.plan_expires_at ?? null,
         has_password: Boolean(user.password_hash),
+        email_verified: Boolean(user.email_verified),
       },
     };
   }
@@ -475,6 +594,7 @@ export class AuthService implements OnModuleInit {
     plan?: string;
     plan_expires_at?: Date | null;
     has_password?: boolean;
+    email_verified?: boolean;
   } | null> {
     const user = await this.usersRepo.findOne({ where: { id: userId } });
     if (!user) return null;
@@ -498,6 +618,7 @@ export class AuthService implements OnModuleInit {
       plan: user.plan || 'free',
       plan_expires_at: user.plan_expires_at ?? null,
       has_password: Boolean(user.password_hash),
+      email_verified: Boolean(user.email_verified),
     };
   }
 }
