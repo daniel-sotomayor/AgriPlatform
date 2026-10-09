@@ -6,6 +6,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import * as fsPromises from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import { LayersService } from './layers.service';
 
 // typeorm/@nestjs/typeorm son ESM-only: Jest (CJS) no los parsea → stub local
@@ -22,11 +23,9 @@ jest.mock('typeorm', () => ({
   UpdateDateColumn: () => () => undefined,
   Index: () => () => undefined,
 }));
-// Los archivos de prueba no existen en disco: stub del lector de blobs
-jest.mock('node:fs', () => ({
-  ...jest.requireActual('node:fs'),
-  openAsBlob: jest.fn().mockResolvedValue(new Blob(['x'])),
-}));
+// El upload hacia ms-gis usa un Readable (streaming multipart vía
+// http.request): el transporte se espía en cada test, así que
+// createReadStream jamás abre el archivo.
 
 const GPKG_FILE = { path: '/tmp/layer-test.gpkg', originalname: 'predios.gpkg', size: 1024 };
 
@@ -71,6 +70,7 @@ describe('LayersService (Fase G)', () => {
   let dataSource: any;
   let config: any;
   let fetchMock: jest.Mock;
+  let postSpy: jest.SpyInstance;
   let unlinkSpy: jest.SpyInstance;
 
   beforeEach(() => {
@@ -96,23 +96,28 @@ describe('LayersService (Fase G)', () => {
     fetchMock = jest.fn();
     (global as any).fetch = fetchMock;
     service = new LayersService(layersRepo, dataSource, config);
+    // Transporte del upload hacia ms-gis (streaming http.request): se espía
+    // para no hacer red ni leer el archivo de prueba.
+    postSpy = jest.spyOn(service as any, 'postFormStream');
     unlinkSpy = jest.spyOn(fsPromises, 'unlink').mockResolvedValue(undefined);
   });
 
   afterEach(() => {
+    postSpy.mockRestore();
     unlinkSpy.mockRestore();
     delete (global as any).fetch;
   });
 
   describe('upload', () => {
     it('parsea con ms-gis y registra la capa como parsed', async () => {
-      fetchMock.mockResolvedValue(jsonResponse(PARSED_OK));
+      postSpy.mockResolvedValue({ status: 200, body: PARSED_OK });
 
       const res: any = await service.upload('u1', GPKG_FILE);
 
-      expect(fetchMock).toHaveBeenCalledWith(
+      expect(postSpy).toHaveBeenCalledWith(
         'http://gis:8016/api/v1/gis/parse',
-        expect.objectContaining({ method: 'POST' }),
+        expect.any(Readable),
+        expect.stringContaining('multipart/form-data; boundary='),
       );
       expect(layersRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -134,25 +139,25 @@ describe('LayersService (Fase G)', () => {
       await expect(
         service.upload('u1', { path: '/tmp/a.txt', originalname: 'a.txt' }),
       ).rejects.toThrow(UnsupportedMediaTypeException);
-      expect(fetchMock).not.toHaveBeenCalled();
+      expect(postSpy).not.toHaveBeenCalled();
     });
 
     it('rechaza archivos sobre LAYER_MAX_FILE_MB', async () => {
       await expect(
         service.upload('u1', { ...GPKG_FILE, size: 600 * 1024 * 1024 }),
       ).rejects.toThrow(PayloadTooLargeException);
-      expect(fetchMock).not.toHaveBeenCalled();
+      expect(postSpy).not.toHaveBeenCalled();
     });
 
     it('convierte errores 415 de ms-gis en UnsupportedMediaTypeException', async () => {
-      fetchMock.mockResolvedValue(jsonResponse({ detail: 'driver no soportado' }, 415));
+      postSpy.mockResolvedValue({ status: 415, body: { detail: 'driver no soportado' } });
       await expect(service.upload('u1', GPKG_FILE)).rejects.toThrow(
         UnsupportedMediaTypeException,
       );
     });
 
     it('ms-gis caído → BadGatewayException', async () => {
-      fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
+      postSpy.mockRejectedValue(new Error('ECONNREFUSED'));
       await expect(service.upload('u1', GPKG_FILE)).rejects.toThrow(
         'El servicio de análisis GIS no está disponible',
       );

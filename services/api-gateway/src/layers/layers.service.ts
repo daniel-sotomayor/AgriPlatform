@@ -11,9 +11,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
-import { openAsBlob } from 'node:fs';
+import { createReadStream } from 'node:fs';
+import * as http from 'node:http';
+import * as https from 'node:https';
 import * as nodePath from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { Layer } from '../database/layer.entity';
 import { Parcel } from '../database/parcel.entity';
 import { calculateAreaHa, isImportableGeometry, pickNameFromProperties } from './geo';
@@ -223,33 +228,104 @@ export class LayersService {
 
   // ── Cliente HTTP a ms-gis ─────────────────────────────────────────────────
 
+  // Multipart en streaming puro (RFC 7578). `fetch` con FormData/Blob o con
+  // ReadableStream bufferiza el archivo completo en RAM (medido: 555–631 MB
+  // de RSS para 485 MB, incluso con duplex:'half') y la instancia de Render
+  // (512 MB) muere por OOM → 502/503. `http.request` + `pipeline` mantiene
+  // el RSS plano (medido: 126 MB para los mismos 485 MB).
+  private multipartSource(
+    filePath: string,
+    originalname: string,
+    contentType: string,
+  ): { source: Readable; contentType: string } {
+    const boundary = `----agri-${randomUUID()}`;
+    const safeName = originalname.replace(/[\r\n"\\]/g, '_');
+    const head = Buffer.from(
+      `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="file"; filename="${safeName}"\r\n` +
+        `Content-Type: ${contentType}\r\n\r\n`,
+    );
+    const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+    const source = Readable.from(
+      (async function* () {
+        // Dentro del generador: el fd solo se abre si el cuerpo se consume.
+        const fileStream = createReadStream(filePath);
+        yield head;
+        for await (const chunk of fileStream) yield chunk as Buffer;
+        yield tail;
+      })(),
+      { objectMode: false },
+    );
+    return { source, contentType: `multipart/form-data; boundary=${boundary}` };
+  }
+
+  // POST con cuerpo en streaming y respuesta JSON en memoria (respuestas de
+  // ms-gis: metadata + preview de ≤200 features, siempre pequeñas).
+  private postFormStream(
+    urlStr: string,
+    source: Readable,
+    contentType: string,
+  ): Promise<{ status: number; body: any }> {
+    const url = new URL(urlStr);
+    const transport = url.protocol === 'https:' ? https : http;
+    return new Promise((resolve, reject) => {
+      const req = transport.request(
+        {
+          protocol: url.protocol,
+          hostname: url.hostname,
+          port: url.port || (url.protocol === 'https:' ? 443 : 80),
+          path: `${url.pathname}${url.search}`,
+          method: 'POST',
+          headers: { 'Content-Type': contentType },
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => {
+            const raw = Buffer.concat(chunks).toString('utf8');
+            let body: any = null;
+            if (raw) {
+              try {
+                body = JSON.parse(raw);
+              } catch {
+                body = { detail: raw.slice(0, 500) };
+              }
+            }
+            resolve({ status: res.statusCode ?? 0, body });
+          });
+          res.on('error', reject);
+        },
+      );
+      req.on('error', reject);
+      pipeline(source, req).catch(reject);
+    });
+  }
+
   private async sendToGis(
     route: string,
     file: { path: string; originalname: string },
     ext: string,
   ): Promise<GisParseResponse> {
-    let form: FormData;
+    let form: { source: Readable; contentType: string };
     try {
-      const blob = await openAsBlob(file.path, { type: contentTypeFor(ext) });
-      form = new FormData();
-      form.append('file', blob, file.originalname);
+      form = this.multipartSource(file.path, file.originalname, contentTypeFor(ext));
     } catch (error) {
       throw new BadGatewayException(
         `No se pudo leer el archivo temporal: ${(error as Error).message}`,
       );
     }
 
-    let res: Response;
+    let res: { status: number; body: any };
     try {
-      res = await fetch(`${this.gisUrl}${route}`, { method: 'POST', body: form });
+      res = await this.postFormStream(`${this.gisUrl}${route}`, form.source, form.contentType);
     } catch (error) {
       this.logger.error(`ms-gis inaccesible (${this.gisUrl}${route}): ${(error as Error).message}`);
       throw new BadGatewayException('El servicio de análisis GIS no está disponible');
     }
-    if (!res.ok) {
-      throw await this.gisError(res);
+    if (res.status < 200 || res.status >= 300) {
+      throw this.gisStatusError(res.status, res.body?.detail);
     }
-    return (await res.json()) as GisParseResponse;
+    return res.body as GisParseResponse;
   }
 
   private async callGisExport(
@@ -283,10 +359,15 @@ export class LayersService {
     } catch {
       detail = '';
     }
-    if (res.status === 415) return new UnsupportedMediaTypeException(detail || 'Formato no soportado');
-    if (res.status === 400) return new BadRequestException(detail || 'Archivo inválido');
-    if (res.status === 413) return new PayloadTooLargeException(detail || 'Archivo demasiado grande');
-    this.logger.error(`ms-gis devolvió ${res.status}: ${detail}`);
+    return this.gisStatusError(res.status, detail);
+  }
+
+  private gisStatusError(status: number, detail?: string): Error {
+    const message = typeof detail === 'string' ? detail : '';
+    if (status === 415) return new UnsupportedMediaTypeException(message || 'Formato no soportado');
+    if (status === 400) return new BadRequestException(message || 'Archivo inválido');
+    if (status === 413) return new PayloadTooLargeException(message || 'Archivo demasiado grande');
+    this.logger.error(`ms-gis devolvió ${status}: ${message}`);
     return new BadGatewayException('Error al procesar la capa GIS');
   }
 
