@@ -73,7 +73,7 @@ services:
     rootDir: ./services/ms-advisory
     buildCommand: npm install --include=dev && npm run build
     startCommand: node dist/main.js
-    healthCheckPath: /api
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production

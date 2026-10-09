@@ -6,6 +6,7 @@ import { IrrigationModule } from './modules/irrigation/irrigation.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CommonModule } from './common/common.module';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -17,5 +18,6 @@ import { CommonModule } from './common/common.module';
     AlertsModule,
     NotificationsModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}
