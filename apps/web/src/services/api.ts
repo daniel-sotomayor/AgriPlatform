@@ -42,6 +42,12 @@ export const authAPI = {
   updatePlan: (plan: 'free' | 'pro' | 'business') => api.patch('/auth/plan', { plan }),
   updateProfile: (data: { full_name?: string; phone?: string }) => api.patch('/auth/profile', data),
   exportData: () => api.get('/auth/export'),
+  // Verificación de correo y restablecimiento de contraseña (flujos públicos)
+  verifyEmail: (token: string) => api.post('/auth/verify-email', { token }),
+  resendVerification: (email: string) => api.post('/auth/resend-verification', { email }),
+  forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (token: string, new_password: string) =>
+    api.post('/auth/reset-password', { token, new_password }),
 };
 
 // Testimonios de la landing (GET público; POST/DELETE requieren sesión)

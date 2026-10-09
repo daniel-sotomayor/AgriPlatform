@@ -129,6 +129,14 @@ describe('AuthService', () => {
     else process.env.GOOGLE_CLIENT_ID = clientId;
   };
 
+  // Fake de EmailService: registra los correos enviados sin tocar SMTP.
+  const emailService = {
+    sendVerificationEmail: jest.fn().mockResolvedValue(true),
+    sendPasswordResetEmail: jest.fn().mockResolvedValue(true),
+    sendWelcomeEmail: jest.fn().mockResolvedValue(true),
+    isConfigured: true,
+  };
+
   const mockVerifyIdToken = (payload: any) => {
     const client = { verifyIdToken: jest.fn().mockResolvedValue({ getPayload: () => payload }) };
     (service as any).googleClient = client;
@@ -141,6 +149,9 @@ describe('AuthService', () => {
     paymentsRepo = new FakePaymentMethodsRepo();
     paymentIntentsRepo = new FakePaymentIntentsRepo();
     setupTokenStore.clear();
+    emailService.sendVerificationEmail.mockClear();
+    emailService.sendPasswordResetEmail.mockClear();
+    emailService.sendWelcomeEmail.mockClear();
     repo.users.push({
       id: randomUUID(),
       email: 'daniel@agriplatform.com',
@@ -155,6 +166,7 @@ describe('AuthService', () => {
     });
     service = new AuthService(
       jwtService as any,
+      emailService as any,
       repo as any,
       parcelsRepo as any,
       paymentsRepo as any,
@@ -203,6 +215,147 @@ describe('AuthService', () => {
       expect(stored).toBeDefined();
       expect(stored.password_hash).not.toBe('secret123');
       expect(await bcrypt.compare('secret123', stored.password_hash)).toBe(true);
+    });
+
+    it('register guarda token de verificación y envía el correo (email_verified=false)', async () => {
+      const res: any = await service.register('verificar@test.com', 'secret123', 'Verifica');
+      expect(res.user.email_verified).toBe(false);
+
+      const stored = repo.users.find((u) => u.email === 'verificar@test.com')!;
+      expect(stored.verification_token).toBeTruthy();
+      expect(stored.verification_token).toHaveLength(64); // randomBytes(32).hex
+      expect(stored.verification_expires_at!.getTime()).toBeGreaterThan(Date.now());
+      expect(emailService.sendVerificationEmail).toHaveBeenCalledWith(
+        'verificar@test.com',
+        'Verifica',
+        stored.verification_token,
+      );
+    });
+  });
+
+  describe('verifyEmail / resendVerification', () => {
+    const registerNew = async (email: string) => {
+      await service.register(email, 'secret123', 'Usuario Nuevo');
+      return repo.users.find((u) => u.email === email)!;
+    };
+
+    it('verifica el correo con el token válido y limpia el token', async () => {
+      const user = await registerNew('ok@test.com');
+      const res: any = await service.verifyEmail(user.verification_token!);
+      expect(res.success).toBe(true);
+      expect(res.email).toBe('ok@test.com');
+
+      const stored = repo.users.find((u) => u.email === 'ok@test.com')!;
+      expect(stored.email_verified).toBe(true);
+      expect(stored.verification_token).toBeNull();
+      expect(stored.verification_expires_at).toBeNull();
+      expect(emailService.sendWelcomeEmail).toHaveBeenCalledWith('ok@test.com', 'Usuario Nuevo');
+    });
+
+    it('rechaza token inválido o inexistente', async () => {
+      await expect(service.verifyEmail('f'.repeat(64))).rejects.toThrow(BadRequestException);
+    });
+
+    it('rechaza token expirado', async () => {
+      const user = await registerNew('exp@test.com');
+      user.verification_expires_at = new Date(Date.now() - 1000);
+      await expect(service.verifyEmail(user.verification_token!)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(repo.users.find((u) => u.email === 'exp@test.com')!.email_verified).toBe(false);
+    });
+
+    it('resendVerification genera token nuevo y envía correo (no revela si existe)', async () => {
+      const user = await registerNew('resend@test.com');
+      const oldToken = user.verification_token;
+      const res: any = await service.resendVerification('resend@test.com');
+      expect(res.success).toBe(true);
+
+      const stored = repo.users.find((u) => u.email === 'resend@test.com')!;
+      expect(stored.verification_token).not.toBe(oldToken);
+      expect(emailService.sendVerificationEmail).toHaveBeenCalledTimes(2); // registro + resend
+    });
+
+    it('resendVerification responde genérico con correo inexistente (sin error)', async () => {
+      const res: any = await service.resendVerification('nadie@test.com');
+      expect(res.success).toBe(true);
+      expect(emailService.sendVerificationEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('forgotPassword / resetPassword', () => {
+    const registerNew = async (email: string) => {
+      await service.register(email, 'secret123', 'Usuario');
+      return repo.users.find((u) => u.email === email)!;
+    };
+
+    it('forgotPassword guarda token y envía correo de reset', async () => {
+      const user = await registerNew('forgot@test.com');
+      const res: any = await service.forgotPassword('forgot@test.com');
+      expect(res.success).toBe(true);
+
+      const stored = repo.users.find((u) => u.email === 'forgot@test.com')!;
+      expect(stored.reset_token).toBeTruthy();
+      expect(stored.reset_token).not.toBe(user.verification_token);
+      expect(stored.reset_expires_at!.getTime()).toBeGreaterThan(Date.now());
+      expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith(
+        'forgot@test.com',
+        'Usuario',
+        stored.reset_token,
+      );
+    });
+
+    it('forgotPassword responde genérico con correo inexistente', async () => {
+      const res: any = await service.forgotPassword('nadie@test.com');
+      expect(res.success).toBe(true);
+      expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it('resetPassword aplica la nueva contraseña y limpia el token', async () => {
+      const user = await registerNew('reset@test.com');
+      await service.forgotPassword('reset@test.com');
+      const token = repo.users.find((u) => u.email === 'reset@test.com')!.reset_token!;
+
+      const res: any = await service.resetPassword(token, 'NuevaClave.1');
+      expect(res.success).toBe(true);
+
+      const stored = repo.users.find((u) => u.email === 'reset@test.com')!;
+      expect(await bcrypt.compare('NuevaClave.1', stored.password_hash)).toBe(true);
+      expect(await bcrypt.compare('secret123', stored.password_hash)).toBe(false);
+      expect(stored.reset_token).toBeNull();
+      expect(stored.reset_expires_at).toBeNull();
+
+      // La nueva clave abre sesión
+      await expect(service.login('reset@test.com', 'NuevaClave.1')).resolves.toBeTruthy();
+    });
+
+    it('resetPassword rechaza token expirado y no cambia la contraseña', async () => {
+      const user = await registerNew('exp-reset@test.com');
+      await service.forgotPassword('exp-reset@test.com');
+      const stored = repo.users.find((u) => u.email === 'exp-reset@test.com')!;
+      stored.reset_expires_at = new Date(Date.now() - 1000);
+
+      await expect(service.resetPassword(stored.reset_token!, 'NuevaClave.1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(await bcrypt.compare('secret123', stored.password_hash)).toBe(true);
+    });
+
+    it('resetPassword rechaza token inexistente', async () => {
+      await expect(service.resetPassword('f'.repeat(64), 'NuevaClave.1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('el token de reset es de un solo uso (no sirve dos veces)', async () => {
+      await registerNew('una-vez@test.com');
+      await service.forgotPassword('una-vez@test.com');
+      const token = repo.users.find((u) => u.email === 'una-vez@test.com')!.reset_token!;
+
+      await service.resetPassword(token, 'Primera.123');
+      await expect(service.resetPassword(token, 'Segunda.123')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 

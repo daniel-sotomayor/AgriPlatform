@@ -8,6 +8,7 @@ export interface User {
   has_password?: boolean;
   plan?: string;
   plan_expires_at?: string | null;
+  email_verified?: boolean;
 }
 
 export interface Parcel {

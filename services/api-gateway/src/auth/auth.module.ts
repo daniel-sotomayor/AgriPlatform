@@ -10,12 +10,14 @@ import { User } from '../database/user.entity';
 import { Parcel } from '../database/parcel.entity';
 import { PaymentMethod } from '../payments/payment-method.entity';
 import { PaymentIntent } from '../payments/payment-intent.entity';
+import { EmailModule } from '../email/email.module';
 import { resolveJwtSecret } from './jwt-secret';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, Parcel, PaymentMethod, PaymentIntent]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
+    EmailModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
