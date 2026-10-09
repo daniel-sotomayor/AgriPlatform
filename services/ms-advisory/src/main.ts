@@ -1,7 +1,13 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import * as dns from 'dns';
 import { AppModule } from './app.module';
+
+// Render tiene IPv6 parcialmente roto hacia el SMTP de Gmail (ENETUNREACH en
+// 2607:f8b0:...). Forzar IPv4 en la resolución DNS evita que nodemailer intente
+// el camino IPv6 y falle con timeout. Sin esto, el envío de correo es aleatorio.
+dns.setDefaultResultOrder('ipv4first');
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
