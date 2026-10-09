@@ -73,15 +73,34 @@ export class AuthService implements OnModuleInit {
    * para no destruir datos; un admin puede rehabilitarlas cambiándoles la
    * contraseña primero.
    */
+  /**
+   * IMPORTANTE: usa findOne con `select` limitado (id, email, is_active) para
+   * evitar una condición de carrera al arrancar. NestJS ejecuta todos los
+   * onModuleInit en paralelo; si aquí se seleccionara la entidad User completa y
+   * las columnas nuevas (verification_token, reset_token, etc.) aún no existieran
+   * porque EnsureIndexesService no terminó su ALTER TABLE, la app crashearía.
+   * Con select limitado la consulta solo referencia columnas originales. El
+   * try/catch garantiza que un fallo aquí nunca impida el arranque.
+   */
   private async disableDemoAccountsInProduction() {
     for (const email of AuthService.DEMO_EMAILS) {
-      const user = await this.usersRepo.findOne({ where: { email } });
-      if (user && user.is_active) {
-        user.is_active = false;
-        await this.usersRepo.save(user);
+      try {
+        const user = await this.usersRepo.findOne({
+          where: { email },
+          select: { id: true, email: true, is_active: true },
+        });
+        if (user && user.is_active) {
+          user.is_active = false;
+          await this.usersRepo.save(user);
+          console.warn(
+            `[AUTH] Cuenta demo desactivada en producción: ${email} ` +
+              '(su contraseña es pública; cámbiala antes de reactivarla)',
+          );
+        }
+      } catch (error) {
         console.warn(
-          `[AUTH] Cuenta demo desactivada en producción: ${email} ` +
-            '(su contraseña es pública; cámbiala antes de reactivarla)',
+          `[AUTH] No se pudo revisar/desactivar cuenta demo ${email}: ` +
+            `${(error as Error).message} (se reintentará en el próximo arranque)`,
         );
       }
     }
