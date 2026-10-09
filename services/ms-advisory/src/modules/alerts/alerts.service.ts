@@ -274,4 +274,51 @@ export class AlertsService {
     this.logger.log(`Alert ${alertId} dismissed`);
     return { success: true };
   }
+
+  /** Marca una alerta como leída (alimenta el badge de "no leídas" real). */
+  async markAsRead(alertId: string): Promise<{ success: boolean }> {
+    const alert = await this.alertsRepo.findOne({ where: { id: alertId } });
+    if (!alert) {
+      return { success: false };
+    }
+    if (!alert.is_read) {
+      alert.is_read = true;
+      await this.alertsRepo.save(alert);
+    }
+    return { success: true };
+  }
+
+  /**
+   * Alertas críticas/advertencia que aún no se han notificado por correo
+   * (notified_at IS NULL) dentro de una ventana de lookback (por defecto 24 h
+   * desde ahora). El cron las usa para enviar.
+   *
+   * NOTA: persistAlerts nunca recrea una alerta no dismisseada (dedupe), así
+   * que `created_at` queda fijo en la primera aparición. Por eso la ventana se
+   * mide desde `now` (no desde el inicio del ciclo): una alerta creada hace 1 h
+   * y aún no notificada sí entra, pero evitamos spamear historia antigua en el
+   * primer arranque tras configurar SMTP.
+   */
+  async getUnnotifiedAlerts(lookbackMs: number = 24 * 60 * 60 * 1000): Promise<Alert[]> {
+    const since = new Date(Date.now() - lookbackMs);
+    return this.alertsRepo
+      .createQueryBuilder('a')
+      .where('a.created_at >= :since', { since })
+      .andWhere('a.notified_at IS NULL')
+      .andWhere('a.severity IN (:...severities)', { severities: ['critical', 'warning'] })
+      .andWhere('a.is_dismissed = false')
+      .orderBy('a.created_at', 'DESC')
+      .getMany();
+  }
+
+  /** Marca alertas como notificadas (para no reenviar el mismo correo). */
+  async markNotified(alertIds: string[]): Promise<void> {
+    if (alertIds.length === 0) return;
+    await this.alertsRepo
+      .createQueryBuilder()
+      .update(Alert)
+      .set({ notified_at: () => 'now()' })
+      .whereInIds(alertIds)
+      .execute();
+  }
 }

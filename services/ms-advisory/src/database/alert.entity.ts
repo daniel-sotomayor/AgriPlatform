@@ -43,6 +43,11 @@ export class Alert {
   @Column({ name: 'is_dismissed', type: 'boolean', default: false })
   is_dismissed: boolean;
 
+  // Momento en que se envió el email de esta alerta (null = aún no notificada).
+  // El cron usa esto como fuente de verdad para no reenviar la misma alerta.
+  @Column({ name: 'notified_at', type: 'timestamptz', nullable: true })
+  notified_at: Date | null;
+
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
 }
