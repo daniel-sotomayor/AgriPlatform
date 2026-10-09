@@ -12,6 +12,7 @@ import {
   HelpCircle,
   Globe,
   Mountain,
+  Layers,
 } from 'lucide-react';
 import { useAlertStore } from '@/stores/alertStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -26,6 +27,7 @@ const navigation = [
   { name: 'Salud Cultivos', href: '/crop-health', icon: Sprout },
   { name: 'Análisis', href: '/analytics', icon: BarChart3 },
   { name: 'Plan Territorial', href: '/territorial', icon: Globe },
+  { name: 'Capas GIS', href: '/layers', icon: Layers },
   { name: 'Alertas', href: '/alerts', icon: Bell },
   { name: 'Noticias', href: '/news', icon: BookOpen },
 ];

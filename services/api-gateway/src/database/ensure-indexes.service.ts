@@ -5,7 +5,7 @@ import { DataSource } from 'typeorm';
 // re-arranques y ante synchronize. En producción (synchronize=false) es la
 // única vía para mantener el esquema; en desarrollo convive con lo que crea
 // TypeORM por decorador sin duplicarlos (mismo nombre).
-const INDEX_STATEMENTS: string[] = [
+export const INDEX_STATEMENTS: string[] = [
   // GET /parcels: lista por usuario ordenada por fecha de creación
   `CREATE INDEX IF NOT EXISTS "IDX_parcels_user_created" ON "parcels" ("user_id", "created_at" DESC)`,
   // Historial de pagos por usuario (ya limitado a 20 en el servicio)
@@ -31,6 +31,28 @@ const INDEX_STATEMENTS: string[] = [
   `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "verification_expires_at" timestamptz`,
   `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "reset_token" varchar(128)`,
   `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "reset_expires_at" timestamptz`,
+  // Fase G — capas GIS del Plan Territorial (prod corre con synchronize=false)
+  `CREATE TABLE IF NOT EXISTS layers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id varchar(64) NOT NULL,
+    name varchar(255) NOT NULL,
+    source_file varchar(512),
+    format varchar(20) NOT NULL,
+    source_layer varchar(255),
+    crs_origin varchar(64),
+    feature_count int NOT NULL DEFAULT 0,
+    imported_count int NOT NULL DEFAULT 0,
+    bbox jsonb,
+    status varchar(20) NOT NULL DEFAULT 'parsed',
+    warnings jsonb,
+    parse_id varchar(64),
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS "IDX_layers_user_created" ON layers (user_id, created_at DESC)`,
+  // parcelas vinculadas a la capa de origen (SET NULL al borrar la capa se
+  // decide en el servicio: aquí solo garantizamos la columna e índice)
+  `ALTER TABLE "parcels" ADD COLUMN IF NOT EXISTS "layer_id" uuid`,
+  `CREATE INDEX IF NOT EXISTS "IDX_parcels_layer" ON parcels (layer_id) WHERE layer_id IS NOT NULL`,
 ];
 
 @Injectable()

@@ -1,4 +1,9 @@
-import { BadRequestException, UnauthorizedException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  UnauthorizedException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import { AuthService } from './auth.service';
@@ -643,6 +648,31 @@ describe('AuthService', () => {
       expect(reg.user.plan).toBe('free');
       const profile = await service.validateUser(reg.user.id);
       expect(profile?.plan).toBe('free');
+    });
+
+    describe('PAYMENTS_MODE=live (solo free es editable manualmente)', () => {
+      afterEach(() => {
+        delete process.env.PAYMENTS_MODE;
+      });
+
+      it('rechaza subir a pro/business sin pago', async () => {
+        process.env.PAYMENTS_MODE = 'live';
+        await expect(service.updatePlan(daniel().id, 'pro')).rejects.toThrow(
+          ForbiddenException,
+        );
+        await expect(service.updatePlan(daniel().id, 'business')).rejects.toThrow(
+          ForbiddenException,
+        );
+        expect(daniel().plan || 'free').toBe('free');
+      });
+
+      it('permite volver a free (cancelación manual)', async () => {
+        process.env.PAYMENTS_MODE = 'live';
+        daniel().plan = 'pro';
+        const res = await service.updatePlan(daniel().id, 'free');
+        expect(res.plan).toBe('free');
+        expect(daniel().plan).toBe('free');
+      });
     });
   });
 

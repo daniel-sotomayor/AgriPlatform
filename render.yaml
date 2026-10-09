@@ -43,6 +43,16 @@ services:
       # dirección de depósito USDT-BEP20 de Binance) en Environment del servicio.
       - key: PAYMENTS_MODE
         value: demo
+      # Fase G — Capas GIS (Plan Territorial, plan business). El gateway parsea
+      # el archivo subido vía ms-gis (FastAPI + pyogrio). Si GIS_SERVICE_URL
+      # falta, usa http://localhost:8016 (solo sirve en local).
+      # LAYER_MAX_* limitan el import/peso en el gateway (defaults: 5000 / 512 MB).
+      - key: GIS_SERVICE_URL
+        value: https://agriplatform-gis.onrender.com
+      - key: LAYER_MAX_FEATURES
+        value: "5000"
+      - key: LAYER_MAX_FILE_MB
+        value: "512"
       # Fase D1/D2 — email. NO se fija aquí (credenciales). Configúralo en el
       # dashboard de Render → agriplatform-api → Environment:
       #
@@ -163,6 +173,26 @@ services:
         value: https://agriplatform-soil.onrender.com
       - key: CLIMATE_SERVICE_URL
         value: https://agriplatform-climate.onrender.com
+
+  # ---------- Capas GIS / Plan Territorial (FastAPI, SCIP-006) ----------
+  # Parsea .gpkg/.geojson/.zip/.kml: lista de capas + preview (EPSG:4326) +
+  # export limitado de polígonos para crear parcelas (requiere plan business).
+  - type: web
+    name: agriplatform-gis
+    runtime: python
+    plan: free
+    branch: main
+    rootDir: ./services/ms-gis
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: GIS_STORAGE_DIR
+        value: /tmp/ms-gis-layers
+      - key: GIS_MAX_UPLOAD_MB
+        value: "512"
 
   # ---------- Pronóstico e índices climáticos (FastAPI, SCIP-003) ----------
   - type: web

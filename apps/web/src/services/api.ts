@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { InternalAxiosRequestConfig } from 'axios';
 
 // En desarrollo usa el proxy de Vite ('/api/v1').
 // En producción (Render) se define VITE_API_URL=https://<gateway>/api/v1 en build time.
@@ -9,11 +9,29 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-api.interceptors.request.use((config) => {
+// Instancia sin Content-Type por defecto: obligatoria para FormData (si no,
+// axios serializaría el multipart a JSON por el header application/json).
+const multipartApi = axios.create({ baseURL: API_BASE });
+
+const attachToken = (config: InternalAxiosRequestConfig) => {
   const token = localStorage.getItem('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
-});
+};
+api.interceptors.request.use(attachToken);
+multipartApi.interceptors.request.use(attachToken);
+
+multipartApi.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      if (!window.location.pathname.startsWith('/login')) window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
 
 api.interceptors.response.use(
   (response) => response,
@@ -72,6 +90,40 @@ export const paymentsAPI = {
   getIntent: (id: string) => api.get(`/payments/intent/${id}`),
   simulate: (id: string) => api.post(`/payments/intent/${id}/simulate`),
   history: () => api.get('/payments/history'),
+};
+
+// Capas GIS (Fase G): subir .gpkg/GeoJSON/shapefile → preview → importar parcelas.
+// Requiere plan business (PlanGuard en el gateway).
+export interface LayerItem {
+  id: string;
+  name: string;
+  source_file: string | null;
+  format: string;
+  source_layer: string | null;
+  crs_origin: string | null;
+  feature_count: number;
+  imported_count: number;
+  bbox: number[] | null;
+  status: string;
+  warnings: string[] | null;
+  created_at: string;
+}
+
+export const layersAPI = {
+  upload: (file: File, onProgress?: (percent: number) => void) => {
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    return multipartApi.post('/planning/layers/upload', fd, {
+      timeout: 600000,
+      onUploadProgress: (e) => {
+        if (onProgress && e.total) onProgress(Math.round((e.loaded * 100) / e.total));
+      },
+    });
+  },
+  list: () => api.get<{ items: LayerItem[] }>('/planning/layers'),
+  confirm: (id: string, opts?: { limit?: number; name_prefix?: string }) =>
+    api.post(`/planning/layers/${id}/confirm`, opts ?? {}, { timeout: 300000 }),
+  remove: (id: string) => api.delete(`/planning/layers/${id}`),
 };
 
 // Parcels API

@@ -71,6 +71,9 @@ nul
 # QA temporales
 .tmp-qa/
 
+# Capas GIS de datos (no se versionan; pesadas y de usuarios)
+*.gpkg
+
 # Scripts de depuración locales de tests/qa (no se versionan; respaldo de
 # sesión en el historial de git. Ver tests/qa/README.md)
 tests/qa/*.mjs

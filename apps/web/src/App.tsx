@@ -19,6 +19,7 @@ import NewsPage from '@/pages/NewsPage';
 import HelpPage from '@/pages/HelpPage';
 import PrivacyPage from '@/pages/PrivacyPage';
 import TerritorialPlanningPage from '@/pages/TerritorialPlanningPage';
+import LayersPage from '@/pages/LayersPage';
 import SoilConservationPage from '@/pages/SoilConservationPage';
 import CheckoutPage from '@/pages/CheckoutPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
@@ -74,6 +75,7 @@ export default function App() {
           <Route path="/news" element={<NewsPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route path="/territorial" element={<TerritorialPlanningPage />} />
+          <Route path="/layers" element={<LayersPage />} />
           <Route path="/checkout/:id" element={<CheckoutPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

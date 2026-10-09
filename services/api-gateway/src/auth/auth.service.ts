@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -533,6 +534,16 @@ export class AuthService implements OnModuleInit {
     if (!AuthService.VALID_PLANS.includes(plan)) {
       throw new BadRequestException(
         `Plan inválido: use uno de ${AuthService.VALID_PLANS.join(', ')}`,
+      );
+    }
+    // En modo live el plan solo lo otorga el flujo de pago (activatePlan);
+    // manualmente solo se permite volver a free (cancelación sin reembolso).
+    // En demo/test se mantiene el cambio libre (e2e y demos dependen de él).
+    const live =
+      (process.env.PAYMENTS_MODE || 'demo').trim().toLowerCase() === 'live';
+    if (live && plan !== 'free') {
+      throw new ForbiddenException(
+        'El plan se activa únicamente mediante el pago correspondiente',
       );
     }
     const user = await this.usersRepo.findOne({ where: { id: userId } });

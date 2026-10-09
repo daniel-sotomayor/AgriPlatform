@@ -40,6 +40,11 @@ export class Parcel {
   @Column({ name: 'slope_percent', type: 'double precision', nullable: true })
   slope_percent: number | null;
 
+  // Capa GIS de origen (Fase G); null = creada manualmente/importación clásica
+  @Index('IDX_parcels_layer')
+  @Column({ name: 'layer_id', type: 'uuid', nullable: true })
+  layer_id: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
 

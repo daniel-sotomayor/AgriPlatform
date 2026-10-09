@@ -114,6 +114,8 @@ services:
       # secreto propio en local, define JWT_SECRET en tu entorno o .env.
       - JWT_SECRET=${JWT_SECRET:-dev-only-secret-do-not-use-in-prod}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      # Fase G — Capas GIS: parser de archivos territoriales (plan business)
+      - GIS_SERVICE_URL=http://ms-gis:8016
     depends_on:
       kafka:
         condition: service_healthy
@@ -250,6 +252,19 @@ services:
     environment:
       - SOIL_SERVICE_URL=http://ms-soil:8003
       - CLIMATE_SERVICE_URL=http://ms-climate:8001
+    networks:
+      - agri-network
+
+  ms-gis:
+    build:
+      context: ./services/ms-gis
+      dockerfile: Dockerfile
+    container_name: agri-ms-gis
+    ports:
+      - "8016:8016"
+    environment:
+      - GIS_STORAGE_DIR=/tmp/ms-gis-layers
+      - GIS_MAX_UPLOAD_MB=512
     networks:
       - agri-network
 
