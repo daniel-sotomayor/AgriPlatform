@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import * as dns from 'dns';
+import { dnsCache } from 'nodemailer/lib/shared';
 
 const BRAND_GREEN = '#22c55e';
 const BRAND_DARK = '#14532d';
@@ -51,6 +53,7 @@ export class EmailService {
     const host = this.config.get('SMTP_HOST', 'smtp.gmail.com');
     const port = Number(this.config.get('SMTP_PORT', '465'));
     const secure = this.config.get('SMTP_SECURE') ?? String(port) === '465';
+    this.primeIpv4Cache(host);
     this.transporter = nodemailer.createTransport({
       host,
       port,
@@ -58,6 +61,35 @@ export class EmailService {
       auth: { user: this.config.get('SMTP_USER'), pass: this.config.get('SMTP_PASS') },
     });
     return this.transporter;
+  }
+
+  /**
+   * Render tiene IPv6 parcialmente roto hacia el SMTP de Gmail (ENETUNREACH).
+   * Nodemailer elige una dirección ALEATORIA entre IPv4 e IPv6, así que el envío
+   * era intermitente. Pre-resolvemos el host SOLO a IPv4 y lo inyectamos en el
+   * cache DNS de nodemailer para forzar el camino IPv4 de forma confiable.
+   */
+  private primeIpv4Cache(host: string): void {
+    try {
+      dns.resolve4(host, (err, addresses) => {
+        if (err || !addresses?.length) {
+          this.logger.warn(
+            `No se pudo resolver IPv4 de ${host} (${err?.message ?? 'sin direcciones'}); ` +
+              'se usará la resolución por defecto de nodemailer.',
+          );
+          return;
+        }
+        dnsCache.set(host, {
+          value: { addresses },
+          expires: Date.now() + 60 * 60 * 1000,
+        });
+        this.logger.log(`DNS cache IPv4 poblado para ${host}: ${addresses.join(', ')}`);
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo poblar el cache IPv4 de ${host}: ${(error as Error).message}`,
+      );
+    }
   }
 
   private async safeSend(mail: MailOptions): Promise<boolean> {

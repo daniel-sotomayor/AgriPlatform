@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import * as dns from 'dns';
+import { dnsCache } from 'nodemailer/lib/shared';
 
 interface MailOptions {
   to: string;
@@ -52,6 +54,8 @@ export class EmailService {
     const port = Number(this.config.get('SMTP_PORT', '465'));
     const secure = this.config.get('SMTP_SECURE') ?? String(port) === '465';
 
+    this.primeIpv4Cache(host);
+
     this.transporter = nodemailer.createTransport({
       host,
       port,
@@ -62,6 +66,38 @@ export class EmailService {
       },
     });
     return this.transporter;
+  }
+
+  /**
+   * Render tiene IPv6 parcialmente roto hacia el SMTP de Gmail (ENETUNREACH en
+   * 2607:f8b0:...). Nodemailer elige una dirección ALEATORIA entre IPv4 e IPv6
+   * (formatDNSValue usa Math.random), así que cuando tocaba IPv6 el envío
+   * fallaba con timeout de forma intermitente. Para forzar IPv4 de forma
+   * confiable, pre-resolvemos el host SOLO a IPv4 y lo inyectamos en el cache
+   * DNS de nodemailer (dnsCache), de modo que resolveHostname devuelva únicamente
+   * direcciones IPv4. Se hace de forma asíncrona y no bloquea el arranque.
+   */
+  private primeIpv4Cache(host: string): void {
+    try {
+      dns.resolve4(host, (err, addresses) => {
+        if (err || !addresses?.length) {
+          this.logger.warn(
+            `No se pudo resolver IPv4 de ${host} (${err?.message ?? 'sin direcciones'}); ` +
+              'se usará la resolución por defecto de nodemailer.',
+          );
+          return;
+        }
+        dnsCache.set(host, {
+          value: { addresses },
+          expires: Date.now() + 60 * 60 * 1000,
+        });
+        this.logger.log(`DNS cache IPv4 poblado para ${host}: ${addresses.join(', ')}`);
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo poblar el cache IPv4 de ${host}: ${(error as Error).message}`,
+      );
+    }
   }
 
   /** Envío seguro: loguea errores pero no propaga excepciones. */
