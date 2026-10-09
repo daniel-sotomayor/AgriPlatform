@@ -42,9 +42,12 @@ export class EmailService {
     return this.config.get('EMAIL_FROM') || `AgriPlatform <${this.config.get('SMTP_USER') || ''}>`;
   }
 
-  /** true si hay credenciales SMTP configuradas (para logs de diagnóstico). */
+  /** true si hay un proveedor de correo configurado (Resend o SMTP). */
   get isConfigured(): boolean {
-    return Boolean(this.config.get('SMTP_USER') && this.config.get('SMTP_PASS'));
+    return Boolean(
+      this.config.get('RESEND_API_KEY') ||
+        (this.config.get('SMTP_USER') && this.config.get('SMTP_PASS')),
+    );
   }
 
   private getTransporter(): nodemailer.Transporter {
@@ -100,18 +103,54 @@ export class EmailService {
     }
   }
 
+  /**
+   * Envío vía Resend (API REST por HTTPS). A diferencia de SMTP, HTTPS sale bien
+   * desde la red de Render. Requiere RESEND_API_KEY. Devuelve true si la API
+   * aceptó el correo (200), false en otro caso (nunca lanza).
+   */
+  private async sendViaResend(apiKey: string, mail: MailOptions): Promise<boolean> {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: this.from,
+        to: [mail.to],
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Resend API ${res.status}: ${body.slice(0, 200)}`);
+    }
+    return true;
+  }
+
   /** Envío seguro: loguea errores pero no propaga excepciones. */
   private async safeSend(mail: MailOptions): Promise<boolean> {
     if (!this.isConfigured) {
       this.logger.warn(
-        'SMTP no configurado (falta SMTP_USER/SMTP_PASS). Correo omitido: ' + mail.subject,
+        'Correo no configurado (falta RESEND_API_KEY o SMTP_USER/SMTP_PASS). ' +
+          'Correo omitido: ' + mail.subject,
       );
       return false;
     }
     try {
-      await this.getTransporter().sendMail({ from: this.from, ...mail });
-      this.logger.log(`Correo enviado a ${mail.to}: ${mail.subject}`);
-      return true;
+      // Resend (API por HTTPS) es el primario en producción: la red de Render no
+      // alcanza el SMTP de Gmail de forma confiable (timeouts). SMTP queda como
+      // fallback para desarrollo local.
+      const resendKey = this.config.get('RESEND_API_KEY');
+      const ok = resendKey
+        ? await this.sendViaResend(resendKey, mail)
+        : Boolean(await this.getTransporter().sendMail({ from: this.from, ...mail }));
+      if (ok) {
+        this.logger.log(`Correo enviado a ${mail.to}: ${mail.subject}`);
+      }
+      return ok;
     } catch (err) {
       this.logger.error(
         `Fallo al enviar correo a ${mail.to}: ${(err as Error).message}`,

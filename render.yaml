@@ -43,14 +43,23 @@ services:
       # dirección de depósito USDT-BEP20 de Binance) en Environment del servicio.
       - key: PAYMENTS_MODE
         value: demo
-      # Fase D1 — email (nodemailer / SMTP). NO se fija aquí (credenciales).
-      # Configúralo en el dashboard de Render → agriplatform-api → Environment:
-      #   SMTP_HOST=smtp.gmail.com  SMTP_PORT=465
-      #   SMTP_USER=<tu correo>     SMTP_PASS=<contraseña de aplicación de Gmail>
-      #   EMAIL_FROM=AgriPlatform <tu correo>
+      # Fase D1/D2 — email. NO se fija aquí (credenciales). Configúralo en el
+      # dashboard de Render → agriplatform-api → Environment:
+      #
+      # PRODUCCIÓN (recomendado): Resend por HTTPS (la red de Render NO alcanza
+      #   el SMTP de Gmail de forma confiable → timeouts intermitentes).
+      #   RESEND_API_KEY=<api key de resend.com>   (free tier 3000/mes)
+      #   EMAIL_FROM=AgriPlatform <onboarding@resend.dev>  (o tu dominio verificado)
       #   APP_URL=https://agriplatform-web.onrender.com
-      # Si faltan, el envío se OMITE en silencio (el registro/login siguen funcionando).
-      # En Gmail: activa 2FA y crea una "Contraseña de aplicación" (Google → Seguridad).
+      #
+      # DESARROLLO LOCAL (fallback SMTP): si RESEND_API_KEY no está, se usa SMTP.
+      #   SMTP_HOST=smtp.gmail.com  SMTP_PORT=587
+      #   SMTP_USER=<tu correo>     SMTP_PASS=<contraseña de aplicación de Gmail>
+      #   (Gmail: activa 2FA y crea una "Contraseña de aplicación")
+      #
+      # Si faltan ambos, el correo se OMITE en silencio (registro/login siguen).
+      - key: RESEND_API_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -88,9 +97,12 @@ services:
       # Desactiva el cron (default: activo). Útil para debugging.
       - key: ALERTS_CRON_ENABLED
         value: "true"
-      # SMTP de Gmail para alertas por correo (mismo patrón que agriplatform-api).
-      # Se configuran en el dashboard → agriplatform-advisory → Environment.
-      # Si faltan, los emails se OMITEN en silencio (el cron sigue generando alertas).
+      # Email de alertas. PRODUCCIÓN: RESEND_API_KEY (HTTPS, fiable en Render);
+      # si falta, fallback a SMTP (solo confiable en local). Configúralo en el
+      # dashboard → agriplatform-advisory → Environment. Si faltan ambos, los
+      # emails se OMITEN en silencio (el cron sigue generando alertas).
+      - key: RESEND_API_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
