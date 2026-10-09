@@ -55,7 +55,7 @@ export default function FaqSection() {
                   <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {isOpen && (
-                  <p className="px-5 pb-5 text-sm leading-relaxed text-slate-600 dark:text-slate-400" data-testid={`faq-answer-${i}`}>
+                  <p className="px-5 pb-5 text-justify text-sm leading-relaxed text-slate-600 dark:text-slate-400" data-testid={`faq-answer-${i}`}>
                     {item.a}
                   </p>
                 )}

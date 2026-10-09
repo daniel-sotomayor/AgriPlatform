@@ -271,7 +271,7 @@ export default function TestimonialsSection() {
                     )}
                   </div>
                   <Quote className="mt-4 h-5 w-5 text-slate-300 dark:text-slate-600" />
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">{t.content}</p>
+                  <p className="mt-2 flex-1 text-justify text-sm leading-relaxed text-slate-700 dark:text-slate-300">{t.content}</p>
                   <footer className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
                     <span className="font-medium">{t.is_anonymous ? 'Anónimo' : t.author_name || 'Productor'}</span>
                     <time dateTime={t.created_at}>

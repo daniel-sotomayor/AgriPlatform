@@ -22,7 +22,7 @@ export default function LandingFooter() {
             </span>
             AgriPlatform
           </div>
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="mt-3 max-w-md text-justify text-sm leading-relaxed text-slate-500 dark:text-slate-400">
             Plataforma de datos abiertos para la agricultura: clima, riego, suelos y
             monitoreo satelital de cultivos en una sola herramienta.
           </p>

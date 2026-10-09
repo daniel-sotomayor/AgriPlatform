@@ -42,7 +42,7 @@ export default function LandingPage() {
                 no con intuición
               </span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+            <p className="mt-5 max-w-xl text-justify text-lg leading-relaxed text-slate-600 dark:text-slate-400">
               Clima, agua, suelos y satélites unificados para pequeños y medianos
               productores. Alertas, pronósticos y mapas que se entienden sin ser agrónomo.
             </p>

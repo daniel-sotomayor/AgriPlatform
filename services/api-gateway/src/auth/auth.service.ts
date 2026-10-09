@@ -156,17 +156,21 @@ export class AuthService implements OnModuleInit {
 
   // El rol NUNCA viene del cliente: todo registro público es 'farmer'.
   // Los roles elevados (admin, government) se asignan solo por base de datos.
-  async register(email: string, password: string, fullName: string) {
+  async register(email: string, password: string, fullName: string, phone?: string) {
     const existing = await this.usersRepo.findOne({ where: { email } });
     if (existing) {
       throw new ConflictException('Email already registered');
     }
+
+    // Mismo formato que el flujo Google: dígitos y '+' sin espacios/guiones.
+    const normalizedPhone = phone?.replace(/[\s\-()]/g, '') || null;
 
     const verificationToken = this.newToken();
     const newUser = this.usersRepo.create({
       email,
       password_hash: await bcrypt.hash(password, 10),
       full_name: fullName,
+      phone: normalizedPhone,
       role: 'farmer',
       google_id: null,
       avatar: null,

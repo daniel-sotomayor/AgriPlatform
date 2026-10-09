@@ -38,7 +38,7 @@ export default function DataSourcesSection() {
                     <span className="truncate">{s.name}</span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   </div>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{s.use}</p>
+                  <p className="mt-1 text-justify text-sm text-slate-600 dark:text-slate-400">{s.use}</p>
                 </div>
               </a>
             </TiltCard>

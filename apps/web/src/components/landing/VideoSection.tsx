@@ -29,7 +29,7 @@ export default function VideoSection() {
           <h2 className="mt-4 text-3xl font-bold text-slate-900 dark:text-white sm:text-4xl">
             Mira AgriPlatform en acción
           </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-slate-600 dark:text-slate-400">
+          <p className="mx-auto mt-3 max-w-2xl text-justify text-slate-600 dark:text-slate-400">
             En pocos minutos descubre qué es la plataforma, cómo usa datos satelitales y de
             clima, y todo lo que puede hacer por tu campo.
           </p>

@@ -4,6 +4,7 @@ import { Droplets, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
 import GoogleSetupPanel from '@/components/auth/GoogleSetupPanel';
+import PhoneInput, { E164_REGEX } from '@/components/auth/PhoneInput';
 import PlanPicker from '@/components/plans/PlanPicker';
 import { authAPI, paymentsAPI } from '@/services/api';
 import { PlanDef } from '@/lib/plans';
@@ -13,6 +14,7 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [stage, setStage] = useState<'account' | 'plan'>('account');
   const [savingPlan, setSavingPlan] = useState(false);
@@ -21,8 +23,13 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Mismo requisito que el flujo Google: teléfono en E.164 (con código de país).
+    if (!E164_REGEX.test(phone)) {
+      toast.error('Ingresa un número de teléfono válido con código de país');
+      return;
+    }
     try {
-      await register(email, password, fullName);
+      await register(email, password, fullName, phone);
       // Cuenta creada → siguiente paso: elegir plan
       setStage('plan');
     } catch (error: any) {
@@ -138,6 +145,8 @@ export default function RegisterPage() {
                 </button>
               </div>
             </div>
+
+            <PhoneInput onChange={setPhone} />
 
             <button
               type="submit"

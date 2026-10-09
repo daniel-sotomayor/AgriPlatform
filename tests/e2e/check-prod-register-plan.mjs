@@ -93,6 +93,11 @@ export default async function run(page) {
   await page.fill('input[placeholder="Juan Pérez"]', acc3.full_name).catch(() => {});
   await page.fill('input[placeholder="tu@correo.com"]', acc3.email).catch(() => {});
   await page.fill('input[type="password"]', acc3.password).catch(() => {});
+  // Teléfono (obligatorio): elegir Venezuela y número nacional de 10 dígitos.
+  await page.click('[data-testid="phone-country-select"]').catch(() => {});
+  await page.fill('[data-testid="phone-country-search"]', 'Venezuela').catch(() => {});
+  await page.click('[data-testid="phone-country-option"]').catch(() => {});
+  await page.fill('[data-testid="phone-national-input"]', '4242987214').catch(() => {});
   await page.click('button:has-text("Crear Cuenta")').catch(() => {});
   await sleep(5000);
 
@@ -140,6 +145,10 @@ export default async function run(page) {
   await page.fill('input[placeholder="Juan Pérez"]', acc4.full_name).catch(() => {});
   await page.fill('input[placeholder="tu@correo.com"]', acc4.email).catch(() => {});
   await page.fill('input[type="password"]', acc4.password).catch(() => {});
+  await page.click('[data-testid="phone-country-select"]').catch(() => {});
+  await page.fill('[data-testid="phone-country-search"]', 'Venezuela').catch(() => {});
+  await page.click('[data-testid="phone-country-option"]').catch(() => {});
+  await page.fill('[data-testid="phone-national-input"]', '4242987214').catch(() => {});
   await page.click('button:has-text("Crear Cuenta")').catch(() => {});
   await sleep(5000);
   await page.locator('[data-testid="plan-card-free"]').click().catch(() => {});

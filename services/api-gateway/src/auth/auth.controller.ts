@@ -32,6 +32,14 @@ export class RegisterDto {
   @MinLength(1)
   full_name: string;
 
+  // Teléfono: mismo formato E.164 que pide el flujo de Google
+  // (ej. +584242987214). Opcional para no romper clientes existentes,
+  // pero el frontend de registro SIEMPRE lo envía (obligatorio en el form).
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[0-9][0-9\s\-()]{6,19}$/, { message: 'Teléfono inválido' })
+  phone?: string;
+
   // Sin campo role: el registro público siempre crea usuarios 'farmer'.
   // (whitelist/forbidNonWhitelisted rechazan la petición si alguien envía role)
 }
@@ -146,6 +154,7 @@ export class AuthController {
       registerDto.email,
       registerDto.password,
       registerDto.full_name,
+      registerDto.phone,
     );
   }
 

@@ -33,11 +33,11 @@ export default function ModulesSection() {
           <Reveal key={m.title} delay={(i % 3) * 0.08} y={20}>
             <TiltCard className="h-full">
               <div className="h-full rounded-2xl border border-slate-200 bg-white p-6 transition-shadow hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-950 dark:text-primary-400">
+                <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-950 dark:text-primary-400">
                   <m.icon className="h-5 w-5" />
                 </span>
-                <h3 className="mt-4 font-semibold text-slate-900 dark:text-white">{m.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{m.text}</p>
+                <h3 className="mt-4 text-center font-semibold text-slate-900 dark:text-white">{m.title}</h3>
+                <p className="mt-2 text-center text-sm leading-relaxed text-slate-600 dark:text-slate-400">{m.text}</p>
               </div>
             </TiltCard>
           </Reveal>

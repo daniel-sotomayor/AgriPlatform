@@ -14,7 +14,12 @@ interface AuthState {
   isLoading: boolean;
   googleSetup: GoogleSetupPending | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, fullName: string) => Promise<void>;
+  register: (
+    email: string,
+    password: string,
+    fullName: string,
+    phone: string,
+  ) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<void>;
   completeGoogleSetup: (password: string, phone: string) => Promise<void>;
   cancelGoogleSetup: () => void;
@@ -59,10 +64,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  register: async (email: string, password: string, fullName: string) => {
+  register: async (email: string, password: string, fullName: string, phone: string) => {
     set({ isLoading: true });
     try {
-      const response = await authAPI.register({ email, password, full_name: fullName });
+      const response = await authAPI.register({
+        email,
+        password,
+        full_name: fullName,
+        phone,
+      });
       const { access_token, user } = response.data;
       localStorage.setItem('token', access_token);
       localStorage.setItem('user', JSON.stringify(user));
