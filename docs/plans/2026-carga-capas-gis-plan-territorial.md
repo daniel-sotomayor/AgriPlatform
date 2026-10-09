@@ -1,0 +1,300 @@
+# Plan: Carga de capas GIS (QGIS/ArcGIS) en el Plan Territorial — Plan Empresas
+
+> **Estado:** propuesta futura · **No implementado**
+> **Fecha:** 2026-10-09
+> **Fase propuesta:** Fase G (G1–G6)
+> **Público:** empresas e instituciones (plan **Business**, $29/mes)
+> **Prioridad:** alta (diferenciador clave del plan Empresas)
+
+---
+
+## 1. Objetivo
+
+Que las empresas e instituciones puedan **subir de una vez una capa territorial**
+ya existente —un archivo **GeoPackage (.gpkg) de QGIS, shapefile de ArcGIS,
+GeoJSON, KML**— con todas sus parcelas/predios, en lugar de dibujar
+**parcela por parcela** en el mapa. La capa importada:
+
+- se convierte en las **parcelas** del usuario (o en una capa propia del Plan
+  Territorial),
+- se previsualiza en el **mapa**,
+- entra en la **zonificación multi-criterio** del Plan Territorial,
+- y queda **gestionable** (capas: activar/ocultar/exportar/eliminar).
+
+**Ejemplo real disponible:** `capas26082026 (1) (1).gpkg` (485 MB, GeoPackage =
+SQLite) en la raíz del proyecto — hoy **sin trackear y fuera de `.gitignore`**
+(riesgo de commit accidental; añadir `*.gpkg`).
+
+---
+
+## 2. Estado actual (lo que hay y lo que falta)
+
+### 2.1 Plan Territorial hoy
+
+| Pieza | Archivo | Estado |
+|---|---|---|
+| Servicio de cálculo | `services/ms-planning/` (FastAPI, SCIP-005, puerto 8015) | `POST /planning/rank` y `/planning/ahp` — zonificación multi-criterio (agua/suelo/clima/pendiente/mercado) |
+| Entrada del cálculo | `app/schemas/planning.py` L29-41 | `ParcelIn` solo recibe **centroide** (`lat/lon`), **máx. 50 parcelas**, sin geometría |
+| Página web | `apps/web/src/pages/TerritorialPlanningPage.tsx` (825 líneas) | sliders de pesos, tarjetas de zonas, radar, barras, "Módulo 5" — **NO tiene mapa ni carga de archivos** |
+| Parcelas | `services/api-gateway/src/database/parcel.entity.ts` | `geometry: jsonb` (GeoJSON), **una a una** via `POST /parcels` |
+| Creación UI | `apps/web/src/pages/ParcelsPage.tsx` L226-360 | modal + `PolygonDrawMap` (dibujo vértice a vértice) |
+| Cálculo de área | `parcels.service.ts` L116-138 | Shoelace manual (no PostGIS) |
+| Dibujo/mapa | `components/maps/PolygonDrawMap.tsx`, `MapView.tsx` | Leaflet + tiles Esri; `L.geoJSON` listo para renderizar |
+
+### 2.2 Gaps detectados (investigación de código)
+
+1. **Cero infraestructura de upload**: no hay `multer`/`FileInterceptor`, S3, ni
+   `<input type="file">` en ningún sitio (solo **exportación** CSV/Excel/GeoJSON).
+2. **Cero parsing GIS**: no hay `turf`/`wkx`/`proj4` (JS) ni
+   `shapely`/`geopandas`/`fiona`/`gdal` (Python). Único excepción:
+   `rasterio` en `ms-crop-health`.
+3. **PostGIS instalado pero no usado**: `docker-compose` usa imagen
+   `postgis/postgis:16` e `infra/init-scripts/` crea `agricultural.parcels` con
+   `geometry GEOMETRY(POLYGON,4326)` + índice GIST… pero **la app usa la tabla
+   `parcels` de TypeORM con `jsonb`** (deuda abierta: README L305-308
+   *"`POST/PUT /parcels` no valida la geometría"*).
+4. **Sin guard de plan**: `users.plan` es solo un string (`free|pro|business`);
+   **no existe ningún guard de features** (`RolesGuard` existe pero sin usar).
+   El Plan Territorial está **accesible para todos** hoy, pese a que la wiki
+   (`06-suelos-y-plan-territorial.md` L44) dice *"disponible en plan Empresarial"*.
+5. **Sin modelo de organización/equipo**: `org_id` no existe (el plan business
+   hoy solo desbloquea features, no multi-cuenta).
+
+### 2.3 Modelos de planes
+
+- `apps/web/src/lib/plans.ts` L40-53: plan **business** ($29) → *"Planificación
+  territorial"*, *"Multiusuario y roles"*, *"Acceso a API"*, *"Gestor dedicado"*.
+- Backend: `payment-intents.service.ts` `PLAN_AMOUNTS = {pro: 9, business: 29}`.
+
+---
+
+## 3. Alcance de formatos (Fase G2)
+
+| Formato | Extensión | Soporte propuesto | Prioridad |
+|---|---|---|---|
+| **GeoPackage (QGIS/ArcGIS)** | `.gpkg` | lectura nativa (SQLite) | **1** (ejemplo real en el repo) |
+| **GeoJSON** | `.geojson`/`.json` | parsing directo | **1** (ya se usa internamente) |
+| **Shapefile (zip)** | `.zip` → `.shp/.dbf/.shx/.prj` | `fiona`/`pyogrio` | **2** (formato ArcGIS clásico) |
+| **KML/KMZ** | `.kml`/`.kmz` | `fiona`/GDAL | 3 |
+| **GeoPackage con varias capas** | `.gpkg` multi-tabla | listar capas → elegir cuál importar | **2** (típico en archivos de empresa) |
+
+**Límites:** archivo ≤ 100 MB (el de ejemplo mide 485 MB → ver §7 Riesgos;
+aceptar hasta 100 MB y pedir recorte/segmentación si supera; el límite es
+configurable por env var), máx. **2.000 polígonos** por importación inicial.
+
+---
+
+## 4. Arquitectura propuesta
+
+```
+Frontend (TerritorialPlanningPage / nueva "Capas" page)
+   │  FormData (archivo + nombre capa + opciones)
+   ▼
+POST /api/v1/planning/layers/upload          ← api-gateway (NestJS, JWT + PlanGuard)
+   │  multer (FileInterceptor) en memoria o disco temporal
+   │  valida extensión + tamaño + firma binaria
+   ▼
+POST /internal/gis/parse  →  NEW ms-gis (FastAPI, puerto 8016)
+   │  Python: geopandas/pyogrio/fiona (GDAL) → GeoJSON normalizado a EPSG:4326
+   │  por capa: features + atributos + bbox + CRS de origen + advertencias
+   ▼
+api-gateway: crea/actualiza capa + parcelas asociadas (bulk)
+   │  transacción: valida geometrías, calcula area_ha, guarda en jsonb
+   ▼
+Frontend: preview en MapView (L.geoJSON) → confirmar importación
+```
+
+**¿Por qué un servicio Python nuevo (`ms-gis`) y no todo en el gateway?**
+
+- El parsing GIS (GDAL/geopandas) es pesado y con dependencias nativas → no
+  conviene en el contenedor NestJS.
+- Sigue el **patrón de los 11 microservicios** (FastAPI, `/health` con id de
+  agente, bloque en `docker-compose.yml` + `render.yaml`, cliente axios en
+  `api.ts`): documentado en `README.md` L1407-1439.
+- Alternativa mínima (si se quiere empezar sin servicio nuevo): en el gateway
+  parsear **solo `.geojson`** (JSON puro, sin dependencias) con `multer` +
+  validación a mano, y delegar `.gpkg`/`.shp` al `ms-gis` en la Fase G2.
+
+### 4.1 Modelo de datos nuevo
+
+```sql
+-- capas subidas (una capa = 1 archivo, N parcelas/features)
+CREATE TABLE IF NOT EXISTS "layers" (
+  "id"          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "user_id"     varchar(64) NOT NULL,
+  "name"        varchar(255) NOT NULL,
+  "source_file" varchar(512),            -- nombre original .gpkg
+  "format"      varchar(10),             -- gpkg | geojson | shapefile | kml
+  "crs_origin"  varchar(32),             -- ej. EPSG:3116 (MAGNA-SIRGAS)
+  "feature_count" integer,
+  "bbox"        jsonb,
+  "status"      varchar(20) DEFAULT 'imported',  -- parsing | ready | error
+  "warnings"    jsonb,                   -- polígonos inválidos, reproyecciones...
+  "created_at"  timestamptz DEFAULT now()
+);
+-- + columna "layer_id" nullable en "parcels" para vincular parcelas importadas
+ALTER TABLE "parcels" ADD COLUMN IF NOT EXISTS "layer_id" uuid;
+```
+
+DDL idempotente en `ensure-indexes.service.ts` (patrón Fase D1) + actualizar su
+spec.
+
+### 4.2 Gating por plan (`PlanGuard`)
+
+Nuevo `services/api-gateway/src/auth/plan.guard.ts`:
+
+- Lee `user.plan` (y `plan_expires_at`, respetando la degradación a `free` que ya
+  hace `validateUser()` L626-633).
+- Decorador `@RequirePlan('business')` sobre:
+  - `POST /planning/layers/upload`
+  - `GET /planning/layers`
+  - y sobre los endpoints de Plan Territorial hoy abiertos
+    (`planningAPI.rank` cuando venga de la página territorial).
+- Devuelve `403 {code:'PLAN_REQUIRED'}` → el frontend muestra paywall
+  ("Planificación territorial disponible en Empresas").
+
+> **Nota:** hoy el cálculo `rank` se llama desde el frontend **directo a
+  `ms-planning`** (sin pasar por el gateway, patrón de `api.ts` L93-105).
+  Para poder exigir plan hay que **enrutar ese llamado por el gateway**
+  (o validar el JWT en ms-planning con `JWKS`/verificación de firma — más
+  complejo). Recomendación: **proxy del gateway** para las rutas de planning.
+
+---
+
+## 5. Fases de implementación
+
+### Fase G1 — Upload + validación (gateway) · *3–4 días*
+- `multer`/`FileInterceptor` en `planning.controller.ts` (o módulo `layers`):
+  `POST /api/v1/planning/layers/upload`, límite de tamaño por env var,
+  validación de extensión **y de firma binaria** (`SQLite\0` para `.gpkg`,
+  `{` para GeoJSON — evitar renombres maliciosos).
+- Almacenamiento temporal en disco (`/tmp` en Render; efímero → procesar y borrar).
+- Entidad `Layer` + `layer_id` en `parcels` + DDL idempotente.
+- `PlanGuard` + `@RequirePlan('business')` en el upload.
+- Tests: subida válida/inválida, tamaño, extensión, 403 en plan free.
+- `.gitignore`: `*.gpkg`, `*.shp`, `*.zip` de datos.
+
+### Fase G2 — `ms-gis`: parser de formatos · *4–6 días*
+- Nuevo servicio `services/ms-gis/` (FastAPI, puerto 8016, SCIP-006):
+  - `POST /parse` (archivo) → lista de capas/features GeoJSON (EPSG:4326),
+  - `GET /health`.
+  - `requirements.txt`: `geopandas`, `pyogrio` (o `fiona`), `pyproj`;
+    para `.gpkg` basta `pyogrio`/`sqlite3` (estándar de Python, el .gpkg es SQLite).
+  - **Reproyección a EPSG:4326** con `pyproj` (los .gpkg de empresas suelen estar
+    en CRS nacional p. ej. EPSG:3116/4326).
+  - Validación con `shapely`: anillos cerrados, auto-intersección, orden de anillo
+    exterior → mueve inválidos a `warnings`, no rompe la importación.
+  - `docker-compose.yml` + `render.yaml` (bloque nuevo, patrón ms-planning) +
+    cliente en `api.ts` + `serviceStatus.ts` + `vite-env.d.ts`.
+- Tests pytest: gpkg de ejemplo (recortado), geojson, shapefile zip, reproyección,
+  geometría inválida.
+
+### Fase G3 — Importación masiva a parcelas · *2–3 días*
+- `POST /planning/layers/:id/confirm` → crea parcelas en bulk (transacción):
+  - `name` desde atributo configurable (campo del shapefile, ej. `NOMBRE_PREDIO`),
+  - `area_ha` calculado (pasar a cálculo geodésico si hay PostGIS, ver §6),
+  - `user_id` del JWT, `layer_id` vinculado.
+- Lote asíncrono si > 500 features (job corto con estado `parsing → ready`).
+- Reutilizar el límite/marketing de "parcelas ilimitadas" del plan pro/business
+  (el de free, 3, sigue sin estar implementado en backend — ver §8).
+
+### Fase G4 — Frontend: subir, previsualizar, gestionar · *4–5 días*
+- UI en `TerritorialPlanningPage.tsx` (o nueva pestaña **"Capas"**):
+  - dropzone (arrastrar `.gpkg`), progreso, resultado con conteo de features +
+    `warnings` (ej. "12 polígonos con anillo abierto se omitieron").
+  - **Preview en mapa**: nueva pestaña con Leaflet (`MapView` ya soporta
+    `L.geoJSON`) antes de confirmar (checkbox de selección múltiple de features).
+  - Tras confirmar: capa aparece en **lista de capas** (activar/ocultar/
+    renombrar/exportar GeoJSON/eliminar con confirmación).
+  - **Paywall**: si no es `business`, el dropzone muestra tarjeta de upgrade
+    (usar `PlanPicker`/`CheckoutPage` existentes con `paymentsAPI.createIntent('business')`).
+- Conectar el Plan Territorial a las capas importadas: alimentar `rank()` con los
+  centroides de las features seleccionadas (hoy `parcelCentroid()` L178-195 ya
+  calcula centroides de Polygon/MultiPolygon — **reutilizable tal cual**).
+
+### Fase G5 — PostGIS (habilitador, opcional pero recomendado) · *4–6 días*
+- Migrar `parcels.geometry` de `jsonb` → `geometry(Geometry,4326)` + índice GIST
+  (la extensión ya está creada en Docker; en prod ejecutar `CREATE EXTENSION`).
+- Validación real (`ST_IsValid`), área con `ST_Area::geography` (sustituye el
+  Shoelace de `parcels.service.ts` L116-138), índice espacial para bbox.
+- DDL idempotente + migración de datos existentes (`UPDATE ... ST_GeomFromGeoJSON`).
+- **Decisión:** G5 puede ir después de G1–G4 con jsonb, pero hacerlo antes simplifica
+  G3 (validación) y el futuro G6 (consultas espaciales).
+
+### Fase G6 — Funcionalidades "tipo QGIS" (iterativas) · *continuo*
+- **Tabla de atributos** de la capa (sortable, filtrable, edición de campos).
+- **Símbolos/estilo por atributo** (color por uso de suelo, opacidad, etiquetas —
+  capa de GeoJSON con `style` function en Leaflet).
+- **Herramientas espaciales**: medición de distancias/áreas, selección por
+  rectángulo/círculo, buffer básico (turf.js en cliente o PostGIS en servidor).
+- **Consultas espaciales**: "parcelas dentro de radio de 2 km de X".
+- **Exportación de la capa editada**: GeoJSON/GeoPackage (`ogr2ogr` en ms-gis).
+- **Edición de geometría**: mover vértice/simplificar (extender `PolygonDrawMap`).
+
+---
+
+## 6. Decisiones abiertas a resolver al implementar
+
+1. **Parsear `.gpkg` en el gateway o en `ms-gis`** → recomendado `ms-gis` (GDAL
+   pesado). Solo GeoJSON podría hacerse en el gateway para un MVP mínimo.
+2. **PostGIS sí/no** → recomendado **sí** (G5), ya que la imagen Docker ya lo trae;
+   habilita validación y consultas de G6.
+3. **Multiusuario/org**: el plan business promete "multiusuario y roles" pero no
+   existe `org_id`. Si se quiere subir capas "de la empresa" y compartirlas entre
+   usuarios, añadir `organizations` + `org_id` en `users`/`layers` (alcance aparte).
+4. **Almacenamiento de archivos**: temporal (procesar y borrar) para MVP; si se
+   quiere conservar el .gpkg original, valorar S3/Backblaze (Render no incluye
+   storage en free).
+
+---
+
+## 7. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Archivos enormes (el de ejemplo: 485 MB) | Límite configurable (100 MB default), streaming/multiparte, avisar al usuario; para capas grandes, pedir exportar solo el área de interés desde QGIS |
+| CRS desconocidos o mal declarados en el archivo | Reproyección con `pyproj` + advertencia en `warnings` si se asume 4326 |
+| Geometrías inválidas (típico en shapefiles viejos) | `shapely.make_valid`/omitir + reporte de incidencias, nunca romper la importación |
+| GDAL/geopandas pesados en Render free (RAM) | Servicio propio con `PIP_NO_CACHE_DIR`, límite de features, worker único; probar con archivo recortado en CI |
+| Exponer el plan Territorial sin guard | PlanGuard (G1) **antes** de promocionar la feature |
+| Abuso de upload (almacenamiento/CPU) | Throttler + límite por usuario/día + validación de firma binaria |
+| Commit accidental del .gpkg de 485 MB | `*.gpkg` en `.gitignore` (inmediato, en G1) |
+
+---
+
+## 8. Fuera de alcance (nota)
+
+- El límite de **"hasta 3 parcelas"** del plan free es **solo texto de marketing**
+  (`plans.ts` L19, wiki `09-planes-y-precios.md`) — **no está implementado en
+  backend**. Si G1 introduce `PlanGuard`, valorar implementar también ese límite
+  para coherencia.
+- Modelo de organizaciones/multi-cuenta (org_id) — proyecto aparte.
+
+---
+
+## 9. Esfuerzo estimado
+
+| Fase | Contenido | Estimación |
+|---|---|---|
+| G1 | Upload + Layer + PlanGuard + DDL + tests | 3–4 días |
+| G2 | `ms-gis` (parseo gpkg/geojson/shp + reproyección) | 4–6 días |
+| G3 | Importación masiva bulk | 2–3 días |
+| G4 | Frontend (dropzone, preview mapa, gestión de capas, paywall) | 4–5 días |
+| G5 | PostGIS (habilitador, opcional) | 4–6 días |
+| G6 | Funcionalidades tipo QGIS (iterativo) | continuo |
+| **MVP (G1–G4)** | subir → ver → importar → calcular | **13–18 días** |
+| **MVP + PostGIS (G1–G5)** | | **17–24 días** |
+
+---
+
+## 10. Criterios de aceptación (MVP)
+
+1. Usuario **business** sube un `.gpkg` (o GeoJSON) → ve preview con N polígonos
+   en el mapa → confirma → sus parcelas aparecen en **Parcelas** y alimentan el
+   **Plan Territorial**.
+2. Usuario **free/pro** ve el dropzone con paywall de Empresas (403
+   `PLAN_REQUIRED` si lo fuerza por API).
+3. Archivo corrupto/extendido mal → error claro, sin 500, sin dejar archivos
+   huérfanos.
+4. Geometrías con errores → importa las válidas + lista de incidencias.
+5. `*.gpkg` en `.gitignore`; tests backend + `ms-gis` en verde.
