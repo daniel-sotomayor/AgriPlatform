@@ -298,3 +298,47 @@ Nuevo `services/api-gateway/src/auth/plan.guard.ts`:
    huérfanos.
 4. Geometrías con errores → importa las válidas + lista de incidencias.
 5. `*.gpkg` en `.gitignore`; tests backend + `ms-gis` en verde.
+
+---
+
+## 11. Incidencias de producción y hardening (post-G4)
+
+Detectadas al validar en Render con el `.gpkg` real (485 MB, 532 169 features):
+
+1. **OOM al subir .gpkg grandes** — `fetch` con `FormData`/`Blob` (y también
+   con `ReadableStream` + `duplex:'half'`) bufferiza el archivo completo en
+   RAM (medido: 555–631 MB de RSS para 485 MB) y la instancia free (512 MB)
+   moría → 502/503 + reinicio (`server_failed`). **Solución:** el upload
+   gateway → ms-gis va por `http.request` + `pipeline` (RSS plano: 126 MB).
+2. **Cold start de ms-gis** — el plan free lo suspende a los ~15 min sin
+   tráfico; el proxy devuelve 502 (HTML). Medido: **los requests salientes del
+   propio api NO despiertan la instancia** (health → 502 instantáneo, 14
+   intentos agotados), mientras un request externo al mismo dominio la despierta
+   en ~30 s. Por eso `ensureGisAwake()` (`GET /health`, 14 × 10 s) y los
+   reintentos con backoff `[10,15,20,25] s` solo ayudan cuando la instancia ya
+   está activa o alguien externo inicia el wake. **Solución de fondo:**
+   keep-alive externo (UptimeRobot/cron) apuntando a `GET /health` cada ≤10 min
+   — ver §12.
+3. **Cuelgues sin timeout** — `fetch` sin `AbortSignal` bloqueaba respuestas
+   al usuario. **Solución:** export 60 s, upload 300 s (`req.setTimeout`),
+   delete de archivo temporal fire-and-forget con 15 s.
+4. **Red del entorno de pruebas → Render intermitente** — los E2E usan
+   `curl --retry 6 --retry-all-errors`; los cortes a mitad de subida (000) no
+   son reproducibles desde un entorno con red estable.
+
+Verificado en prod: E2E API 25/25, E2E local 29/29, UI Playwright 11/11,
+suite api-gateway 144 tests, `ms-gis` 18 pytest; sin `server_failed` desde el
+fix de OOM.
+
+---
+
+## 12. Keep-alive de ms-gis (decisión pendiente)
+
+El wake solo lo inicia tráfico **externo** (medido en prod). Opciones:
+
+| Opción | Coste | Cómo | Notas |
+|---|---|---|---|
+| **UptimeRobot** (recomendado) | $0 | Monitor HTTP a `https://agriplatform-gis.onrender.com/health`, intervalo 5 min | 50 monitores gratis; requiere crear la cuenta y añadir el monitor. Al despertar a la vez, el pre-warm del api ve 200 al primer intento. |
+| **GitHub Actions cron** | ~0 (2000 min/mes free) | Workflow `schedule: cron '*/30 * * * *'` con `curl /health` | Repo privado consume minutos del plan; ~1440 min/mes con cadencia 30 min. Requiere mantenerlo siempre verde. |
+| **Render paid ($7/mes)** | $7/mes | Eliminar suspensión | La opción más simple si el presupuesto lo permite; también mejora CPU/memoria. |
+| Sin keep-alive | $0 | Confiar en el pre-warm | **Insuficiente:** el primer upload tras 15 min de inactividad falla con 502 (usuario ve error). |
