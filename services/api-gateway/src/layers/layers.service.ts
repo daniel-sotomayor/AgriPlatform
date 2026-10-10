@@ -50,10 +50,14 @@ export interface ConfirmOptions {
 const MAX_NAME_LEN = 255;
 
 // El plan free de Render suspende ms-gis tras ~15 min sin tráfico: el primer
-// request recibe 502 del proxy mientras la instancia despierta (~40-70 s).
-// Reintentos con backoff para que el usuario no lo note.
+// request recibe 502 del proxy mientras la instancia despierta (medido: hasta
+// ~90-120 s). Pre-warm con /health + reintentos con backoff para que el
+// usuario no lo note.
 const GIS_RETRY_DELAYS_MS = [10_000, 15_000, 20_000, 25_000];
 const GIS_RETRYABLE_STATUS = new Set([502, 503, 504]);
+const GIS_AWAKE_ATTEMPTS = 14;
+const GIS_AWAKE_DELAY_MS = 10_000;
+const GIS_AWAKE_TIMEOUT_MS = 15_000;
 
 @Injectable()
 export class LayersService {
@@ -316,12 +320,35 @@ export class LayersService {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  // Sondea /health hasta que ms-gis responda (hasta ~2-4 min). Barato: evita
+  // re-enviar archivos grandes contra un proxy que devuelve 502 mientras la
+  // instancia despierta. No lanza: si agota, el envío real hará sus reintentos.
+  private async ensureGisAwake(): Promise<void> {
+    let last = '';
+    for (let attempt = 0; attempt < GIS_AWAKE_ATTEMPTS; attempt++) {
+      if (attempt > 0) await this.sleep(GIS_AWAKE_DELAY_MS);
+      try {
+        const res = await fetch(`${this.gisUrl}/health`, {
+          signal: AbortSignal.timeout(GIS_AWAKE_TIMEOUT_MS),
+        });
+        if (res.ok) return;
+        last = `HTTP ${res.status}`;
+      } catch (error) {
+        last = (error as Error).message;
+      }
+    }
+    this.logger.warn(
+      `ms-gis no despertó tras ${GIS_AWAKE_ATTEMPTS} intentos de /health (${last}) — procedo igualmente`,
+    );
+  }
+
   private async sendToGis(
     route: string,
     file: { path: string; originalname: string },
     ext: string,
   ): Promise<GisParseResponse> {
     const url = `${this.gisUrl}${route}`;
+    await this.ensureGisAwake();
     let lastFailure = '';
     for (let attempt = 0; attempt <= GIS_RETRY_DELAYS_MS.length; attempt++) {
       if (attempt > 0) {
@@ -366,6 +393,7 @@ export class LayersService {
     sourceLayer: string | null,
     limit: number,
   ): Promise<{ features: any[] }> {
+    await this.ensureGisAwake();
     let res: Response | undefined;
     let lastFailure = '';
     for (let attempt = 0; attempt <= GIS_RETRY_DELAYS_MS.length; attempt++) {

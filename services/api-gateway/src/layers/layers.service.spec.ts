@@ -72,6 +72,7 @@ describe('LayersService (Fase G)', () => {
   let fetchMock: jest.Mock;
   let postSpy: jest.SpyInstance;
   let sleepSpy: jest.SpyInstance;
+  let awakeSpy: jest.SpyInstance;
   let unlinkSpy: jest.SpyInstance;
 
   beforeEach(() => {
@@ -103,12 +104,15 @@ describe('LayersService (Fase G)', () => {
     postSpy = jest.spyOn(service as any, 'postFormStream');
     // Reintentos por cold start: sin esta espía los tests dormirían 10-25 s.
     sleepSpy = jest.spyOn(service as any, 'sleep').mockResolvedValue(undefined);
+    // Pre-warm de /health: aislado por defecto (se restaura en su test propio).
+    awakeSpy = jest.spyOn(service as any, 'ensureGisAwake').mockResolvedValue(undefined);
     unlinkSpy = jest.spyOn(fsPromises, 'unlink').mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     postSpy.mockRestore();
     sleepSpy.mockRestore();
+    awakeSpy.mockRestore();
     unlinkSpy.mockRestore();
     delete (global as any).fetch;
   });
@@ -190,6 +194,30 @@ describe('LayersService (Fase G)', () => {
       );
       expect(postSpy).toHaveBeenCalledTimes(1);
       expect(sleepSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('ensureGisAwake', () => {
+    it('espera hasta que /health responda 200', async () => {
+      awakeSpy.mockRestore();
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({}, 502))
+        .mockResolvedValueOnce(jsonResponse({ status: 'healthy' }));
+
+      await (service as any).ensureGisAwake();
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(sleepSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('agota los intentos sin lanzar (el envío reintenta aparte)', async () => {
+      awakeSpy.mockRestore();
+      fetchMock.mockResolvedValue(jsonResponse({}, 502));
+
+      await expect((service as any).ensureGisAwake()).resolves.toBeUndefined();
+
+      expect(fetchMock).toHaveBeenCalledTimes(14);
+      expect(sleepSpy).toHaveBeenCalledTimes(13);
     });
   });
 
