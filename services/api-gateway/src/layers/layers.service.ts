@@ -196,7 +196,7 @@ export class LayersService {
     });
 
     // El archivo temporal en ms-gis ya no se necesita (best-effort).
-    await this.deleteGisFile(layer.parse_id);
+    this.deleteGisFile(layer.parse_id);
 
     this.logger.log(
       `Capa "${layer.name}" importada por ${userId}: ${entities.length} parcelas (${skipped} descartadas)`,
@@ -227,7 +227,7 @@ export class LayersService {
       await manager.delete(Layer, layer.id);
     });
 
-    if (layer.parse_id) await this.deleteGisFile(layer.parse_id);
+    if (layer.parse_id) this.deleteGisFile(layer.parse_id);
 
     return { message: 'Capa eliminada', removed_parcels: removed };
   }
@@ -303,6 +303,11 @@ export class LayersService {
         },
       );
       req.on('error', reject);
+      // Sin timeout la petición puede quedarse colgada indefinidamente y
+      // bloquear la respuesta al usuario (subida/parseo ≤ 5 min).
+      req.setTimeout(300_000, () => {
+        req.destroy(new Error('timeout: ms-gis no respondió en 300 s'));
+      });
       pipeline(source, req).catch(reject);
     });
   }
@@ -376,8 +381,10 @@ export class LayersService {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ parse_id: parseId, layer: sourceLayer, limit }),
+          signal: AbortSignal.timeout(60_000),
         });
       } catch (error) {
+        res = undefined;
         lastFailure = (error as Error).message;
         continue;
       }
@@ -417,14 +424,13 @@ export class LayersService {
     return new BadGatewayException('Error al procesar la capa GIS');
   }
 
-  private async deleteGisFile(parseId: string): Promise<void> {
-    try {
-      await fetch(`${this.gisUrl}/api/v1/gis/files/${encodeURIComponent(parseId)}`, {
-        method: 'DELETE',
-      });
-    } catch {
-      // best-effort: ms-gis limpia archivos expirados igualmente
-    }
+  // Best-effort y sin bloquear la respuesta: se dispara sin await (ms-gis
+  // limpia archivos expirados igualmente) con timeout corto por seguridad.
+  private deleteGisFile(parseId: string): void {
+    void fetch(`${this.gisUrl}/api/v1/gis/files/${encodeURIComponent(parseId)}`, {
+      method: 'DELETE',
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => undefined);
   }
 }
 

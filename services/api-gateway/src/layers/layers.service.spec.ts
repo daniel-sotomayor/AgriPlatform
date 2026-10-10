@@ -94,7 +94,8 @@ describe('LayersService (Fase G)', () => {
         return map[key];
       }),
     };
-    fetchMock = jest.fn();
+    // Por defecto resuelve: deleteGisFile se dispara sin await y encadena .catch
+    fetchMock = jest.fn().mockResolvedValue(jsonResponse({}));
     (global as any).fetch = fetchMock;
     service = new LayersService(layersRepo, dataSource, config);
     // Transporte del upload hacia ms-gis (streaming http.request): se espía
