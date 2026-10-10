@@ -49,6 +49,12 @@ export interface ConfirmOptions {
 
 const MAX_NAME_LEN = 255;
 
+// El plan free de Render suspende ms-gis tras ~15 min sin tráfico: el primer
+// request recibe 502 del proxy mientras la instancia despierta (~40-70 s).
+// Reintentos con backoff para que el usuario no lo note.
+const GIS_RETRY_DELAYS_MS = [10_000, 15_000, 20_000, 25_000];
+const GIS_RETRYABLE_STATUS = new Set([502, 503, 504]);
+
 @Injectable()
 export class LayersService {
   private readonly logger = new Logger(LayersService.name);
@@ -301,31 +307,53 @@ export class LayersService {
     });
   }
 
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
   private async sendToGis(
     route: string,
     file: { path: string; originalname: string },
     ext: string,
   ): Promise<GisParseResponse> {
-    let form: { source: Readable; contentType: string };
-    try {
-      form = this.multipartSource(file.path, file.originalname, contentTypeFor(ext));
-    } catch (error) {
-      throw new BadGatewayException(
-        `No se pudo leer el archivo temporal: ${(error as Error).message}`,
-      );
-    }
+    const url = `${this.gisUrl}${route}`;
+    let lastFailure = '';
+    for (let attempt = 0; attempt <= GIS_RETRY_DELAYS_MS.length; attempt++) {
+      if (attempt > 0) {
+        const delay = GIS_RETRY_DELAYS_MS[attempt - 1];
+        this.logger.warn(
+          `ms-gis no responde en ${url} (${lastFailure}) — reintento ${attempt}/${GIS_RETRY_DELAYS_MS.length} en ${delay} ms`,
+        );
+        await this.sleep(delay);
+      }
 
-    let res: { status: number; body: any };
-    try {
-      res = await this.postFormStream(`${this.gisUrl}${route}`, form.source, form.contentType);
-    } catch (error) {
-      this.logger.error(`ms-gis inaccesible (${this.gisUrl}${route}): ${(error as Error).message}`);
-      throw new BadGatewayException('El servicio de análisis GIS no está disponible');
+      // El source es de un solo uso: se recrea en cada intento.
+      let form: { source: Readable; contentType: string };
+      try {
+        form = this.multipartSource(file.path, file.originalname, contentTypeFor(ext));
+      } catch (error) {
+        throw new BadGatewayException(
+          `No se pudo leer el archivo temporal: ${(error as Error).message}`,
+        );
+      }
+
+      let res: { status: number; body: any };
+      try {
+        res = await this.postFormStream(url, form.source, form.contentType);
+      } catch (error) {
+        lastFailure = (error as Error).message;
+        continue;
+      }
+      if (GIS_RETRYABLE_STATUS.has(res.status) && attempt < GIS_RETRY_DELAYS_MS.length) {
+        lastFailure = `HTTP ${res.status}`;
+        continue;
+      }
+      if (res.status < 200 || res.status >= 300) {
+        throw this.gisStatusError(res.status, res.body?.detail);
+      }
+      return res.body as GisParseResponse;
     }
-    if (res.status < 200 || res.status >= 300) {
-      throw this.gisStatusError(res.status, res.body?.detail);
-    }
-    return res.body as GisParseResponse;
+    throw new BadGatewayException('El servicio de análisis GIS no está disponible');
   }
 
   private async callGisExport(
@@ -333,15 +361,33 @@ export class LayersService {
     sourceLayer: string | null,
     limit: number,
   ): Promise<{ features: any[] }> {
-    let res: Response;
-    try {
-      res = await fetch(`${this.gisUrl}/api/v1/gis/export`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ parse_id: parseId, layer: sourceLayer, limit }),
-      });
-    } catch (error) {
-      this.logger.error(`ms-gis inaccesible al exportar: ${(error as Error).message}`);
+    let res: Response | undefined;
+    let lastFailure = '';
+    for (let attempt = 0; attempt <= GIS_RETRY_DELAYS_MS.length; attempt++) {
+      if (attempt > 0) {
+        const delay = GIS_RETRY_DELAYS_MS[attempt - 1];
+        this.logger.warn(
+          `ms-gis no responde al exportar (${lastFailure}) — reintento ${attempt}/${GIS_RETRY_DELAYS_MS.length} en ${delay} ms`,
+        );
+        await this.sleep(delay);
+      }
+      try {
+        res = await fetch(`${this.gisUrl}/api/v1/gis/export`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ parse_id: parseId, layer: sourceLayer, limit }),
+        });
+      } catch (error) {
+        lastFailure = (error as Error).message;
+        continue;
+      }
+      if (GIS_RETRYABLE_STATUS.has(res.status) && attempt < GIS_RETRY_DELAYS_MS.length) {
+        lastFailure = `HTTP ${res.status}`;
+        continue;
+      }
+      break;
+    }
+    if (!res) {
       throw new BadGatewayException('El servicio de análisis GIS no está disponible');
     }
     if (res.status === 404) {

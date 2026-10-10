@@ -71,6 +71,7 @@ describe('LayersService (Fase G)', () => {
   let config: any;
   let fetchMock: jest.Mock;
   let postSpy: jest.SpyInstance;
+  let sleepSpy: jest.SpyInstance;
   let unlinkSpy: jest.SpyInstance;
 
   beforeEach(() => {
@@ -99,11 +100,14 @@ describe('LayersService (Fase G)', () => {
     // Transporte del upload hacia ms-gis (streaming http.request): se espía
     // para no hacer red ni leer el archivo de prueba.
     postSpy = jest.spyOn(service as any, 'postFormStream');
+    // Reintentos por cold start: sin esta espía los tests dormirían 10-25 s.
+    sleepSpy = jest.spyOn(service as any, 'sleep').mockResolvedValue(undefined);
     unlinkSpy = jest.spyOn(fsPromises, 'unlink').mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     postSpy.mockRestore();
+    sleepSpy.mockRestore();
     unlinkSpy.mockRestore();
     delete (global as any).fetch;
   });
@@ -161,6 +165,30 @@ describe('LayersService (Fase G)', () => {
       await expect(service.upload('u1', GPKG_FILE)).rejects.toThrow(
         'El servicio de análisis GIS no está disponible',
       );
+      expect(postSpy).toHaveBeenCalledTimes(5);
+      expect(sleepSpy).toHaveBeenCalledTimes(4);
+    });
+
+    it('502 transitorio (cold start) → reintenta hasta 200', async () => {
+      postSpy
+        .mockResolvedValueOnce({ status: 502, body: {} })
+        .mockResolvedValueOnce({ status: 503, body: {} })
+        .mockResolvedValueOnce({ status: 200, body: PARSED_OK });
+
+      const res: any = await service.upload('u1', GPKG_FILE);
+
+      expect(postSpy).toHaveBeenCalledTimes(3);
+      expect(sleepSpy).toHaveBeenCalledTimes(2);
+      expect(res.layer.parse_id).toBe('p-123');
+    });
+
+    it('415 no se reintenta', async () => {
+      postSpy.mockResolvedValue({ status: 415, body: { detail: 'ext' } });
+      await expect(service.upload('u1', GPKG_FILE)).rejects.toThrow(
+        UnsupportedMediaTypeException,
+      );
+      expect(postSpy).toHaveBeenCalledTimes(1);
+      expect(sleepSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -214,6 +242,19 @@ describe('LayersService (Fase G)', () => {
       layersRepo.findOne.mockResolvedValue(layerParsed());
       fetchMock.mockResolvedValue(jsonResponse({}, 404));
       await expect(service.confirm('u1', 'layer-1')).rejects.toThrow(ConflictException);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('502 transitorio en export → reintenta hasta 200', async () => {
+      layersRepo.findOne.mockResolvedValue(layerParsed());
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({}, 502))
+        .mockResolvedValueOnce(jsonResponse({ features: [POLYGON_FEATURE] }));
+      const res: any = await service.confirm('u1', 'layer-1');
+      expect(res.imported).toBe(1);
+      const exportCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes('/export'));
+      expect(exportCalls).toHaveLength(2);
+      expect(sleepSpy).toHaveBeenCalledTimes(1);
     });
 
     it('capa ya importada → ConflictException', async () => {
