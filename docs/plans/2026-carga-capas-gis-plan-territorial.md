@@ -332,9 +332,14 @@ fix de OOM.
 
 ---
 
-## 12. Keep-alive de ms-gis (decisión pendiente)
+## 12. Keep-alive de ms-gis (decisión: UptimeRobot)
 
 El wake solo lo inicia tráfico **externo** (medido en prod). Opciones:
+
+> **Decisión (2026-10-10): UptimeRobot** — monitor HTTP cada 5 min a
+> `https://agriplatform-gis.onrender.com/health` (cuenta gratuita, hasta 50
+> monitores). Al mantener la instancia activa, el pre-warm del api ve `200` al
+> primer intento y el primer upload nunca falla.
 
 | Opción | Coste | Cómo | Notas |
 |---|---|---|---|
