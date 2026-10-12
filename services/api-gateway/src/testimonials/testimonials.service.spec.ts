@@ -27,7 +27,7 @@ class FakeTestimonialRepo {
     return this.items.filter((m) => Object.entries(w).every(([k, v]) => m[k] === v)).length;
   });
   find = jest.fn(async (opts: any) => {
-    let rows = [...this.items];
+    const rows = [...this.items];
     if (opts?.order?.created_at === 'DESC') rows.reverse();
     return rows.slice(0, opts?.take ?? rows.length);
   });

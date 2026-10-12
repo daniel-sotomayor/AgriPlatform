@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MapPin, Plus, Trash2, Edit, Droplets, Leaf, Map as MapIcon, LayoutGrid, Download } from 'lucide-react';
+import { MapPin, Plus, Trash2, Edit, Droplets, Leaf, Map as MapIcon, LayoutGrid, Download, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useParcelStore } from '@/stores/parcelStore';
+import { useAuthStore } from '@/stores/authStore';
+import { layersAPI } from '@/services/api';
 import MapView from '@/components/maps/MapView';
 import PolygonDrawMap from '@/components/maps/PolygonDrawMap';
 import { downloadCSV, downloadGeoJSON, downloadXLSX, today } from '@/lib/exporters';
@@ -22,13 +24,51 @@ const CROPS = [
 
 export default function ParcelsPage() {
   const { parcels, fetchParcels, deleteParcel, isLoading } = useParcelStore();
+  const plan = useAuthStore((s) => s.user?.plan || 'free');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
+  const [hiddenLayerIds, setHiddenLayerIds] = useState<Set<string>>(new Set());
   const navigate = useNavigate();
 
   useEffect(() => {
     fetchParcels();
   }, [fetchParcels]);
+
+  // G7d: las capas con hidden=true se ocultan SOLO del mapa (la lista/grid sigue viéndolas).
+  // Nota: el GET inmediato tras un PATCH de hidden puede servir estado stale (unos
+  // segundos); por eso se hace un único retry barato.
+  useEffect(() => {
+    if (plan !== 'business') {
+      setHiddenLayerIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    const loadHidden = () =>
+      layersAPI
+        .list()
+        .then((res) => {
+          if (cancelled) return;
+          const ids = (res.data.items ?? []).filter((l) => l.hidden).map((l) => l.id);
+          setHiddenLayerIds(new Set(ids));
+        })
+        .catch((err) => {
+          // sin permiso (plan) o red: no filtrar nada
+          console.error('list layers (parcels)', err);
+        });
+    void loadHidden();
+    const retry = setTimeout(() => void loadHidden(), 4000);
+    return () => {
+      cancelled = true;
+      clearTimeout(retry);
+    };
+  }, [plan]);
+
+  // Parcelas visibles en el mapa: excluye las de capas ocultas
+  const mapParcels = useMemo(
+    () =>
+      parcels.filter((p) => !(p.layer_id && hiddenLayerIds.has(p.layer_id))),
+    [parcels, hiddenLayerIds],
+  );
 
   const getCropEmoji = (cropId: string) => {
     return CROPS.find((c) => c.id === cropId)?.emoji || '🌱';
@@ -146,9 +186,16 @@ export default function ParcelsPage() {
             center={[-66.9, 10.5]}
             zoom={8}
             height="600px"
-            parcels={parcels}
+            parcels={mapParcels}
             onParcelClick={(p) => navigate(`/parcels/${p.id}`)}
           />
+          {hiddenLayerIds.size > 0 && (
+            <p className="text-xs text-gray-500 dark:text-gray-400 px-4 py-2 flex items-center gap-1.5">
+              <EyeOff className="w-3.5 h-3.5" />
+              {hiddenLayerIds.size} capa{hiddenLayerIds.size > 1 ? 's' : ''} oculta
+              {hiddenLayerIds.size > 1 ? 's' : ''} en el mapa (visibles en la cuadrícula)
+            </p>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -160,6 +207,15 @@ export default function ParcelsPage() {
                   <div>
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100">{parcel.name}</h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400">{getCropName(parcel.crop_id)}</p>
+                    {parcel.layer_name && (
+                      <span
+                        className="badge-info mt-1 inline-flex !py-0.5 !px-1.5 text-[10px] max-w-[14rem] truncate"
+                        title={`Importada de la capa "${parcel.layer_name}"`}
+                        data-testid="parcel-layer-badge"
+                      >
+                        Capa: {parcel.layer_name}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="flex gap-1">

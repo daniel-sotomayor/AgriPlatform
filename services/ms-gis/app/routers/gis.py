@@ -31,13 +31,17 @@ class ExportRequest(BaseModel):
     parse_id: str = Field(min_length=1, max_length=64)
     layer: str | None = None
     limit: int = Field(default=5000, ge=1, le=1_000_000)
+    # G7c: paginación para importar en lotes sin cargar todo en memoria
+    offset: int = Field(default=0, ge=0, le=100_000_000)
 
 
 @router.post("/export")
 def export_features(body: ExportRequest):
-    """Exporta hasta `limit` features como GeoJSON (para crear parcelas)."""
+    """Exporta hasta `limit` features (desde `offset`) como GeoJSON."""
     try:
-        return parser.export_features(body.parse_id, body.layer, body.limit)
+        return parser.export_features(
+            body.parse_id, body.layer, body.limit, offset=body.offset
+        )
     except parser.GisError as exc:
         raise _error(exc.detail, exc.status) from exc
 

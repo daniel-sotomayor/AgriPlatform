@@ -341,9 +341,12 @@ def _read_preview(
 
 
 def export_features(
-    parse_id: str, layer: str | None = None, limit: int = MAX_EXPORT_FEATURES
+    parse_id: str,
+    layer: str | None = None,
+    limit: int = MAX_EXPORT_FEATURES,
+    offset: int = 0,
 ) -> dict[str, Any]:
-    """Exporta hasta `limit` features de la capa como GeoJSON (EPSG:4326)."""
+    """Exporta hasta `limit` features (desde `offset`) como GeoJSON (EPSG:4326)."""
     entry = _registry.get(parse_id)
     if entry is None or time.time() - entry["created_at"] > TTL_HOURS * 3600:
         if entry:
@@ -361,6 +364,7 @@ def export_features(
         raise GisError(f"La capa '{target_layer}' no existe en el archivo", 400)
 
     safe_limit = max(1, min(int(limit), MAX_EXPORT_FEATURES))
+    safe_offset = max(0, int(offset))
     info = _layer_info(dataset_path, target_layer)
     warnings: list[str] = []
     if info["crs"] is None:
@@ -371,6 +375,7 @@ def export_features(
             dataset_path,
             layer=target_layer,
             max_features=safe_limit,
+            skip_features=safe_offset,
             datetime_as_string=True,
         )
     except Exception as exc:

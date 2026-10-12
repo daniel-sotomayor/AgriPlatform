@@ -45,6 +45,11 @@ export class Parcel {
   @Column({ name: 'layer_id', type: 'uuid', nullable: true })
   layer_id: string | null;
 
+  // Atributos originales del feature de la capa (G7b); null en parcelas
+  // creadas a mano. Base de la tabla de atributos (G6).
+  @Column({ type: 'jsonb', nullable: true })
+  properties: Record<string, any> | null;
+
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
 

@@ -45,9 +45,31 @@ export interface ConfirmOptions {
   limit?: number;
   name_field?: string;
   name_prefix?: string;
+  // Sub-capa del archivo a importar (G7a); null = la elegida al subir
+  layer?: string;
+}
+
+export interface ConfirmResult {
+  status: 'importing' | 'imported';
+  imported: number;
+  skipped: number;
+  total_in_file: number;
+  capped: boolean;
 }
 
 const MAX_NAME_LEN = 255;
+
+// G7c: importación por lotes. El primer lote se procesa de forma síncrona
+// (feedback inmediato de errores); si quedan features, el resto corre en
+// background con progreso visible por polling (status: 'importing').
+const IMPORT_BATCH_SIZE = 5000;
+const PREVIEW_LIMIT = 200;
+// Un import activo refresca updated_at en cada lote; si hace >10 min que no,
+// el servicio se reinició en medio → se marca como error reintenable.
+const STALE_IMPORT_MS = 10 * 60_000;
+// Si los atributos de un feature superan esto, no se guardan (evita hinchar
+// la tabla con campos textuales enormes de archivos empresariales).
+const MAX_PROPERTIES_BYTES = 16_000;
 
 // El plan free de Render suspende ms-gis tras ~15 min sin tráfico: el primer
 // request recibe 502 del proxy mientras la instancia despierta (medido: hasta
@@ -116,6 +138,7 @@ export class LayersService {
         status: 'parsed',
         warnings: parsed.warnings ?? [],
         parse_id: parsed.parse_id,
+        available_layers: parsed.layers ?? [],
       });
       const saved = await this.layersRepo.save(layer);
       this.logger.log(
@@ -128,32 +151,133 @@ export class LayersService {
     }
   }
 
-  // ── Confirm: ms-gis exporta GeoJSON → bulk de parcelas ───────────────────
+  // Confirm (G7c): importacion por lotes; sincrono si cabe en el primero.
   async confirm(
     userId: string,
     layerId: string,
     options: ConfirmOptions = {},
-  ): Promise<{ imported: number; skipped: number; total_in_file: number; capped: boolean }> {
+  ): Promise<ConfirmResult> {
     const layer = await this.layersRepo.findOne({ where: { id: layerId, user_id: userId } });
     if (!layer) throw new NotFoundException('Capa no encontrada');
     if (layer.status === 'imported') {
       throw new ConflictException('La capa ya fue importada como parcelas');
     }
+    if (layer.status === 'importing') {
+      throw new ConflictException('La capa ya se esta importando');
+    }
     if (!layer.parse_id) {
-      throw new ConflictException('El archivo de la capa expiró; vuelve a subirlo');
+      throw new ConflictException('El archivo de la capa expiro; vuelve a subirlo');
     }
 
+    const subName = this.resolveSubLayerName(layer, options.layer);
     const limit = Math.min(
       Math.max(Number(options.limit) || this.maxImportFeatures, 1),
       this.maxImportFeatures,
     );
+    const total = this.subFeatureCount(layer, subName);
+    const toImport = Math.max(1, Math.min(limit, total || limit));
 
-    const fc = await this.callGisExport(layer.parse_id, layer.source_layer, limit);
+    // Reintento tras un fallo parcial: borra lo importado para no duplicar.
+    if (layer.status === 'error' && layer.imported_count > 0) {
+      await this.dataSource.transaction(async (manager) => {
+        await manager.delete(Parcel, { layer_id: layer.id });
+      });
+      layer.imported_count = 0;
+    }
 
+    // Reserva atomica: dos confirms en paralelo no importan a la vez.
+    const reserved = await this.layersRepo
+      .createQueryBuilder()
+      .update(Layer)
+      .set({ status: 'importing', error: null, updated_at: () => 'now()' })
+      .where('id = :id AND user_id = :userId AND status IN (:...allowed)', {
+        id: layer.id,
+        userId,
+        allowed: ['parsed', 'error'],
+      })
+      .execute();
+    if (!reserved.affected) {
+      throw new ConflictException('La capa ya se esta importando o fue importada');
+    }
+
+    try {
+      // Primer lote sincrono: valida poligonos y da feedback inmediato.
+      const firstBatch = Math.min(IMPORT_BATCH_SIZE, toImport);
+      const built = await this.importBatch(layer, subName, 0, firstBatch, 0, options);
+      if (built.inserted === 0) {
+        throw new BadRequestException(
+          'La capa no contiene poligonos validos para importar como parcelas',
+        );
+      }
+
+      if (toImport <= firstBatch) {
+        await this.layersRepo.update(layer.id, {
+          status: 'imported',
+          imported_count: built.inserted,
+          attribute_fields: [...built.fields].slice(0, 200),
+          parse_id: null,
+          error: null,
+        });
+        this.deleteGisFile(layer.parse_id);
+        this.logger.log(
+          `Capa "${layer.name}" importada por ${userId}: ${built.inserted} parcelas (${built.skipped} descartadas)`,
+        );
+        return {
+          status: 'imported',
+          imported: built.inserted,
+          skipped: built.skipped,
+          total_in_file: total,
+          capped: total > built.inserted,
+        };
+      }
+
+      // Quedan features: el resto corre en background (fire-and-forget).
+      await this.layersRepo.update(layer.id, { imported_count: built.inserted });
+      this.logger.log(
+        `Capa "${layer.name}": importacion asincrona de ${toImport} features ` +
+          `(${built.inserted} en el primer lote) - usuario ${userId}`,
+      );
+      void this.runImportRemainder(layer.id, userId, {
+        subName,
+        offset: firstBatch,
+        index: built.nextIndex,
+        skipped: built.skipped,
+        fields: built.fields,
+        imported: built.inserted,
+        toImport,
+        options,
+      });
+      return {
+        status: 'importing',
+        imported: built.inserted,
+        skipped: built.skipped,
+        total_in_file: total,
+        capped: total > built.inserted,
+      };
+    } catch (error) {
+      // El primer lote fallo: libera la reserva para que pueda reintentar.
+      await this.layersRepo
+        .update(layer.id, { status: 'parsed', error: null })
+        .catch(() => undefined);
+      throw error;
+    }
+  }
+
+  // Exporta un lote de ms-gis y crea sus parcelas (una sola tanda de INSERT).
+  private async importBatch(
+    layer: Layer,
+    subName: string | null,
+    offset: number,
+    batchSize: number,
+    startIndex: number,
+    options: ConfirmOptions,
+  ): Promise<{ inserted: number; skipped: number; nextIndex: number; fields: Set<string> }> {
+    const fc = await this.callGisExport(layer.parse_id!, subName, batchSize, offset);
     const features: any[] = Array.isArray(fc?.features) ? fc.features : [];
     const entities: Partial<Parcel>[] = [];
+    const fields = new Set<string>();
     let skipped = 0;
-    let index = 0;
+    let index = startIndex;
 
     for (const feature of features) {
       const geometry = feature?.geometry;
@@ -170,8 +294,15 @@ export class LayersService {
         options.name_prefix !== undefined && options.name_prefix !== ''
           ? `${options.name_prefix} ${index}`
           : fromAttrs ?? `${layer.name} ${index}`;
+      let properties: Record<string, any> | null = null;
+      try {
+        properties = JSON.stringify(props).length <= MAX_PROPERTIES_BYTES ? props : null;
+      } catch {
+        properties = null;
+      }
+      for (const key of Object.keys(props)) fields.add(key);
       entities.push({
-        user_id: userId,
+        user_id: layer.user_id,
         name: String(raw).trim().slice(0, MAX_NAME_LEN) || `${layer.name} ${index}`,
         geometry,
         area_ha: calculateAreaHa(geometry),
@@ -181,40 +312,210 @@ export class LayersService {
         elevation_m: null,
         slope_percent: null,
         layer_id: layer.id,
+        properties,
       });
     }
 
-    if (entities.length === 0) {
-      throw new BadRequestException(
-        'La capa no contiene polígonos válidos para importar como parcelas',
-      );
+    if (entities.length > 0) {
+      await this.dataSource.transaction(async (manager) => {
+        await manager.insert(Parcel, entities as any);
+      });
     }
+    return { inserted: entities.length, skipped, nextIndex: index, fields };
+  }
 
-    await this.dataSource.transaction(async (manager) => {
-      await manager.insert(Parcel, entities as any);
-      await manager.update(
-        Layer,
-        layer.id,
-        { status: 'imported', imported_count: entities.length, parse_id: null },
+  // Resto de la importacion en background: lotes con progreso y finalizacion
+  // (o marcado de error reintenable) de la capa.
+  private async runImportRemainder(
+    layerId: string,
+    userId: string,
+    ctx: {
+      subName: string | null;
+      offset: number;
+      index: number;
+      skipped: number;
+      fields: Set<string>;
+      imported: number;
+      toImport: number;
+      options: ConfirmOptions;
+    },
+  ): Promise<void> {
+    try {
+      let { offset, index, skipped, imported } = ctx;
+      const { fields } = ctx;
+      while (offset < ctx.toImport) {
+        const layer = await this.layersRepo.findOne({ where: { id: layerId } });
+        if (!layer || layer.status !== 'importing' || !layer.parse_id) return;
+
+        const batchSize = Math.min(IMPORT_BATCH_SIZE, ctx.toImport - offset);
+        const built = await this.importBatch(
+          layer,
+          ctx.subName,
+          offset,
+          batchSize,
+          index,
+          ctx.options,
+        );
+        if (built.inserted === 0 && built.skipped === 0) break; // fin de capa
+        imported += built.inserted;
+        skipped += built.skipped;
+        index = built.nextIndex;
+        for (const key of built.fields) fields.add(key);
+        offset += batchSize;
+
+        layer.imported_count = imported;
+        await this.layersRepo.save(layer); // refresca updated_at (anti-stale)
+      }
+
+      const layer = await this.layersRepo.findOne({ where: { id: layerId } });
+      if (!layer || layer.status !== 'importing') return;
+      const parseId = layer.parse_id;
+      layer.status = 'imported';
+      layer.imported_count = imported;
+      layer.attribute_fields = [...fields].slice(0, 200);
+      layer.parse_id = null;
+      layer.error = null;
+      await this.layersRepo.save(layer);
+      if (parseId) this.deleteGisFile(parseId);
+      this.logger.log(
+        `Capa "${layer.name}" importacion async completada por ${userId}: ` +
+          `${imported} parcelas (${skipped} descartadas)`,
       );
-    });
+    } catch (error) {
+      const message = (error as Error).message || 'Error desconocido';
+      this.logger.error(`Importacion async de capa ${layerId} fallo: ${message}`);
+      const layer = await this.layersRepo.findOne({ where: { id: layerId } });
+      if (layer && layer.status === 'importing') {
+        layer.status = 'error';
+        layer.error = message.slice(0, 512);
+        await this.layersRepo.save(layer).catch(() => undefined);
+      }
+    }
+  }
 
-    // El archivo temporal en ms-gis ya no se necesita (best-effort).
-    this.deleteGisFile(layer.parse_id);
-
-    this.logger.log(
-      `Capa "${layer.name}" importada por ${userId}: ${entities.length} parcelas (${skipped} descartadas)`,
-    );
+  // Preview por sub-capa (G7a): exporta 200 features sin importar.
+  async preview(
+    userId: string,
+    layerId: string,
+    requestedLayer?: string,
+  ): Promise<{ available_layers: GisLayerMeta[]; source_layer: string | null; preview: any }> {
+    const layer = await this.layersRepo.findOne({ where: { id: layerId, user_id: userId } });
+    if (!layer) throw new NotFoundException('Capa no encontrada');
+    if (layer.status === 'imported') {
+      throw new ConflictException('La capa ya fue importada como parcelas');
+    }
+    if (!layer.parse_id) {
+      throw new ConflictException('El archivo de la capa expiro; vuelve a subirlo');
+    }
+    const subName = this.resolveSubLayerName(layer, requestedLayer);
+    const fc = await this.callGisExport(layer.parse_id, subName, PREVIEW_LIMIT);
     return {
-      imported: entities.length,
-      skipped,
-      total_in_file: layer.feature_count,
-      capped: layer.feature_count > entities.length,
+      available_layers: layer.available_layers ?? [],
+      source_layer: subName,
+      preview: fc,
     };
   }
 
+  // Sub-capa elegida: valida contra las sub-capas conocidas del archivo.
+  private resolveSubLayerName(layer: Layer, requested?: string | null): string | null {
+    if (requested) {
+      const available = Array.isArray(layer.available_layers) ? layer.available_layers : [];
+      if (available.length > 0 && !available.some((l) => l?.name === requested)) {
+        throw new BadRequestException(`La sub-capa "${requested}" no existe en el archivo`);
+      }
+      return requested;
+    }
+    return layer.source_layer;
+  }
+
+  // Features de la sub-capa elegida (fallback: las de la capa raiz).
+  private subFeatureCount(layer: Layer, subName: string | null): number {
+    const available = Array.isArray(layer.available_layers) ? layer.available_layers : [];
+    const meta = subName ? available.find((l) => l?.name === subName) : undefined;
+    return Number(meta?.features) || layer.feature_count || 0;
+  }
+
+  // Gestion (G7d): renombrar / ocultar.
+  async update(
+    userId: string,
+    layerId: string,
+    dto: { name?: string; hidden?: boolean },
+  ): Promise<Layer> {
+    const layer = await this.layersRepo.findOne({ where: { id: layerId, user_id: userId } });
+    if (!layer) throw new NotFoundException('Capa no encontrada');
+    if (dto.name !== undefined) {
+      const name = dto.name.trim();
+      if (!name) throw new BadRequestException('El nombre no puede estar vacio');
+      layer.name = name.slice(0, MAX_NAME_LEN);
+    }
+    if (dto.hidden !== undefined) layer.hidden = Boolean(dto.hidden);
+    return this.layersRepo.save(layer);
+  }
+
+  // Valida y calcula el nombre ANTES de escribir la respuesta (el controller
+  // setea los headers de descarga despues de esto).
+  async prepareExport(userId: string, layerId: string): Promise<{ filename: string }> {
+    const layer = await this.layersRepo.findOne({ where: { id: layerId, user_id: userId } });
+    if (!layer) throw new NotFoundException('Capa no encontrada');
+    const slug =
+      layer.name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[^\w\s-]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60) || 'capa';
+    return { filename: `${slug}.geojson` };
+  }
+
+  // Exporta las parcelas de la capa como GeoJSON en streaming (keyset por id,
+  // lotes de 1000 - nunca carga todas en memoria).
+  async *streamExport(userId: string, layerId: string): AsyncGenerator<string> {
+    const layer = await this.layersRepo.findOne({ where: { id: layerId, user_id: userId } });
+    if (!layer) throw new NotFoundException('Capa no encontrada');
+    yield '{"type":"FeatureCollection","features":[';
+    let first = true;
+    let lastId = '00000000-0000-0000-0000-000000000000';
+    for (;;) {
+      const rows: any[] = await this.dataSource.query(
+        `SELECT id, name, geometry, area_ha, properties FROM parcels
+         WHERE user_id = $1 AND layer_id = $2 AND id > $3::uuid
+         ORDER BY id ASC LIMIT 1000`,
+        [userId, layer.id, lastId],
+      );
+      if (rows.length === 0) break;
+      for (const row of rows) {
+        if (!first) yield ',';
+        first = false;
+        lastId = row.id;
+        yield JSON.stringify({
+          type: 'Feature',
+          id: row.id,
+          geometry: row.geometry,
+          properties: { ...(row.properties ?? {}), name: row.name, area_ha: row.area_ha },
+        });
+      }
+      if (rows.length < 1000) break;
+    }
+    yield ']}';
+  }
+
   async list(userId: string): Promise<Layer[]> {
-    return this.layersRepo.find({ where: { user_id: userId }, order: { created_at: 'DESC' } });
+    const layers = await this.layersRepo.find({
+      where: { user_id: userId },
+      order: { created_at: 'DESC' },
+    });
+    // Recovery: un import atascado (reinicio en medio) pasa a error
+    // reintenable. El lote activo refresca updated_at en cada vuelta.
+    const now = Date.now();
+    for (const layer of layers) {
+      if (layer.status === 'importing' && now - layer.updated_at.getTime() > STALE_IMPORT_MS) {
+        layer.status = 'error';
+        layer.error = 'La importacion se interrumpio (reinicio del servicio); reintenta';
+        await this.layersRepo.save(layer);
+      }
+    }
+    return layers;
   }
 
   async remove(
@@ -223,12 +524,29 @@ export class LayersService {
   ): Promise<{ message: string; removed_parcels: number }> {
     const layer = await this.layersRepo.findOne({ where: { id: layerId, user_id: userId } });
     if (!layer) throw new NotFoundException('Capa no encontrada');
+    if (layer.status === 'importing') {
+      throw new ConflictException('La capa se esta importando; espera a que termine');
+    }
 
     let removed = 0;
     await this.dataSource.transaction(async (manager) => {
+      // Borra la capa solo si nadie la reservo para importar (carrera con
+      // un confirm concurrente): afecta 0 -> no continuar.
+      const delLayer = await manager
+        .createQueryBuilder()
+        .delete()
+        .from(Layer)
+        .where('id = :id AND user_id = :userId AND status <> :st', {
+          id: layer.id,
+          userId,
+          st: 'importing',
+        })
+        .execute();
+      if (!delLayer.affected) {
+        throw new ConflictException('La capa se esta importando; espera a que termine');
+      }
       const del = await manager.delete(Parcel, { layer_id: layer.id });
       removed = del.affected ?? 0;
-      await manager.delete(Layer, layer.id);
     });
 
     if (layer.parse_id) this.deleteGisFile(layer.parse_id);
@@ -392,6 +710,7 @@ export class LayersService {
     parseId: string,
     sourceLayer: string | null,
     limit: number,
+    offset = 0,
   ): Promise<{ features: any[] }> {
     await this.ensureGisAwake();
     let res: Response | undefined;
@@ -408,7 +727,7 @@ export class LayersService {
         res = await fetch(`${this.gisUrl}/api/v1/gis/export`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ parse_id: parseId, layer: sourceLayer, limit }),
+          body: JSON.stringify({ parse_id: parseId, layer: sourceLayer, limit, offset }),
           signal: AbortSignal.timeout(60_000),
         });
       } catch (error) {

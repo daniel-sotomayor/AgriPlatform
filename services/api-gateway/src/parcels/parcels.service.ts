@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { Layer } from '../database/layer.entity';
 import { Parcel } from '../database/parcel.entity';
+
+export type ParcelWithLayer = Parcel & { layer_name: string | null };
 
 export interface PaginatedParcels {
   items: Parcel[];
@@ -56,10 +59,11 @@ export class ParcelsService {
     // Sin page/limit se mantiene el contrato histórico (array completo).
     // Con page o limit se pagina con take/skip y se devuelve el envelope.
     if (options?.page === undefined && options?.limit === undefined) {
-      return this.parcelsRepo.find({
+      const parcels = await this.parcelsRepo.find({
         where: { user_id: userId },
         order: { created_at: 'DESC' },
       });
+      return this.attachLayerNames(userId, parcels);
     }
 
     // Math.max(NaN, 1) es NaN: normalizamos antes de tocar take/skip
@@ -111,6 +115,27 @@ export class ParcelsService {
   async delete(id: string, userId: string): Promise<void> {
     const parcel = await this.findOne(id, userId);
     await this.parcelsRepo.remove(parcel);
+  }
+
+  // G7d: añade layer_name a las parcelas importadas de capas (badge de
+  // origen en el frontend). Una sola query extra solo si hay vinculadas.
+  private async attachLayerNames(
+    userId: string,
+    parcels: Parcel[],
+  ): Promise<ParcelWithLayer[]> {
+    const ids = [...new Set(parcels.map((p) => p.layer_id).filter(Boolean))] as string[];
+    if (ids.length === 0) {
+      return parcels.map((p) => ({ ...p, layer_name: null }));
+    }
+    const layers = await this.parcelsRepo.manager.find(Layer, {
+      where: { id: In(ids), user_id: userId },
+      select: { id: true, name: true },
+    });
+    const byId = new Map(layers.map((l) => [l.id, l.name]));
+    return parcels.map((p) => ({
+      ...p,
+      layer_name: p.layer_id ? (byId.get(p.layer_id) ?? null) : null,
+    }));
   }
 
   private calculateAreaHa(geometry: any): number {

@@ -138,6 +138,28 @@ def test_export_limit_y_capped(client, geojson_path):
     assert all(f["type"] == "Feature" for f in body["features"])
 
 
+def test_export_offset_paginacion(client, geojson_path):
+    """G7c: offset (skip_features) permite importar en lotes sin repetir."""
+    parse_id = upload(client, geojson_path).json()["parse_id"]
+
+    res = client.post(
+        "/api/v1/gis/export", json={"parse_id": parse_id, "limit": 2, "offset": 1}
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["returned"] == 2
+    assert body["total"] == 3
+    names = [f["properties"]["NOMBRE"] for f in body["features"]]
+    assert names == ["Predio Beta", "Estación"]
+
+    # offset mas alla del total → lote vacio (el gateway corta el loop)
+    res2 = client.post(
+        "/api/v1/gis/export", json={"parse_id": parse_id, "limit": 2, "offset": 10}
+    )
+    assert res2.status_code == 200
+    assert res2.json()["returned"] == 0
+
+
 def test_export_incluye_geometrias_no_poligonas(client, geojson_path):
     """El gateway descarta Points; aquí se exportan tal cual."""
     parse_id = upload(client, geojson_path).json()["parse_id"]

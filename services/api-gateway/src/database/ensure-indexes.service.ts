@@ -46,13 +46,26 @@ export const INDEX_STATEMENTS: string[] = [
     status varchar(20) NOT NULL DEFAULT 'parsed',
     warnings jsonb,
     parse_id varchar(64),
-    created_at timestamptz NOT NULL DEFAULT now()
+    available_layers jsonb,
+    attribute_fields jsonb,
+    hidden boolean NOT NULL DEFAULT false,
+    error varchar(512),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS "IDX_layers_user_created" ON layers (user_id, created_at DESC)`,
+  // G7 — columnas nuevas sobre la tabla ya existente en prod (idempotente)
+  `ALTER TABLE "layers" ADD COLUMN IF NOT EXISTS "available_layers" jsonb`,
+  `ALTER TABLE "layers" ADD COLUMN IF NOT EXISTS "attribute_fields" jsonb`,
+  `ALTER TABLE "layers" ADD COLUMN IF NOT EXISTS "hidden" boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE "layers" ADD COLUMN IF NOT EXISTS "error" varchar(512)`,
+  `ALTER TABLE "layers" ADD COLUMN IF NOT EXISTS "updated_at" timestamptz NOT NULL DEFAULT now()`,
   // parcelas vinculadas a la capa de origen (SET NULL al borrar la capa se
   // decide en el servicio: aquí solo garantizamos la columna e índice)
   `ALTER TABLE "parcels" ADD COLUMN IF NOT EXISTS "layer_id" uuid`,
   `CREATE INDEX IF NOT EXISTS "IDX_parcels_layer" ON parcels (layer_id) WHERE layer_id IS NOT NULL`,
+  // G7b — atributos originales del feature (tabla de atributos futura)
+  `ALTER TABLE "parcels" ADD COLUMN IF NOT EXISTS "properties" jsonb`,
 ];
 
 @Injectable()

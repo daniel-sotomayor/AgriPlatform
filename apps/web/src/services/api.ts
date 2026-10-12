@@ -94,6 +94,14 @@ export const paymentsAPI = {
 
 // Capas GIS (Fase G): subir .gpkg/GeoJSON/shapefile → preview → importar parcelas.
 // Requiere plan business (PlanGuard en el gateway).
+export interface LayerSubMeta {
+  name: string;
+  geometry_type: string;
+  features: number;
+  crs: string | null;
+  bbox: number[] | null;
+}
+
 export interface LayerItem {
   id: string;
   name: string;
@@ -107,6 +115,11 @@ export interface LayerItem {
   status: string;
   warnings: string[] | null;
   created_at: string;
+  // G7: sub-capas del archivo, atributos, ocultamiento y error de import
+  available_layers?: LayerSubMeta[] | null;
+  attribute_fields?: string[] | null;
+  hidden?: boolean;
+  error?: string | null;
 }
 
 export const layersAPI = {
@@ -121,8 +134,28 @@ export const layersAPI = {
     });
   },
   list: () => api.get<{ items: LayerItem[] }>('/planning/layers'),
-  confirm: (id: string, opts?: { limit?: number; name_prefix?: string }) =>
-    api.post(`/planning/layers/${id}/confirm`, opts ?? {}, { timeout: 300000 }),
+  confirm: (
+    id: string,
+    opts?: { limit?: number; name_prefix?: string; layer?: string },
+  ) =>
+    api.post<{ status: string; imported: number; skipped: number; total_in_file: number; capped: boolean }>(
+      `/planning/layers/${id}/confirm`,
+      opts ?? {},
+      { timeout: 600000 },
+    ),
+  // G7a: preview de una sub-capa concreta del archivo (sin importar)
+  preview: (id: string, layer?: string) =>
+    api.get<{
+      available_layers: LayerSubMeta[];
+      source_layer: string | null;
+      preview: { type: 'FeatureCollection'; features: any[] };
+    }>(`/planning/layers/${id}/preview`, { params: layer ? { layer } : {} }),
+  // G7d: renombrar / ocultar del mapa
+  update: (id: string, dto: { name?: string; hidden?: boolean }) =>
+    api.patch<LayerItem>(`/planning/layers/${id}`, dto),
+  // G7d: GeoJSON de las parcelas de la capa (descarga)
+  exportGeoJSON: (id: string) =>
+    api.get<Blob>(`/planning/layers/${id}/export`, { responseType: 'blob', timeout: 120000 }),
   remove: (id: string) => api.delete(`/planning/layers/${id}`),
 };
 

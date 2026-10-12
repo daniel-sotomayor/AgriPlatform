@@ -81,9 +81,27 @@ describe('LayersService (Fase G)', () => {
       save: jest.fn((layer: any) => Promise.resolve({ id: 'layer-1', ...layer })),
       find: jest.fn().mockResolvedValue([]),
       findOne: jest.fn(),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      // Reserva atomica del confirm (UPDATE ... WHERE status IN (...))
+      reserveExecute: jest.fn().mockResolvedValue({ affected: 1 }),
     };
+    layersRepo.createQueryBuilder = jest.fn(() => ({
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      execute: () => layersRepo.reserveExecute(),
+    }));
+    const managerQB = jest.fn(() => ({
+      delete: jest.fn().mockReturnThis(),
+      from: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ affected: 1 }),
+    }));
     dataSource = {
-      transaction: jest.fn(async (cb: any) => cb({ insert: jest.fn(), update: jest.fn() })),
+      transaction: jest.fn(async (cb: any) =>
+        cb({ insert: jest.fn(), update: jest.fn(), delete: jest.fn(), createQueryBuilder: managerQB }),
+      ),
+      query: jest.fn().mockResolvedValue([]),
     };
     config = {
       get: jest.fn((key: string) => {
@@ -137,6 +155,7 @@ describe('LayersService (Fase G)', () => {
           feature_count: 10,
           source_layer: 'ta_poligonales2',
           parse_id: 'p-123',
+          available_layers: PARSED_OK.layers,
         }),
       );
       expect(res.layer.id).toBe('layer-1');
@@ -248,6 +267,7 @@ describe('LayersService (Fase G)', () => {
 
       const res: any = await service.confirm('u1', 'layer-1');
 
+      expect(res.status).toBe('imported');
       expect(res.imported).toBe(1);
       expect(res.skipped).toBe(2);
       expect(res.total_in_file).toBe(10);
@@ -259,8 +279,18 @@ describe('LayersService (Fase G)', () => {
         user_id: 'u1',
         name: 'Hacienda Palo',
         layer_id: 'layer-1',
+        properties: { NOMBRE: 'Hacienda Palo' },
       });
       expect(entities[0].area_ha).toBeGreaterThan(0);
+      // G7b: guarda los campos de atributos para la futura tabla de atributos
+      expect(layersRepo.update).toHaveBeenCalledWith(
+        'layer-1',
+        expect.objectContaining({
+          status: 'imported',
+          attribute_fields: expect.arrayContaining(['NOMBRE']),
+          parse_id: null,
+        }),
+      );
       expect(fetchMock).toHaveBeenCalledWith(
         'http://gis:8016/api/v1/gis/export',
         expect.objectContaining({ method: 'POST' }),
@@ -313,7 +343,7 @@ describe('LayersService (Fase G)', () => {
     });
 
     it('respeta el límite configurado (clamp a LAYER_MAX_FEATURES)', async () => {
-      layersRepo.findOne.mockResolvedValue(layerParsed());
+      layersRepo.findOne.mockResolvedValue({ ...layerParsed(), feature_count: 999999 });
       fetchMock.mockResolvedValue(jsonResponse({ features: [] }));
       await service.confirm('u1', 'layer-1', { limit: 999999 }).catch(() => undefined);
       const body = JSON.parse(fetchMock.mock.calls[0][1].body);
@@ -322,7 +352,7 @@ describe('LayersService (Fase G)', () => {
   });
 
   describe('remove / list', () => {
-    it('elimina la capa y sus parcelas dentro de una transacción', async () => {
+    it('elimina la capa y sus parcelas dentro de una transaccion', async () => {
       layersRepo.findOne.mockResolvedValue({
         id: 'layer-1',
         user_id: 'u1',
@@ -330,12 +360,22 @@ describe('LayersService (Fase G)', () => {
         parse_id: null,
       });
       const del = jest.fn().mockResolvedValue({ affected: 3 });
-      const manager = { delete: del };
+      const delLayer = jest.fn().mockResolvedValue({ affected: 1 });
+      const manager = {
+        delete: del,
+        createQueryBuilder: jest.fn(() => ({
+          delete: jest.fn().mockReturnThis(),
+          from: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          execute: delLayer,
+        })),
+      };
       dataSource.transaction.mockImplementation(async (cb: any) => cb(manager));
 
       const res: any = await service.remove('u1', 'layer-1');
 
-      expect(del).toHaveBeenCalledTimes(2);
+      expect(delLayer).toHaveBeenCalledTimes(1);
+      expect(del).toHaveBeenCalledTimes(1);
       expect(res.removed_parcels).toBe(3);
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
     });
@@ -345,11 +385,298 @@ describe('LayersService (Fase G)', () => {
       await expect(service.remove('u1', 'otra')).rejects.toThrow(NotFoundException);
     });
 
+    it('remove durante importacion → ConflictException sin transaccion', async () => {
+      layersRepo.findOne.mockResolvedValue({
+        id: 'layer-1',
+        user_id: 'u1',
+        status: 'importing',
+        parse_id: 'p-123',
+      });
+      await expect(service.remove('u1', 'layer-1')).rejects.toThrow(ConflictException);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
     it('list filtra por usuario', async () => {
       await service.list('u9');
       expect(layersRepo.find).toHaveBeenCalledWith({
         where: { user_id: 'u9' },
         order: { created_at: 'DESC' },
+      });
+    });
+
+    it('list recupera un import atascado (>10 min) como error reintenable', async () => {
+      const stale = {
+        id: 'layer-1',
+        user_id: 'u1',
+        status: 'importing',
+        updated_at: new Date(Date.now() - 11 * 60_000),
+      };
+      layersRepo.find.mockResolvedValue([stale]);
+
+      const items: any[] = await service.list('u1');
+
+      expect(items[0].status).toBe('error');
+      expect(items[0].error).toContain('interrumpio');
+      expect(layersRepo.save).toHaveBeenCalledWith(stale);
+    });
+
+    it('list no toca un import activo (updated_at reciente)', async () => {
+      const fresh = {
+        id: 'layer-1',
+        user_id: 'u1',
+        status: 'importing',
+        updated_at: new Date(),
+      };
+      layersRepo.find.mockResolvedValue([fresh]);
+
+      const items: any[] = await service.list('u1');
+
+      expect(items[0].status).toBe('importing');
+      expect(layersRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('confirm async (G7c)', () => {
+    const layerBig = () => ({
+      id: 'layer-1',
+      user_id: 'u1',
+      name: 'predios',
+      status: 'parsed',
+      parse_id: 'p-123',
+      source_layer: 'ta',
+      feature_count: 12000,
+      imported_count: 0,
+    });
+
+    it('mas de 5000 features → status importing y background', async () => {
+      config.get.mockImplementation((key: string) =>
+        key === 'LAYER_MAX_FEATURES' ? '20000' : key === 'GIS_SERVICE_URL'
+          ? 'http://gis:8016'
+          : key === 'LAYER_MAX_FILE_MB'
+            ? '512'
+            : undefined,
+      );
+      layersRepo.findOne.mockResolvedValue(layerBig());
+      const insert = jest.fn().mockResolvedValue(undefined);
+      dataSource.transaction.mockImplementation(async (cb: any) =>
+        cb({ insert, update: jest.fn() }),
+      );
+      fetchMock.mockResolvedValue(
+        jsonResponse({ features: [POLYGON_FEATURE, POLYGON_FEATURE] }),
+      );
+      const remSpy = jest
+        .spyOn(service as any, 'runImportRemainder')
+        .mockResolvedValue(undefined);
+
+      const res: any = await service.confirm('u1', 'layer-1');
+
+      expect(res.status).toBe('importing');
+      expect(res.imported).toBe(2);
+      expect(res.total_in_file).toBe(12000);
+      expect(layersRepo.update).toHaveBeenCalledWith('layer-1', { imported_count: 2 });
+      expect(remSpy).toHaveBeenCalledWith(
+        'layer-1',
+        'u1',
+        expect.objectContaining({ offset: 5000, toImport: 12000, imported: 2 }),
+      );
+      remSpy.mockRestore();
+    });
+
+    it('reserva fallida (confirm en paralelo) → ConflictException', async () => {
+      layersRepo.findOne.mockResolvedValue({
+        id: 'layer-1',
+        user_id: 'u1',
+        status: 'parsed',
+        parse_id: 'p-123',
+        source_layer: 'a',
+        feature_count: 10,
+      });
+      layersRepo.reserveExecute.mockResolvedValueOnce({ affected: 0 });
+
+      await expect(service.confirm('u1', 'layer-1')).rejects.toThrow(ConflictException);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('reintento desde error con importacion parcial → borra duplicados', async () => {
+      layersRepo.findOne.mockResolvedValue({
+        id: 'layer-1',
+        user_id: 'u1',
+        name: 'predios',
+        status: 'error',
+        parse_id: 'p-123',
+        source_layer: 'a',
+        feature_count: 10,
+        imported_count: 7,
+      });
+      const del = jest.fn().mockResolvedValue({ affected: 7 });
+      const insert = jest.fn().mockResolvedValue(undefined);
+      dataSource.transaction.mockImplementation(async (cb: any) =>
+        cb({ delete: del, insert, update: jest.fn() }),
+      );
+      fetchMock.mockResolvedValue(jsonResponse({ features: [POLYGON_FEATURE] }));
+
+      const res: any = await service.confirm('u1', 'layer-1');
+
+      expect(res.status).toBe('imported');
+      // 1 transaccion para limpiar lo parcial + 1 para el nuevo insert
+      expect(dataSource.transaction).toHaveBeenCalledTimes(2);
+      expect(del).toHaveBeenCalledWith(expect.any(Function), { layer_id: 'layer-1' });
+    });
+
+    it('elegir sub-capa valida el nombre contra available_layers', async () => {
+      layersRepo.findOne.mockResolvedValue({
+        id: 'layer-1',
+        user_id: 'u1',
+        name: 'predios',
+        status: 'parsed',
+        parse_id: 'p-123',
+        source_layer: 'primera',
+        feature_count: 10,
+        available_layers: [
+          { name: 'primera', features: 10 },
+          { name: 'segunda', features: 7 },
+        ],
+      });
+      const insert = jest.fn().mockResolvedValue(undefined);
+      dataSource.transaction.mockImplementation(async (cb: any) =>
+        cb({ insert, update: jest.fn() }),
+      );
+      fetchMock.mockResolvedValue(jsonResponse({ features: [POLYGON_FEATURE] }));
+
+      const res: any = await service.confirm('u1', 'layer-1', { layer: 'segunda' });
+
+      expect(res.status).toBe('imported');
+      expect(res.total_in_file).toBe(7);
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(body.layer).toBe('segunda');
+
+      // y un nombre invalido rechaza sin llamar a ms-gis
+      fetchMock.mockClear();
+      await expect(
+        service.confirm('u1', 'layer-1', { layer: 'no-existe' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('preview (G7a)', () => {
+    const layer = (extra: any = {}) => ({
+      id: 'layer-1',
+      user_id: 'u1',
+      status: 'parsed',
+      parse_id: 'p-1',
+      source_layer: 'primera',
+      feature_count: 10,
+      available_layers: [
+        { name: 'primera', features: 10 },
+        { name: 'segunda', features: 7 },
+      ],
+      ...extra,
+    });
+
+    it('devuelve el preview de la sub-capa pedida (limit 200)', async () => {
+      layersRepo.findOne.mockResolvedValue(layer());
+      fetchMock.mockResolvedValue(jsonResponse({ features: [POLYGON_FEATURE] }));
+
+      const res: any = await service.preview('u1', 'layer-1', 'segunda');
+
+      expect(res.source_layer).toBe('segunda');
+      expect(res.available_layers).toHaveLength(2);
+      expect(res.preview.features).toHaveLength(1);
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(body.layer).toBe('segunda');
+      expect(body.limit).toBe(200);
+      expect(body.offset).toBe(0);
+    });
+
+    it('sin ?layer usa la primera y no pasa offset', async () => {
+      layersRepo.findOne.mockResolvedValue(layer());
+      fetchMock.mockResolvedValue(jsonResponse({ features: [] }));
+
+      const res: any = await service.preview('u1', 'layer-1');
+
+      expect(res.source_layer).toBe('primera');
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(body.layer).toBe('primera');
+    });
+
+    it('sub-capa inexistente → BadRequestException', async () => {
+      layersRepo.findOne.mockResolvedValue(layer());
+      await expect(service.preview('u1', 'layer-1', 'otra')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('capa ya importada → ConflictException', async () => {
+      layersRepo.findOne.mockResolvedValue(layer({ status: 'imported', parse_id: null }));
+      await expect(service.preview('u1', 'layer-1')).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('gestion (G7d)', () => {
+    it('renombra y oculta la capa', async () => {
+      layersRepo.findOne.mockResolvedValue({
+        id: 'layer-1',
+        user_id: 'u1',
+        name: 'viejo',
+        hidden: false,
+        status: 'parsed',
+      });
+
+      const res: any = await service.update('u1', 'layer-1', {
+        name: '  Predios Norte  ',
+        hidden: true,
+      });
+
+      expect(res.name).toBe('Predios Norte');
+      expect(res.hidden).toBe(true);
+      expect(layersRepo.save).toHaveBeenCalled();
+    });
+
+    it('nombre vacio → BadRequestException', async () => {
+      layersRepo.findOne.mockResolvedValue({ id: 'layer-1', user_id: 'u1', name: 'x' });
+      await expect(service.update('u1', 'layer-1', { name: '   ' })).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('prepareExport genera un filename slug', async () => {
+      layersRepo.findOne.mockResolvedValue({
+        id: 'layer-1',
+        user_id: 'u1',
+        name: 'Predios Ñuñoa / 2026',
+      });
+      const { filename } = await service.prepareExport('u1', 'layer-1');
+      expect(filename).toBe('predios-nunoa-2026.geojson');
+    });
+
+    it('streamExport arma un FeatureCollection con properties', async () => {
+      layersRepo.findOne.mockResolvedValue({ id: 'layer-1', user_id: 'u1', name: 'x' });
+      dataSource.query
+        .mockResolvedValueOnce([
+          {
+            id: '11111111-1111-1111-1111-111111111111',
+            name: 'P1',
+            geometry: { type: 'Polygon', coordinates: [] },
+            area_ha: 1.5,
+            properties: { USO: 'pastura' },
+          },
+        ])
+        .mockResolvedValueOnce([]);
+
+      const chunks: string[] = [];
+      for await (const chunk of (service as any).streamExport('u1', 'layer-1')) {
+        chunks.push(chunk);
+      }
+
+      const fc = JSON.parse(chunks.join(''));
+      expect(fc.type).toBe('FeatureCollection');
+      expect(fc.features).toHaveLength(1);
+      expect(fc.features[0].properties).toMatchObject({
+        USO: 'pastura',
+        name: 'P1',
+        area_ha: 1.5,
       });
     });
   });

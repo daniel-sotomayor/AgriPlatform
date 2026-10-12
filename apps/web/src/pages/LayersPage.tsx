@@ -10,13 +10,20 @@ import {
   CheckCircle2,
   Lock,
   X,
+  Pencil,
+  Eye,
+  EyeOff,
+  Download,
 } from 'lucide-react';
 import { layersAPI, paymentsAPI, type LayerItem } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import MapView from '@/components/maps/MapView';
 
 const ACCEPT = '.gpkg,.geojson,.json,.zip,.kml,.kmz';
-const MAX_LIMIT = 5000;
+const MAX_LIMIT = 50000;
+// Polling del import asíncrono (G7c): el backend importa en lotes y el
+// estado pasa de 'importing' a 'imported'/'error'.
+const POLL_MS = 2500;
 
 interface UploadResult {
   layer: LayerItem;
@@ -25,6 +32,7 @@ interface UploadResult {
 }
 
 interface ConfirmResult {
+  status: 'importing' | 'imported';
   imported: number;
   skipped: number;
   total_in_file: number;
@@ -48,28 +56,72 @@ export default function LayersPage() {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
+  const [selectedSub, setSelectedSub] = useState<string | null>(null);
+  const [switchingSub, setSwitchingSub] = useState(false);
   const [limit, setLimit] = useState(MAX_LIMIT);
   const [importing, setImporting] = useState(false);
   const [layers, setLayers] = useState<LayerItem[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [busyDelete, setBusyDelete] = useState<string | null>(null);
+  const [busyRow, setBusyRow] = useState<string | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
+
+  const startPolling = useCallback(
+    (layerId: string) => {
+      stopPolling();
+      pollRef.current = setInterval(async () => {
+        try {
+          const res = await layersAPI.list();
+          const items = res.data.items ?? [];
+          setLayers(items);
+          const item = items.find((i) => i.id === layerId);
+          if (!item) return;
+          if (item.status === 'imported') {
+            stopPolling();
+            toast.success(
+              `${item.imported_count.toLocaleString()} parcelas importadas de "${item.name}"`,
+              { duration: 6000 },
+            );
+          } else if (item.status === 'error') {
+            stopPolling();
+            toast.error(item.error || 'La importación falló; reintenta', { duration: 8000 });
+          }
+        } catch {
+          // Red intermitente: el siguiente tick reintenta.
+        }
+      }, POLL_MS);
+    },
+    [stopPolling],
+  );
 
   const loadLayers = useCallback(async () => {
     if (!isBusiness) return;
     setLoadingList(true);
     try {
       const res = await layersAPI.list();
-      setLayers(res.data.items ?? []);
+      const items = res.data.items ?? [];
+      setLayers(items);
+      // Reanuda un import que seguia en curso (recarga de pagina en medio)
+      const pending = items.find((i) => i.status === 'importing');
+      if (pending) startPolling(pending.id);
     } catch (err) {
       console.error('list layers', err);
     } finally {
       setLoadingList(false);
     }
-  }, [isBusiness]);
+  }, [isBusiness, startPolling]);
 
   useEffect(() => {
     void loadLayers();
-  }, [loadLayers]);
+    return () => stopPolling();
+  }, [loadLayers, stopPolling]);
 
   const previewParcels = useMemo(() => {
     const features = uploadResult?.preview?.features ?? [];
@@ -95,6 +147,8 @@ export default function LayersPage() {
     try {
       const res = await layersAPI.upload(file, setProgress);
       setUploadResult(res.data as UploadResult);
+      const first = (res.data as UploadResult).available_layers?.[0];
+      setSelectedSub(res.data.layer?.source_layer ?? first?.name ?? null);
       const total = res.data.layer?.feature_count ?? 0;
       setLimit(Math.max(1, Math.min(total || MAX_LIMIT, MAX_LIMIT)));
       toast.success('Capa analizada: revisa el preview y confirma la importación');
@@ -112,18 +166,60 @@ export default function LayersPage() {
     void handleFile(e.dataTransfer.files?.[0]);
   };
 
+  // G7a: elegir otra sub-capa del archivo y recargar su preview
+  const handleSelectSubLayer = async (name: string) => {
+    if (!uploadResult || importing || name === selectedSub) return;
+    setSwitchingSub(true);
+    try {
+      const res = await layersAPI.preview(uploadResult.layer.id, name);
+      const meta = (res.data.available_layers ?? []).find((l) => l.name === name);
+      const featureCount = meta?.features ?? uploadResult.layer.feature_count;
+      setUploadResult({
+        ...uploadResult,
+        preview: res.data.preview,
+        layer: {
+          ...uploadResult.layer,
+          source_layer: res.data.source_layer,
+          feature_count: featureCount,
+        },
+      });
+      setSelectedSub(res.data.source_layer ?? name);
+      setLimit(Math.max(1, Math.min(featureCount || MAX_LIMIT, MAX_LIMIT)));
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setSwitchingSub(false);
+    }
+  };
+
   const handleImport = async () => {
     if (!uploadResult || importing) return;
     setImporting(true);
     try {
-      const res = await layersAPI.confirm(uploadResult.layer.id, { limit });
+      const res = await layersAPI.confirm(uploadResult.layer.id, {
+        limit,
+        layer: selectedSub ?? undefined,
+      });
       const r = res.data as ConfirmResult;
-      const parts = [`${r.imported} parcelas importadas`];
-      if (r.skipped > 0) parts.push(`${r.skipped} geometrías descartadas (no polígonos)`);
-      if (r.capped) parts.push(`límite de ${limit} alcanzado`);
-      toast.success(parts.join(' · '), { duration: 6000 });
-      setUploadResult(null);
-      await loadLayers();
+      const layerId = uploadResult.layer.id;
+      if (r.status === 'importing') {
+        toast.success(
+          `Importando ${r.total_in_file.toLocaleString()} features en segundo plano…`,
+          { duration: 6000 },
+        );
+        setUploadResult(null);
+        setSelectedSub(null);
+        await loadLayers();
+        startPolling(layerId);
+      } else {
+        const parts = [`${r.imported} parcelas importadas`];
+        if (r.skipped > 0) parts.push(`${r.skipped} geometrías descartadas (no polígonos)`);
+        if (r.capped) parts.push(`límite de ${limit} alcanzado`);
+        toast.success(parts.join(' · '), { duration: 6000 });
+        setUploadResult(null);
+        setSelectedSub(null);
+        await loadLayers();
+      }
     } catch (err) {
       toast.error(errMsg(err));
     } finally {
@@ -138,6 +234,7 @@ export default function LayersPage() {
     );
     if (!ok) return;
     setBusyDelete(layer.id);
+    setLayers((prev) => prev.filter((l) => l.id !== layer.id));
     try {
       const res = await layersAPI.remove(layer.id);
       const removed = res.data?.removed_parcels ?? 0;
@@ -145,8 +242,67 @@ export default function LayersPage() {
       await loadLayers();
     } catch (err) {
       toast.error(errMsg(err));
+      await loadLayers();
     } finally {
       setBusyDelete(null);
+    }
+  };
+
+  // G7d: renombrar (optimista; la respuesta del PATCH confirma el estado)
+  const handleRename = async (layer: LayerItem) => {
+    const name = window.prompt('Nuevo nombre de la capa', layer.name);
+    if (name === null) return;
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === layer.name) return;
+    setBusyRow(layer.id);
+    setLayers((prev) => prev.map((l) => (l.id === layer.id ? { ...l, name: trimmed } : l)));
+    try {
+      const res = await layersAPI.update(layer.id, { name: trimmed });
+      setLayers((prev) => prev.map((l) => (l.id === layer.id ? { ...l, ...res.data } : l)));
+      toast.success('Capa renombrada');
+    } catch (err) {
+      setLayers((prev) => prev.map((l) => (l.id === layer.id ? { ...l, name: layer.name } : l)));
+      toast.error(errMsg(err));
+    } finally {
+      setBusyRow(null);
+    }
+  };
+
+  // G7d: ocultar/mostrar en el mapa de Parcelas (optimista; confirma con el PATCH)
+  const handleToggleHidden = async (layer: LayerItem) => {
+    const next = !layer.hidden;
+    setBusyRow(layer.id);
+    setLayers((prev) => prev.map((l) => (l.id === layer.id ? { ...l, hidden: next } : l)));
+    try {
+      const res = await layersAPI.update(layer.id, { hidden: next });
+      setLayers((prev) => prev.map((l) => (l.id === layer.id ? { ...l, ...res.data } : l)));
+      toast.success(next ? 'Capa oculta en el mapa' : 'Capa visible en el mapa');
+    } catch (err) {
+      setLayers((prev) => prev.map((l) => (l.id === layer.id ? { ...l, hidden: layer.hidden } : l)));
+      toast.error(errMsg(err));
+    } finally {
+      setBusyRow(null);
+    }
+  };
+
+  // G7d: descargar la capa como GeoJSON
+  const handleExport = async (layer: LayerItem) => {
+    setBusyRow(layer.id);
+    try {
+      const res = await layersAPI.exportGeoJSON(layer.id);
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${layer.name.replace(/[^\w-]+/g, '-').toLowerCase() || 'capa'}.geojson`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Descarga iniciada');
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusyRow(null);
     }
   };
 
@@ -290,15 +446,12 @@ export default function LayersPage() {
               </div>
             )}
 
-            <MapView
-              parcels={previewParcels}
-              height="380px"
-            />
+            <MapView parcels={previewParcels} height="380px" />
 
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="label" htmlFor="layer-limit">
-                  Polígonos a importar (máx. {MAX_LIMIT})
+                  Polígonos a importar (máx. {MAX_LIMIT.toLocaleString()})
                 </label>
                 <input
                   id="layer-limit"
@@ -314,7 +467,7 @@ export default function LayersPage() {
               <button
                 className="btn-primary"
                 onClick={() => void handleImport()}
-                disabled={importing}
+                disabled={importing || switchingSub}
                 data-testid="layer-import-btn"
               >
                 <CheckCircle2 className="w-4 h-4" />
@@ -332,19 +485,31 @@ export default function LayersPage() {
             {uploadResult.available_layers.length === 0 && (
               <p className="text-sm text-gray-500">Sin capas listadas</p>
             )}
-            {uploadResult.available_layers.map((l) => (
-              <div
-                key={l.name}
-                className="flex items-center justify-between gap-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2"
-              >
-                <span className="truncate">{l.name}</span>
-                <span className="text-gray-500 shrink-0">
-                  {l.features.toLocaleString()} · {l.geometry_type}
-                </span>
-              </div>
-            ))}
+            {uploadResult.available_layers.map((l) => {
+              const active = l.name === selectedSub;
+              return (
+                <button
+                  key={l.name}
+                  type="button"
+                  onClick={() => void handleSelectSubLayer(l.name)}
+                  disabled={switchingSub || importing}
+                  className={`w-full flex items-center justify-between gap-2 text-sm rounded-lg px-3 py-2 border text-left transition-colors ${
+                    active
+                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 font-medium'
+                      : 'border-gray-200 dark:border-gray-700 hover:border-primary-300'
+                  }`}
+                  data-testid="layer-sublayer-btn"
+                >
+                  <span className="truncate">{l.name}</span>
+                  <span className="text-gray-500 shrink-0">
+                    {l.features.toLocaleString()} · {l.geometry_type}
+                  </span>
+                </button>
+              );
+            })}
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Importada: <strong>{uploadResult.layer.source_layer ?? '—'}</strong>
+              Se importará: <strong>{selectedSub ?? '—'}</strong>
+              {switchingSub ? ' (cargando preview…)' : ''}
             </p>
           </div>
         </div>
@@ -379,38 +544,93 @@ export default function LayersPage() {
                 </tr>
               </thead>
               <tbody>
-                {layers.map((l) => (
-                  <tr
-                    key={l.id}
-                    className="border-b border-gray-100 dark:border-gray-700/60"
-                  >
-                    <td className="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">
-                      {l.name}
-                    </td>
-                    <td className="py-2 pr-3 uppercase">{l.format}</td>
-                    <td className="py-2 pr-3">{l.feature_count.toLocaleString()}</td>
-                    <td className="py-2 pr-3">{l.imported_count.toLocaleString()}</td>
-                    <td className="py-2 pr-3">
-                      <span className={l.status === 'imported' ? 'badge-success' : 'badge-info'}>
-                        {l.status === 'imported' ? 'Importada' : 'Lista'}
-                      </span>
-                    </td>
-                    <td className="py-2 pr-3 text-gray-500">
-                      {new Date(l.created_at).toLocaleDateString()}
-                    </td>
-                    <td className="py-2 text-right">
-                      <button
-                        className="text-red-500 hover:text-red-700 p-1"
-                        onClick={() => void handleDelete(l)}
-                        disabled={busyDelete === l.id}
-                        title="Eliminar capa"
-                        data-testid="layer-delete-btn"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {layers.map((l) => {
+                  const pct =
+                    l.status === 'importing' && l.feature_count > 0
+                      ? Math.min(100, Math.round((l.imported_count / l.feature_count) * 100))
+                      : null;
+                  return (
+                    <tr
+                      key={l.id}
+                      className="border-b border-gray-100 dark:border-gray-700/60"
+                      data-testid="layer-row"
+                    >
+                      <td className="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">
+                        <span className="inline-flex items-center gap-1.5">
+                          {l.name}
+                          {l.hidden && (
+                            <span className="badge-warning !py-0.5 !px-1.5 text-[10px]">
+                              oculta
+                            </span>
+                          )}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 uppercase">{l.format}</td>
+                      <td className="py-2 pr-3">{l.feature_count.toLocaleString()}</td>
+                      <td className="py-2 pr-3">{l.imported_count.toLocaleString()}</td>
+                      <td className="py-2 pr-3" data-testid="layer-status">
+                        {l.status === 'imported' ? (
+                          <span className="badge-success">Importada</span>
+                        ) : l.status === 'importing' ? (
+                          <span className="badge-info" data-testid="layer-status-importing">
+                            Importando… {pct !== null ? `${pct}%` : ''}
+                          </span>
+                        ) : l.status === 'error' ? (
+                          <span
+                            className="badge-danger"
+                            title={l.error ?? undefined}
+                            data-testid="layer-status-error"
+                          >
+                            Error
+                          </span>
+                        ) : (
+                          <span className="badge-info">Lista</span>
+                        )}
+                      </td>
+                      <td className="py-2 pr-3 text-gray-500">
+                        {new Date(l.created_at).toLocaleDateString()}
+                      </td>
+                      <td className="py-2 text-right whitespace-nowrap">
+                        <button
+                          className="text-gray-500 hover:text-primary-600 p-1"
+                          onClick={() => void handleRename(l)}
+                          disabled={busyRow === l.id || l.status === 'importing'}
+                          title="Renombrar capa"
+                          data-testid="layer-rename-btn"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          className="text-gray-500 hover:text-primary-600 p-1"
+                          onClick={() => void handleToggleHidden(l)}
+                          disabled={busyRow === l.id || l.status === 'importing'}
+                          title={l.hidden ? 'Mostrar en el mapa' : 'Ocultar del mapa'}
+                          data-testid="layer-hidden-btn"
+                        >
+                          {l.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                        <button
+                          className="text-gray-500 hover:text-primary-600 p-1"
+                          onClick={() => void handleExport(l)}
+                          disabled={busyRow === l.id}
+                          title="Exportar GeoJSON"
+                          data-testid="layer-export-btn"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                        <button
+                          className="text-red-500 hover:text-red-700 p-1"
+                          onClick={() => void handleDelete(l)}
+                          disabled={busyDelete === l.id || l.status === 'importing'}
+                          title="Eliminar capa"
+                          data-testid="layer-delete-btn"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

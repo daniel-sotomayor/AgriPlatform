@@ -47,10 +47,11 @@ services:
       # el archivo subido vía ms-gis (FastAPI + pyogrio). Si GIS_SERVICE_URL
       # falta, usa http://localhost:8016 (solo sirve en local).
       # LAYER_MAX_* limitan el import/peso en el gateway (defaults: 5000 / 512 MB).
+      # G7: hasta 50 000 features por import (lote síncrono 5000 + resto async).
       - key: GIS_SERVICE_URL
         value: https://agriplatform-gis.onrender.com
       - key: LAYER_MAX_FEATURES
-        value: "5000"
+        value: "50000"
       - key: LAYER_MAX_FILE_MB
         value: "512"
       # Fase D1/D2 — email. NO se fija aquí (credenciales). Configúralo en el
@@ -193,6 +194,9 @@ services:
         value: /tmp/ms-gis-layers
       - key: GIS_MAX_UPLOAD_MB
         value: "512"
+      # G7: límite de features del export streaming (API → parcelas / descarga)
+      - key: GIS_MAX_EXPORT_FEATURES
+        value: "50000"
 
   # ---------- Pronóstico e índices climáticos (FastAPI, SCIP-003) ----------
   - type: web

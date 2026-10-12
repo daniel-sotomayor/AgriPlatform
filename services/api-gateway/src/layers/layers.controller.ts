@@ -5,8 +5,11 @@ import {
   Get,
   Body,
   Param,
+  Patch,
   Post,
+  Query,
   Request,
+  Res,
   UnsupportedMediaTypeException,
   UploadedFile,
   UseGuards,
@@ -18,6 +21,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -29,6 +33,7 @@ import { diskStorage } from 'multer';
 import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlanGuard, RequirePlan } from '../auth/plan.guard';
 import { LayersService, SUPPORTED_EXTENSIONS, ConfirmOptions } from './layers.service';
@@ -81,6 +86,23 @@ class ConfirmLayerDto {
   @IsString()
   @MaxLength(120)
   name_prefix?: string;
+
+  // Sub-capa del archivo a importar (un .gpkg puede traer varias)
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  layer?: string;
+}
+
+class UpdateLayerDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  name?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  hidden?: boolean;
 }
 
 @ApiTags('planning-layers')
@@ -119,11 +141,64 @@ export class LayersController {
 
   @Post(':id/confirm')
   @ApiOperation({
-    summary: 'Confirmar importación: crea las parcelas de la capa',
-    description: 'Exporta hasta `limit` polígonos desde ms-gis y los crea en bulk.',
+    summary: 'Confirmar importacion: crea las parcelas de la capa',
+    description:
+      'Procesa el primer lote (<=5000) de forma sincrona; si quedan features ' +
+      'devuelve 200 {status:"importing"} y el resto corre en background ' +
+      '(progreso via GET /planning/layers).',
   })
   async confirm(@Param('id') id: string, @Request() req: any, @Body() dto: ConfirmLayerDto) {
     return this.layersService.confirm(req.user.id, id, (dto ?? {}) as ConfirmOptions);
+  }
+
+  @Get(':id/preview')
+  @ApiOperation({
+    summary: 'Preview de una sub-capa del archivo (sin importar)',
+    description:
+      'Devuelve hasta 200 features de la sub-capa indicada en ?layer= ' +
+      '(por defecto la primera). Disponible mientras la capa no se haya importado.',
+  })
+  async preview(
+    @Param('id') id: string,
+    @Request() req: any,
+    @Query('layer') layer?: string,
+  ) {
+    return this.layersService.preview(req.user.id, id, layer);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Renombrar capa y/u ocultarla del mapa' })
+  async update(@Param('id') id: string, @Request() req: any, @Body() dto: UpdateLayerDto) {
+    return this.layersService.update(req.user.id, id, dto ?? {});
+  }
+
+  @Get(':id/export')
+  @ApiOperation({
+    summary: 'Exportar la capa (sus parcelas) como GeoJSON',
+    description:
+      'FeatureCollection en streaming con geometry + properties de cada ' +
+      'parcela; descarga con Content-Disposition.',
+  })
+  async exportLayer(
+    @Param('id') id: string,
+    @Request() req: any,
+    @Res() res: Response,
+  ): Promise<void> {
+    // Validacion ANTES de tocar la respuesta: los errores 404/403 siguen
+    // manejados por el exception filter de Nest.
+    const { filename } = await this.layersService.prepareExport(req.user.id, id);
+    res.setHeader('Content-Type', 'application/geo+json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    try {
+      for await (const chunk of this.layersService.streamExport(req.user.id, id)) {
+        if (res.writableEnded || res.destroyed) return;
+        if (!res.write(chunk)) {
+          await new Promise<void>((resolve) => res.once('drain', () => resolve()));
+        }
+      }
+    } finally {
+      if (!res.writableEnded && !res.destroyed) res.end();
+    }
   }
 
   @Delete(':id')

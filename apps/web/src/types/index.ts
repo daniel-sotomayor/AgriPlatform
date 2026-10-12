@@ -23,6 +23,10 @@ export interface Parcel {
   planting_date?: string;
   created_at: string;
   updated_at: string;
+  // G7: origen (importada de una capa GIS) y atributos originales
+  layer_id?: string | null;
+  layer_name?: string | null;
+  properties?: Record<string, any> | null;
 }
 
 export interface Crop {

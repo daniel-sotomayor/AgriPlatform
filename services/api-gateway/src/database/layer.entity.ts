@@ -3,6 +3,7 @@ import {
   PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
+  UpdateDateColumn,
   Index,
 } from 'typeorm';
 
@@ -62,6 +63,29 @@ export class Layer {
   @Column({ name: 'parse_id', type: 'varchar', length: 64, nullable: true })
   parse_id: string | null;
 
+  // Sub-capas del archivo con su meta (nombre, features, geometry_type, crs,
+  // bbox) — guardada al subir para poder elegir cuál importar (G7a)
+  @Column({ name: 'available_layers', type: 'jsonb', nullable: true })
+  available_layers: any[] | null;
+
+  // Unión de claves de properties de los features importados (base de la
+  // futura tabla de atributos de G6)
+  @Column({ name: 'attribute_fields', type: 'jsonb', nullable: true })
+  attribute_fields: string[] | null;
+
+  // Oculta en el mapa de Parcelas (la capa y sus parcelas siguen en el grid)
+  @Column({ type: 'boolean', default: false })
+  hidden: boolean;
+
+  // Mensaje del último error de importación (status='error')
+  @Column({ type: 'varchar', length: 512, nullable: true })
+  error: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
+
+  // Lo actualiza TypeORM en cada save(): base del recovery de imports
+  // atascados (G7c: importing + updated_at viejo → error)
+  @UpdateDateColumn({ name: 'updated_at' })
+  updated_at: Date;
 }
