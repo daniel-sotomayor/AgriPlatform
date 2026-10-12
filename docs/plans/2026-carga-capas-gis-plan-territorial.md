@@ -347,3 +347,54 @@ El wake solo lo inicia tráfico **externo** (medido en prod). Opciones:
 | **GitHub Actions cron** | ~0 (2000 min/mes free) | Workflow `schedule: cron '*/30 * * * *'` con `curl /health` | Repo privado consume minutos del plan; ~1440 min/mes con cadencia 30 min. Requiere mantenerlo siempre verde. |
 | **Render paid ($7/mes)** | $7/mes | Eliminar suspensión | La opción más simple si el presupuesto lo permite; también mejora CPU/memoria. |
 | Sin keep-alive | $0 | Confiar en el pre-warm | **Insuficiente:** el primer upload tras 15 min de inactividad falla con 502 (usuario ve error). |
+
+---
+
+## 13. Fase G7 — "la empresa solo sube la capa" (commit `bae2fa3`, desplegada 2026-10-11)
+
+Objetivo: el usuario **no** crea parcelas a mano; sube su archivo (gpkg de
+cualquier organismo, shapefile, GeoJSON…) y el sistema las incorpora como
+parcelas con su identidad de origen.
+
+### Alcance implementado
+
+- **G7a Sub-capas**: el upload persiste `available_layers` (nombre, features,
+  geometría, CRS, bbox). `GET :id/preview?layer=` cambia el preview a otra
+  sub-capa del archivo y la UI la elige con clic (radio visual). El import
+  respeta la sub-capa elegida (`confirm.layer`).
+- **G7b Atributos**: `parcels.properties` guarda los campos originales del
+  archivo (hasta 16 KB/feature); `layers.attribute_fields` lista los campos
+  detectados. `parcels.layer_id/layer_name` dan el origen (la API de parcelas
+  los adjunta).
+- **G7c Import asíncrono hasta 50 000 features**: confirm **híbrido** —
+  reserva atómica `status='importing'`, primer lote síncrono de 5000
+  (valida polígonos, feedback inmediato) y si quedan features → 202
+  `{status:'importing'}` + `runImportRemainder()` en background (lotes de
+  5000 desde ms-gis con `offset`/`skip_features`). El frontend hace polling
+  cada 2,5 s y muestra progreso; `DELETE`/`confirm` duermin mientras
+  `importing` (409); reintento desde `error` borra parciales; stale recovery
+  (`importing` + 10 min → `error` reintenable). **Nota operativa**: el job
+  corre en memoria → el api debe quedarse en **1 sola instancia**.
+- **G7d Gestión**: `PATCH :id` (renombrar/ocultar), ocultar quita la capa
+  solo del **mapa** de Parcelas (el grid la sigue mostrando; badge "oculta"),
+  `GET :id/export` descarga la capa como GeoJSON streaming (keyset uuid,
+  backpressure). Parcelas importadas muestran badge `Capa: <nombre>`.
+- **Env**: api `LAYER_MAX_FEATURES=50000`; gis `GIS_MAX_EXPORT_FEATURES=50000`.
+
+### Validación (2026-10-11)
+
+- Jest 159/159 · eslint 0 · tsc/vite web · pytest ms-gis 19/19.
+- E2E local 61/61 y E2E **prod 55/55** (gpkg real 485 MB → 201 en 136 s;
+  async 50k: confirm → importing → `imported` en 190 s → export 50k →
+  delete 50000).
+- UI Playwright 19/19 en local y en prod (sub-capa, import, renombrar,
+  ocultar, exportar descarga, badge en Parcelas, aviso de capa oculta en el
+  mapa, delete).
+
+### Comportamiento observado a vigilar
+
+- Un `GET /planning/layers` lanzado por el navegador **inmediatamente** tras
+  un `PATCH hidden` puede servir estado stale ~2-4 s (medido: curl y proxy
+  ven el estado nuevo al instante). Mitigado en UI con updates **optimistas**
+  (la respuesta del propio PATCH confirma el estado) y un retry único a 4 s
+  en ParcelasPage.
