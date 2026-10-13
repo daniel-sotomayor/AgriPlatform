@@ -398,3 +398,49 @@ parcelas con su identidad de origen.
   ven el estado nuevo al instante). Mitigado en UI con updates **optimistas**
   (la respuesta del propio PATCH confirma el estado) y un retry único a 4 s
   en ParcelasPage.
+
+## 14. Fase G5 — PostGIS en parcels (commit `3f0c818`)
+
+Migra `parcels.geometry` de `jsonb` a `geometry(Geometry,4326)` con validación
+real y área geodésica. Solo api-gateway.
+
+### Alcance
+
+- **DDL idempotente** (`ensure-indexes.service.ts`): `CREATE EXTENSION IF NOT
+  EXISTS postgis`; dos bloques `DO $$` condicionales (solo actúan si
+  `format_type` del atributo es `jsonb` o `geometry` sin typmod): convierten
+  con `USING ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)`; índice
+  `IDX_parcels_geometry_gist` (GIST). Si PostGIS falta, cada statement falla
+  por separado (warn) y la app sigue en jsonb.
+- **Entity** (`parcel.entity.ts`): `@Column({ type: 'geometry' })` **sin
+  transformer**: TypeORM 1.1.1 mapea él solo el muelle — escribe
+  `ST_GeomFromGeoJSON($n)::geometry` y lee `ST_AsGeoJSON(...)::json`, así que
+  la app siempre ve/vende GeoJSON. (Intento previo con transformer `wkx`:
+  rechazado — el driver generaba `ST_GeomFromGeoJSON` sobre el EWKT y
+  PostGIS devolvía `unknown GeoJSON type`.)
+- **Validación + área** (`parcels.service.ts`): `evaluateGeometry()` — una
+  sola query `SELECT ST_IsValid(g), ST_IsValidReason(g),
+  ST_Area(g::geography)/10000` sobre
+  `ST_SetSRID(ST_GeomFromGeoJSON($1), 4326)`; `ST_IsValid=false` → 400 con el
+  motivo; si la query falla por función/PostGIS ausente, fallback al cálculo
+  planar previo (`calculateAreaHa`); cualquier otro error de la query → 400
+  (geometría no parseable). Aplicado en `create` y en `update` (solo si viene
+  `geometry`).
+- **Import masivo** (`layers.service.ts`): `batchAreas()` calcula el área del
+  lote (hasta 5000 features) con `unnest($1::jsonb[])` +
+  `ST_Area(...::geography)/10000` en una sola query; si falla, mantiene el
+  planar de `geo.ts`.
+- **Migración de datos**: local migrada a mano con el mismo ALTER (5 filas,
+  `ST_IsValid=t`); en prod (synchronize=false) la hace el DDL idempotente al
+  arrancar esta versión. `geometry` era NOT NULL → se conserva.
+
+### Validación (2026-10-13)
+
+- Jest 166/166 · eslint 0 · tsc · nest build.
+- E2E G5 local 13/13 (`/tmp/opencode/e2e-g5.sh`): área geodésica ≈ 1.00 ha en
+  create y update, lectura GeoJSON (no hex), self-intersection → 400
+  `Geometría inválida: Self-intersection…`, geometría malformada → 400,
+  limpieza.
+- Regresión E2E GIS local 61/61 (import async 50k con `batchAreas`).
+- Con `logging:['query']` se verificó: INSERT `ST_GeomFromGeoJSON($n)::geometry`
+  y SELECT `ST_AsGeoJSON(geometry)::json`.
