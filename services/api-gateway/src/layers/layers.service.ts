@@ -317,11 +317,32 @@ export class LayersService {
     }
 
     if (entities.length > 0) {
+      const areas = await this.batchAreas(entities.map((e) => e.geometry));
+      if (areas) entities.forEach((e, i) => (e.area_ha = areas[i]));
       await this.dataSource.transaction(async (manager) => {
         await manager.insert(Parcel, entities as any);
       });
     }
     return { inserted: entities.length, skipped, nextIndex: index, fields };
+  }
+
+  // G5 — área geodésica del lote con ST_Area::geography (1 query por lote de
+  // hasta 5000 features). Si PostGIS no está disponible, la query falla o el
+  // número de filas no cuadra, se devuelve null y mantiene el cálculo planar
+  // ya calculado en las entities (calculateAreaHa de geo.ts).
+  private async batchAreas(geometries: any[]): Promise<number[] | null> {
+    if (geometries.length === 0) return null;
+    try {
+      const rows = await this.dataSource.query(
+        `SELECT ST_Area(ST_SetSRID(ST_GeomFromGeoJSON(g), 4326)::geography) / 10000.0 AS ha
+         FROM unnest($1::jsonb[]) AS g`,
+        [geometries.map((g) => JSON.stringify(g))],
+      );
+      if (!Array.isArray(rows) || rows.length !== geometries.length) return null;
+      return rows.map((r) => Number(r?.ha) || 0);
+    } catch {
+      return null;
+    }
   }
 
   // Resto de la importacion en background: lotes con progreso y finalizacion

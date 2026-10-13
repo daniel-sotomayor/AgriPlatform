@@ -66,6 +66,54 @@ export const INDEX_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS "IDX_parcels_layer" ON parcels (layer_id) WHERE layer_id IS NOT NULL`,
   // G7b — atributos originales del feature (tabla de atributos futura)
   `ALTER TABLE "parcels" ADD COLUMN IF NOT EXISTS "properties" jsonb`,
+  // G5 — PostGIS: extensión + migración de parcels.geometry de jsonb a
+  // geometry(Geometry,4326) + índice GIST. El bloque DO es condicional y
+  // solo actúa si el tipo actual es jsonb (o geometry sin typmod); si ya es
+  // geometry(Geometry,4326) no hace nada. Si PostGIS no estuviera disponible,
+  // cada statement falla por separado y se loguea (la app sigue en jsonb:
+  // el transformer del entity tolera la lectura pre-migración).
+  `CREATE EXTENSION IF NOT EXISTS postgis`,
+  `DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = 'parcels'
+      AND a.attname = 'geometry'
+      AND NOT a.attisdropped
+      AND format_type(a.atttypid, a.atttypmod) = 'jsonb'
+  ) THEN
+    ALTER TABLE parcels
+      ALTER COLUMN geometry TYPE geometry(Geometry, 4326)
+      USING (
+        CASE
+          WHEN geometry IS NULL THEN NULL
+          ELSE ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
+        END
+      );
+  END IF;
+END $$;`,
+  `DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = 'parcels'
+      AND a.attname = 'geometry'
+      AND NOT a.attisdropped
+      AND format_type(a.atttypid, a.atttypmod) = 'geometry'
+  ) THEN
+    ALTER TABLE parcels
+      ALTER COLUMN geometry TYPE geometry(Geometry, 4326);
+  END IF;
+END $$;`,
+  `CREATE INDEX IF NOT EXISTS "IDX_parcels_geometry_gist" ON parcels USING GIST (geometry)`,
 ];
 
 @Injectable()

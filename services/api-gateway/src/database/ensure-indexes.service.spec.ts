@@ -12,13 +12,31 @@ describe('EnsureIndexesService', () => {
     expect(ds.query).toHaveBeenCalledTimes(INDEX_STATEMENTS.length);
     for (const [i, call] of ds.query.mock.calls.entries()) {
       const sql = String(call[0]);
-      expect(sql).toMatch(/IF NOT EXISTS/);
+      // Los bloques DO $$ de G5 son idempotentes por condición (format_type),
+      // no por IF NOT EXISTS; el resto de statements sí lo llevan.
+      if (!sql.startsWith('DO $$')) {
+        expect(sql).toMatch(/IF NOT EXISTS/);
+      }
       expect(sql).toMatch(
-        /^(CREATE (INDEX|TABLE)|ALTER TABLE "[a-z_]+" ADD COLUMN)/,
+        /^(CREATE (INDEX|TABLE|EXTENSION)|ALTER TABLE "[a-z_]+" ADD COLUMN|DO \$\$)/,
       );
       expect(sql.length).toBeGreaterThan(0);
       expect(i).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it('incluye la migración G5 a PostGIS (extensión, conversión, índice GIST)', async () => {
+    const ds = makeDataSource();
+    const svc = new EnsureIndexesService(ds as any);
+    await svc.onModuleInit();
+    const sqls = ds.query.mock.calls.map((c) => String(c[0]));
+    expect(sqls.some((s) => s.startsWith('CREATE EXTENSION IF NOT EXISTS postgis'))).toBe(true);
+    expect(
+      sqls.some((s) => s.includes('geometry(Geometry, 4326)') && s.includes('jsonb')),
+    ).toBe(true);
+    expect(
+      sqls.some((s) => s.includes('IDX_parcels_geometry_gist') && s.includes('GIST')),
+    ).toBe(true);
   });
 
   it('un statement que falla no impide aplicar los demás', async () => {

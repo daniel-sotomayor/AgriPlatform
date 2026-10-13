@@ -19,7 +19,10 @@ export class Parcel {
   @Column({ type: 'varchar', length: 255 })
   name: string;
 
-  @Column({ type: 'jsonb' })
+  // G5 — PostGIS: la columna es geometry(Geometry,4326). TypeORM 1.x mapea
+  // solo el muelle: escribe con ST_GeomFromGeoJSON($n)::geometry y lee con
+  // ST_AsGeoJSON(...)::json, así que en la app siempre es GeoJSON.
+  @Column({ type: 'geometry' })
   geometry: any;
 
   @Column({ name: 'area_ha', type: 'double precision', default: 0 })

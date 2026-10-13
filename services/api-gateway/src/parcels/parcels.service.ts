@@ -1,10 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Layer } from '../database/layer.entity';
 import { Parcel } from '../database/parcel.entity';
 
 export type ParcelWithLayer = Parcel & { layer_name: string | null };
+
+export interface GeometryEvaluation {
+  valid: boolean;
+  reason?: string;
+  areaHa: number;
+}
 
 export interface PaginatedParcels {
   items: Parcel[];
@@ -38,11 +44,12 @@ export class ParcelsService {
   ) {}
 
   async create(userId: string, dto: CreateParcelDto): Promise<Parcel> {
+    const evaluated = await this.evaluateGeometry(dto.geometry);
     const parcel = this.parcelsRepo.create({
       user_id: userId,
       name: dto.name,
       geometry: dto.geometry,
-      area_ha: this.calculateAreaHa(dto.geometry),
+      area_ha: evaluated.areaHa,
       crop_id: dto.crop_id ?? null,
       soil_type: dto.soil_type ?? null,
       irrigation_method: dto.irrigation_method ?? null,
@@ -100,8 +107,9 @@ export class ParcelsService {
 
     if (dto.name !== undefined) parcel.name = dto.name;
     if (dto.geometry !== undefined) {
+      const evaluated = await this.evaluateGeometry(dto.geometry);
       parcel.geometry = dto.geometry;
-      parcel.area_ha = this.calculateAreaHa(dto.geometry);
+      parcel.area_ha = evaluated.areaHa;
     }
     if (dto.crop_id !== undefined) parcel.crop_id = dto.crop_id;
     if (dto.soil_type !== undefined) parcel.soil_type = dto.soil_type;
@@ -136,6 +144,39 @@ export class ParcelsService {
       ...p,
       layer_name: p.layer_id ? (byId.get(p.layer_id) ?? null) : null,
     }));
+  }
+
+  // G5 — validación real con PostGIS (ST_IsValid) y área geodésica
+  // (ST_Area::geography) en una sola query. Si PostGIS no está disponible
+  // (error de función/undefined, p. ej. entorno de tests sin extensión) se
+  // cae al cálculo planar previo sin validar; cualquier otro error de la
+  // query es la geometría y se rechaza como 400.
+  private async evaluateGeometry(geometry: any): Promise<GeometryEvaluation> {
+    try {
+      const rows = await this.parcelsRepo.query(
+        `SELECT ST_IsValid(g) AS valid,
+                ST_IsValidReason(g) AS reason,
+                COALESCE(ST_Area(g::geography) / 10000.0, 0) AS ha
+         FROM (SELECT ST_SetSRID(ST_GeomFromGeoJSON($1), 4326) AS g) s`,
+        [JSON.stringify(geometry)],
+      );
+      const row = rows?.[0];
+      if (!row) throw new Error('sin resultado');
+      const valid = row.valid === true || row.valid === 't';
+      if (!valid) {
+        throw new BadRequestException(
+          `Geometría inválida: ${row.reason ?? 'ST_IsValid = false'}`,
+        );
+      }
+      return { valid: true, areaHa: Number(row.ha) || 0 };
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      const msg = String((error as Error)?.message ?? '');
+      if (/does not exist|UndefinedFunction|postgis/i.test(msg)) {
+        return { valid: true, areaHa: this.calculateAreaHa(geometry) };
+      }
+      throw new BadRequestException('Geometría inválida');
+    }
   }
 
   private calculateAreaHa(geometry: any): number {

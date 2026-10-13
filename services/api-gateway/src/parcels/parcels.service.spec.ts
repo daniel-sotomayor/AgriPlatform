@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ParcelsService } from './parcels.service';
 
 jest.mock('@nestjs/typeorm', () => ({
@@ -37,6 +37,9 @@ class FakeParcelRepo {
     const w = opts.where;
     return this.items.find((m) => Object.entries(w).every(([k, v]) => m[k] === v)) || null;
   });
+  // G5: validación ST_IsValid + área ST_Area::geography (PostGIS). Se
+  // re-configura por test según el caso (válido / inválido / sin PostGIS).
+  query = jest.fn(async (): Promise<any[]> => [{ valid: true, reason: null, ha: 1.5 }]);
 }
 
 const makeService = () => {
@@ -114,6 +117,81 @@ describe('ParcelsService', () => {
       const { service } = makeService();
       await expect(service.findOne('other', 'u1')).rejects.toThrow(NotFoundException);
       await expect(service.findOne('nope', 'u1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('create/update con PostGIS (G5)', () => {
+    const geom = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-69.9, 10.4],
+          [-69.89, 10.4],
+          [-69.89, 10.41],
+          [-69.9, 10.41],
+          [-69.9, 10.4],
+        ],
+      ],
+    };
+
+    it('create usa el área geodésica devuelta por ST_Area', async () => {
+      const { service, repo } = makeService();
+      repo.query.mockResolvedValueOnce([{ valid: true, reason: null, ha: 1.5 }]);
+      const parcel = await service.create('u1', { name: 'P', geometry: geom });
+      expect(repo.query).toHaveBeenCalledWith(
+        expect.stringContaining('ST_IsValid'),
+        [JSON.stringify(geom)],
+      );
+      expect(parcel.area_ha).toBe(1.5);
+    });
+
+    it('create rechaza con 400 si ST_IsValid es false (devuelve el motivo)', async () => {
+      const { service, repo } = makeService();
+      repo.query.mockResolvedValueOnce([
+        { valid: false, reason: 'Self-intersection', ha: 1.2 },
+      ]);
+      await expect(
+        service.create('u1', { name: 'P', geometry: geom }),
+      ).rejects.toThrow(BadRequestException);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('create sin PostGIS (función inexistente) cae al cálculo planar', async () => {
+      const { service, repo } = makeService();
+      repo.query.mockRejectedValueOnce(
+        new Error('function st_isvalid(geometry) does not exist'),
+      );
+      const parcel = await service.create('u1', { name: 'P', geometry: geom });
+      expect(parcel.area_ha).toBeGreaterThan(0);
+      expect(Number.isFinite(parcel.area_ha)).toBe(true);
+    });
+
+    it('create con geometría no parseable (error de SQL) → 400', async () => {
+      const { service, repo } = makeService();
+      repo.query.mockRejectedValueOnce(
+        new Error('parse error - invalid geometry'),
+      );
+      await expect(
+        service.create('u1', { name: 'P', geometry: geom }),
+      ).rejects.toThrow(BadRequestException);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('update con geometry revalida y recalcula el área', async () => {
+      const { service, repo } = makeService();
+      repo.query.mockResolvedValueOnce([{ valid: true, reason: null, ha: 2.25 }]);
+      const updated = await service.update('p1', 'u1', { geometry: geom });
+      expect(repo.query).toHaveBeenCalledWith(
+        expect.stringContaining('ST_Area'),
+        [JSON.stringify(geom)],
+      );
+      expect(updated.area_ha).toBe(2.25);
+    });
+
+    it('update sin geometry no consulta PostGIS', async () => {
+      const { service, repo } = makeService();
+      await service.update('p1', 'u1', { name: 'Renombrada' });
+      expect(repo.query).not.toHaveBeenCalled();
     });
   });
 });
