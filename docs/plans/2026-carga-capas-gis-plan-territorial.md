@@ -444,3 +444,28 @@ real y área geodésica. Solo api-gateway.
 - Regresión E2E GIS local 61/61 (import async 50k con `batchAreas`).
 - Con `logging:['query']` se verificó: INSERT `ST_GeomFromGeoJSON($n)::geometry`
   y SELECT `ST_AsGeoJSON(geometry)::json`.
+
+### Incidente de despliegue y migración tolerante (2026-10-13)
+
+El primer deploy falló en prod: el `ALTER ... USING ST_GeomFromGeoJSON`
+revienta **entero** si una sola fila tiene GeoJSON malformado (hallado: una
+parcela de prueba con `Polygon` de 2 niveles → "coordinates not
+sufficiently nested"); la columna quedó en jsonb y los inserts de TypeORM
+(`ST_GeomFromGeoJSON($n)::geometry`) daban `column "geometry" is of type
+jsonb but expression is of type geometry` (500). Remediación:
+
+1. Fila reparada a mano (el anillo se envolvió a 3 niveles, conservando el dato).
+2. Migración de prod por fases con `render psql` (CLI): jsonb→text →
+   validación por fila (`DO` con `EXCEPTION`: inválidas → `Point(0,0)` +
+   NOTICE) → text→`geometry(Geometry,4326)` → índice GIST. Verificado:
+   tipo, GIST, 17 parcelas, 0 conversiones perdidas.
+3. El DDL idempotente quedó con esa misma secuencia tolerante
+   (`f1fc2e5`), condicional por `format_type` en cada paso.
+
+Verificación post-deploy prod: 26/26 statements sin warn · E2E G5 prod
+13/13 · smoke de import (upload 201 → confirm `imported` → 2 parcelas con
+área geodésica 0.9285 ha → delete cascade) · smoke local 26/26 + create
+0.9979 ha. Nota: el upload multipart funciona como `-F "file=@x.geojson"`
+(sin `;type=` — con `;type=application/geo+json` el endpoint no responde);
+y el ms-gis de prod sigue con cold start de ~63 s hasta que el keep-alive
+(UptimeRobot) esté activo.
