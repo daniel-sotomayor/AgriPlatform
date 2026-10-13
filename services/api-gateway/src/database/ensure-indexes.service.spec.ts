@@ -25,15 +25,16 @@ describe('EnsureIndexesService', () => {
     }
   });
 
-  it('incluye la migración G5 a PostGIS (extensión, conversión, índice GIST)', async () => {
+  it('incluye la migración G5 a PostGIS (extensión, pasos condicionales, GIST)', async () => {
     const ds = makeDataSource();
     const svc = new EnsureIndexesService(ds as any);
     await svc.onModuleInit();
     const sqls = ds.query.mock.calls.map((c) => String(c[0]));
     expect(sqls.some((s) => s.startsWith('CREATE EXTENSION IF NOT EXISTS postgis'))).toBe(true);
-    expect(
-      sqls.some((s) => s.includes('geometry(Geometry, 4326)') && s.includes('jsonb')),
-    ).toBe(true);
+    // Secuencia tolerante: jsonb→text, validación por fila, text→geometry
+    expect(sqls.some((s) => s.includes('geometry TYPE text USING (geometry::text)'))).toBe(true);
+    expect(sqls.some((s) => s.includes('ST_GeomFromGeoJSON') && s.includes('EXCEPTION'))).toBe(true);
+    expect(sqls.some((s) => s.includes('geometry(Geometry, 4326)'))).toBe(true);
     expect(
       sqls.some((s) => s.includes('IDX_parcels_geometry_gist') && s.includes('GIST')),
     ).toBe(true);

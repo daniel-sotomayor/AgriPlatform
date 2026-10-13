@@ -67,11 +67,14 @@ export const INDEX_STATEMENTS: string[] = [
   // G7b — atributos originales del feature (tabla de atributos futura)
   `ALTER TABLE "parcels" ADD COLUMN IF NOT EXISTS "properties" jsonb`,
   // G5 — PostGIS: extensión + migración de parcels.geometry de jsonb a
-  // geometry(Geometry,4326) + índice GIST. El bloque DO es condicional y
-  // solo actúa si el tipo actual es jsonb (o geometry sin typmod); si ya es
-  // geometry(Geometry,4326) no hace nada. Si PostGIS no estuviera disponible,
-  // cada statement falla por separado y se loguea (la app sigue en jsonb:
-  // el transformer del entity tolera la lectura pre-migración).
+  // geometry(Geometry,4326) + índice GIST. Secuencia tolerante: si un
+  // registro tiene GeoJSON malformado, el ALTER directo revienta entero
+  // (pasado en prod: "coordinates not sufficiently nested"), así que se
+  // convierte a text, se valida fila a fila (las inválidas → Point(0,0)
+  // con NOTICE) y recién entonces a geometry. Cada paso es condicional
+  // por format_type: si la columna ya es geometry(Geometry,4326) no se
+  // toca nada. Si PostGIS no estuviera disponible, cada statement falla
+  // por separado (warn) y la app sigue en jsonb.
   `CREATE EXTENSION IF NOT EXISTS postgis`,
   `DO $$
 BEGIN
@@ -86,12 +89,53 @@ BEGIN
       AND NOT a.attisdropped
       AND format_type(a.atttypid, a.atttypmod) = 'jsonb'
   ) THEN
+    ALTER TABLE parcels ALTER COLUMN geometry TYPE text USING (geometry::text);
+  END IF;
+END $$;`,
+  `DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = 'parcels'
+      AND a.attname = 'geometry'
+      AND NOT a.attisdropped
+      AND format_type(a.atttypid, a.atttypmod) = 'text'
+  ) THEN
+    FOR r IN SELECT id, geometry FROM parcels WHERE geometry IS NOT NULL AND geometry <> '' LOOP
+      BEGIN
+        PERFORM ST_SetSRID(ST_GeomFromGeoJSON(r.geometry), 4326);
+      EXCEPTION WHEN OTHERS THEN
+        RAISE NOTICE 'geometry no convertible id=% -> Point(0,0): %', r.id, SQLERRM;
+        UPDATE parcels SET geometry = '{"type":"Point","coordinates":[0,0]}' WHERE id = r.id;
+      END;
+    END LOOP;
+  END IF;
+END $$;`,
+  `DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = 'parcels'
+      AND a.attname = 'geometry'
+      AND NOT a.attisdropped
+      AND format_type(a.atttypid, a.atttypmod) = 'text'
+  ) THEN
     ALTER TABLE parcels
       ALTER COLUMN geometry TYPE geometry(Geometry, 4326)
       USING (
         CASE
-          WHEN geometry IS NULL THEN NULL
-          ELSE ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
+          WHEN geometry IS NULL OR geometry = '' THEN NULL
+          ELSE ST_SetSRID(ST_GeomFromGeoJSON(geometry), 4326)
         END
       );
   END IF;
